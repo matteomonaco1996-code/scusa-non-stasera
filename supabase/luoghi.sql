@@ -1,5 +1,6 @@
 -- Generato da strumenti/aggiorna_lista.py: posti della lista, per verificare i check-in.
 insert into public.luoghi (id, nome, lat, lon, quartiere, citta, tipo) values
+('1327526928991412404', 'Ma Che Siete Venuti A Fà', 41.891742, 12.469177, 'Trastevere', 'Roma', 'altro'),
 ('16701784906532367512', 'Anni e Bicchieri', 41.862558, 12.486102, 'Garbatella', 'Roma', 'ristorante'),
 ('2463123083121659984', 'Green T.', 41.897598, 12.479285, 'Pantheon', 'Roma', 'mondo'),
 ('6096141413475663712', 'Rust', 41.907708, 12.521941, 'Nomentano · Bologna', 'Roma', 'altro'),
