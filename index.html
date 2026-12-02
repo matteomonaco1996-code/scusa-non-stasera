@@ -74,12 +74,12 @@
         </div>
       </section>
       <nav class="menu" aria-label="Altre voci">
-        <button type="button" id="m-gettone"><span><span class="voce">INSERISCI GETTONE</span><small>Indeciso? Ti pesco io un posto a caso. È gratis</small></span></button>
-        <button type="button" class="dona" id="m-dona" data-moneta hidden><span><span class="voce"><img src="img/gettone.svg" width="22" height="22" alt="">DONA UNA MONETA</span><small>Il sito è gratis. Se ti è utile, puoi offrire una moneta a Matteo</small></span></button>
+        <button type="button" id="m-gettone"><span><span class="voce">INSERISCI GETTONE</span><small>Nel dubbio? Ti pesco io un posto a caso. È gratis</small></span></button>
+        <button type="button" class="dona" id="m-dona" data-moneta hidden><span><span class="voce"><svg class="pxi" data-ico="tazza" aria-hidden="true"></svg>OFFRI UN CAFFÈ</span><small>Il sito è gratis. Se ti è utile, puoi offrire un caffè a Matteo</small></span></button>
         <button type="button" id="m-comitiva" hidden><span><span class="voce">COMITIVA</span><small>Un tavolo di amici: scegliete insieme dove andare. Senza account</small></span></button>
         <button type="button" class="solo-conto" id="m-player"><span><span class="voce">PLAYER 1</span><small>Accedi, fai punti, scala la classifica</small></span></button>
       </nav>
-      <p class="privacy">La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.</p>
+      <p class="privacy" id="privacy-pos">La posizione resta sul tuo telefono: al sito non arriva e non la salviamo.</p>
     </div>
   </div>
 </header>
@@ -89,7 +89,7 @@
      quartiere è un luogo e "livello" fa pensare a una difficoltà. -->
 <section class="zona" id="sez-mondi" aria-labelledby="t-mondi">
   <div class="wrap">
-    <div class="zona-head"><h2 id="t-mondi">SELEZIONA IL MONDO</h2><p>Roma, fuori porta o un’altra città.</p></div>
+    <div class="zona-head"><h2 id="t-mondi">SCEGLI IL MONDO</h2><p>Roma, fuori porta o un’altra città.</p></div>
     <div class="tabs" id="mondi" role="group" aria-label="Mondi"></div>
   </div>
 </section>
@@ -136,7 +136,7 @@
   <div class="wrap">
     <div class="list-col">
       <p class="filtri-attivi" id="filtri-attivi" hidden></p>
-      <p class="suggerimento" id="hint-gettone">Indeciso? Tocca <b>GETTONE</b> qui sopra: pesco io un posto a caso tra questi. È gratis.</p>
+      <p class="suggerimento" id="hint-gettone">Nel dubbio, tocca <b>GETTONE</b> qui sopra: pesco io un posto a caso tra questi. È gratis.</p>
       <div class="cards" id="cards"></div>
       <button class="btn alt more" type="button" id="more" hidden></button>
       <div class="next-lv" id="next-lv" hidden></div>
@@ -150,7 +150,7 @@
 <footer>
   <div class="wrap">
     <div class="dona-fondo" id="dona-fondo" hidden>
-      <p><b>Ristomat è gratis.</b> Se ti è utile, puoi offrire una moneta a Matteo, che lo cura. È facoltativo.</p>
+      <p><b>Ristomat è gratis.</b> Se ti è utile, puoi offrire un caffè a Matteo, che lo cura. È facoltativo.</p>
       <span id="moneta-fondo"></span>
     </div>
     <nav aria-label="Informazioni legali">
@@ -159,8 +159,8 @@
       <a href="termini.html#segnalazioni">Segnala un contenuto</a>
       <button class="link" type="button" id="spegni-mappa" hidden>Spegni lo sfondo della mappa</button>
     </nav>
-    <p>I posti vengono dalla lista Google Maps <a id="fonte" href="#" target="_blank" rel="noopener noreferrer">“RistoMat”</a> di Matteo, aggiornata il <span id="agg"></span>. Le righe LA DRITTA sono i consigli di chi cura la lista; le recensioni sono degli utenti che hanno fatto check-in nel posto. Le righe IN BREVE sono descrizioni scritte con l’aiuto dell’intelligenza artificiale a partire da informazioni pubbliche in rete (siti dei locali, guide, recensioni): possono essere imprecise o non aggiornate, e non sono giudizi nostri.</p>
-    <p>Quartieri e minuti a piedi sono stime dalla posizione. Il tipo di locale viene dal nome o, in parte, da © OpenStreetMap. Mappa: dati © OpenStreetMap (ODbL) ospitati sul sito; nomi delle vie © CARTO solo se li accendi. Punti, livelli e badge sono solo un gioco: non danno premi.</p>
+    <p>I posti vengono dalla lista Google Maps <a id="fonte" href="#" target="_blank" rel="noopener noreferrer">“RistoMat”</a> di Matteo, aggiornata il <span id="agg"></span>. Le righe LA DRITTA sono i consigli di chi cura la lista<span class="solo-conto">; le recensioni sono degli utenti che hanno fatto check-in nel posto</span>. Le righe IN BREVE sono descrizioni scritte con l’aiuto dell’intelligenza artificiale a partire da informazioni pubbliche in rete (siti dei locali, guide, recensioni): possono essere imprecise o non aggiornate, e non sono giudizi nostri.</p>
+    <p>Quartieri e minuti a piedi sono stime dalla posizione. Il tipo di locale viene dal nome o, in parte, da © OpenStreetMap. Mappa: dati © OpenStreetMap (ODbL) ospitati sul sito; nomi delle vie © CARTO solo se li accendi.<span class="solo-conto"> Punti, livelli e badge sono solo un gioco: non danno premi.</span></p>
   </div>
 </footer>
 
@@ -211,10 +211,10 @@
 </dialog>
 
 <dialog class="finestra" id="dlg-moneta" aria-labelledby="mon-t">
-  <div class="testa"><h2 id="mon-t">DONA UNA MONETA</h2><button class="btn alt mini" type="button" data-chiudi>CHIUDI</button></div>
+  <div class="testa"><h2 id="mon-t">OFFRI UN CAFFÈ</h2><button class="btn alt mini" type="button" data-chiudi>CHIUDI</button></div>
   <div class="corpo">
     <p><b>Che cos’è.</b> Una donazione in denaro, facoltativa, a Matteo: ha scelto questi posti uno per uno e paga le spese del sito. Il sito è gratis e lo resta anche se non doni.</p>
-    <p><b>Come funziona.</b> Scegli una moneta: si apre la pagina PayPal di Matteo con quella cifra (con «Altro» la scrivi tu). Paghi solo se confermi lì.</p>
+    <p><b>Come funziona.</b> Scegli quanto: si apre la pagina PayPal di Matteo con quella cifra (con «Altro» la scrivi tu). Paghi solo se confermi lì.</p>
     <div class="monete" id="monete"></div>
     <small>Il sito non vede i dati della tua carta. Solo per maggiorenni. Non siamo un ente benefico: la somma non è detraibile. Donato per errore? Scrivici entro 14 giorni e te la restituiamo. <a href="termini.html#donazioni" target="_blank" rel="noopener">Regole sulle donazioni</a> · <a href="privacy.html#donazioni" target="_blank" rel="noopener">Privacy</a></small>
   </div>
@@ -223,13 +223,13 @@
 <dialog class="finestra" id="dlg-vai" aria-labelledby="vai-t">
   <div class="testa"><h2 id="vai-t">PRIMA DI ANDARE</h2><button class="btn alt mini" type="button" data-chiudi>CHIUDI</button></div>
   <div class="corpo">
-    <a class="btn vai-ora" id="vai-ora" href="#" target="_blank" rel="noopener noreferrer" autofocus>▶ VAI AL POSTO</a>
+    <a class="btn vai-ora" id="vai-ora" href="#" target="_blank" rel="noopener noreferrer" autofocus>▶ PORTAMI LÌ</a>
     <small>Andare è gratis: non serve donare.</small>
     <div class="dona-box">
-      <h3><img src="img/gettone.svg" width="28" height="28" alt="">Vuoi fare una donazione?</h3>
+      <h3><svg class="pxi" data-ico="tazza" aria-hidden="true"></svg>Offri un caffè a Matteo?</h3>
       <p>È un regalo in denaro, facoltativo, a Matteo: ha scelto questi posti uno per uno e paga le spese del sito.</p>
       <div class="monete" id="monete-vai"></div>
-      <p>Scegli una moneta: si apre la pagina PayPal di Matteo con quella cifra (con «Altro» la scrivi tu). Paghi solo se confermi lì.</p>
+      <p>Scegli quanto: si apre la pagina PayPal di Matteo con quella cifra (con «Altro» la scrivi tu). Paghi solo se confermi lì.</p>
     </div>
     <small>Il sito non vede i dati della tua carta. Solo per maggiorenni. Non siamo un ente benefico: la somma non è detraibile. Donato per errore? Scrivici entro 14 giorni e te la restituiamo. <a href="termini.html#donazioni" target="_blank" rel="noopener">Regole sulle donazioni</a> · <a href="privacy.html#donazioni" target="_blank" rel="noopener">Privacy</a></small>
   </div>

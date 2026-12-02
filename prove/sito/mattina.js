@@ -17,12 +17,12 @@ const FOTO = process.env.PROVE_FOTO || require('os').tmpdir();   // dove finisco
     for (let i = 0; i < 6; i++) { const r = await p.evaluate(() => ({ nome: document.querySelector('#rullo').textContent, tipo: document.querySelector('#get-esito .tipo').textContent, info: document.querySelector('.get-info').textContent.replace(/\s+/g, ' ').trim(), spento: document.querySelector('[data-get=ancora]').disabled, link: [...document.querySelectorAll('.get-info .link')].map((l) => l.textContent).join() })); usciti.add(r.nome); tipi.add(r.tipo); info = r.info; altro = r.spento; link = r.link; if (r.spento) break; await p.click('[data-get=ancora]'); await p.waitForTimeout(300); }
     const soloColazione = [...tipi].every((t) => /Dolce|Spesa/.test(t));
     if (caso.startsWith('nessun')) dico(`${q} alle 8 (${v.ad} adatti su ${v.tot}): pesca tra tutti e lo dice — «${info.slice(0, 110)}»`, !soloColazione && /non ne ho di adatti all’ora \(colazione\)/.test(info), { info, tipi: [...tipi] });
-    else dico(`${q} alle 8 (${v.ad} adatti su ${v.tot}): escono solo posti da colazione (${[...usciti].join(', ')})${link ? ' · con il link «' + link + '»' : ''}`, soloColazione && usciti.size === Math.min(v.ad, 6) && /adatt[oi] all’ora \(colazione\)/.test(info) && /Vanno bene tutti i tipi/.test(link), { info, tipi: [...tipi], usciti: [...usciti], altro });
+    else dico(`${q} alle 8 (${v.ad} adatti su ${v.tot}): escono solo posti da colazione (${[...usciti].join(', ')})${link ? ' · con il link «' + link + '»' : ''}`, soloColazione && usciti.size === Math.min(v.ad, 6) && /adatt[oi] all’ora \(colazione\)/.test(info) && /Pesca tra tutti i tipi/.test(link), { info, tipi: [...tipi], usciti: [...usciti], altro });
   }
-  // «Vanno bene tutti i tipi» allarga davvero
+  // «Pesca tra tutti i tipi» allarga davvero
   await p.click('.get-info .link'); await p.waitForTimeout(400);
   const largo = await p.evaluate(() => document.querySelector('.get-info').textContent.replace(/\s+/g, ' ').trim());
-  dico('«Vanno bene tutti i tipi» allarga la pesca: «' + largo.slice(0, 70) + '»', /di ogni tipo/.test(largo) && /Solo quelli adatti all’ora/.test(largo), largo);
+  dico('«Pesca tra tutti i tipi» allarga la pesca: «' + largo.slice(0, 70) + '»', /di ogni tipo/.test(largo) && /Pesca solo quelli adatti all’ora/.test(largo), largo);
   dico('nessun errore', err.length === 0, err);
   // la schermata quando la lista non arriva
   const c2 = await b.newContext({ ...devices['iPhone 13'] }); await c2.route('**/locali.js', (r) => r.abort()); const q = await c2.newPage(); const e2 = []; q.on('pageerror', (e) => e2.push(String(e)));

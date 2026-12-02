@@ -51,7 +51,7 @@ const PAYPAL = ['https://www.paypal.me/MatteoMonaco01/1EUR', 'https://www.paypal
   await p.locator('.card ' + MAPS).first().click(); await p.waitForTimeout(300);
   let s = await stato(p);
   check('Apri su Maps (scheda): si apre PRIMA DI ANDARE, niente scheda nuova', s.vai && ctx.pages().length === pagine, s);
-  check('Apri su Maps: il pulsante in cima dice APRI SU MAPS e porta alla pagina del posto', s.testo === '▶ APRI SU MAPS' && s.href === hMaps, s);
+  check('Apri su Maps: il pulsante in cima dice ORARI SU MAPS e porta alla pagina del posto', s.testo === '▶ ORARI SU MAPS' && s.href === hMaps, s);
   check('Apri su Maps: le quattro monete verso PayPal', JSON.stringify(s.importi) === JSON.stringify(PAYPAL), s.importi);
   check('Apri su Maps: il fuoco è sul pulsante per proseguire', s.fuoco === 'vai-ora', s.fuoco);
   if (LOCALE) check('Apri su Maps: finché non prosegui non conta "maps"', quanti('maps') === 0, eventi);
@@ -66,14 +66,14 @@ const PAYPAL = ['https://www.paypal.me/MatteoMonaco01/1EUR', 'https://www.paypal
   const hVai = await p.evaluate((s) => document.querySelector('.card ' + s).href, VAI);
   await p.locator('.card ' + VAI).first().click(); await p.waitForTimeout(300);
   s = await stato(p);
-  check('Portami lì: come prima, VAI AL POSTO verso le indicazioni', s.vai && s.testo === '▶ VAI AL POSTO' && s.href === hVai, s);
+  check('Portami lì: il pulsante per proseguire dice PORTAMI LÌ, come quello toccato, verso le indicazioni', s.vai && s.testo === '▶ PORTAMI LÌ' && s.href === hVai, s);
   if (LOCALE) check('Portami lì: conta "portami", non ancora "vai"', quanti('portami') === 1 && quanti('vai') === 0, eventi);
   const [m2] = await Promise.all([ctx.waitForEvent('page'), p.click('#vai-ora')]); await m2.close(); await p.bringToFront(); await p.waitForTimeout(800);
   if (LOCALE) check('VAI AL POSTO: conta "vai", "maps" resta a 1', quanti('vai') === 1 && quanti('maps') === 1, eventi);
   // --- e di nuovo Maps: l'etichetta cambia di nuovo
   await p.locator('.card ' + MAPS).nth(1).click(); await p.waitForTimeout(300);
   s = await stato(p);
-  check('sempre: Apri su Maps compare anche la seconda volta, con la sua etichetta', s.vai && s.testo === '▶ APRI SU MAPS', s);
+  check('sempre: Apri su Maps compare anche la seconda volta, con la sua etichetta', s.vai && s.testo === '▶ ORARI SU MAPS', s);
   pagine = ctx.pages().length; await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   check('Esc chiude senza aprire nulla', !(await stato(p)).vai && ctx.pages().length === pagine);
   // --- il link alla lista su Google, in fondo alla pagina, resta diretto
@@ -86,10 +86,10 @@ const PAYPAL = ['https://www.paypal.me/MatteoMonaco01/1EUR', 'https://www.paypal
   await p.locator('.card [data-invita]').first().click(); await p.waitForTimeout(300);
   let v = await invito(p);
   check('Proponilo: la finestra si apre subito (nessun passaggio in più)', v.aperto && v.titolo === 'PROPONILO' && !(await stato(p)).vai, v);
-  check('Proponilo: c’è il riquadro "Vuoi fare una donazione?" con le quattro monete', v.box && /donazione/i.test(v.domanda) && JSON.stringify(v.importi) === JSON.stringify(PAYPAL), v);
+  check('Proponilo: c’è il riquadro "Offri un caffè a Matteo?" con i quattro importi', v.box && /Offri un caffè/.test(v.domanda) && JSON.stringify(v.importi) === JSON.stringify(PAYPAL), v);
   check('Proponilo: ci sono le avvertenze (maggiorenni, non detraibile, rimborso)', v.avvertenze, v);
   check('Proponilo: i pulsanti per mandare stanno sopra il riquadro e si vedono senza scorrere', v.inviaSopra && v.inviaInVista, v);
-  check('Proponilo: la domanda "Vuoi fare una donazione?" si vede appena si apre la finestra', v.domandaInVista, v);
+  check('Proponilo: la domanda "Offri un caffè a Matteo?" si vede appena si apre la finestra', v.domandaInVista, v);
   check('Proponilo: nessun doppione di identificativi, niente scorrimento laterale', v.doppioni === 1 && v.largo <= 0 && v.corpoLargo <= 0, v);
   await p.screenshot({ path: out + '/proponilo-1.png' });
   await p.evaluate(() => document.querySelector('#dlg-invito .dona-box').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
@@ -115,7 +115,7 @@ const PAYPAL = ['https://www.paypal.me/MatteoMonaco01/1EUR', 'https://www.paypal
     pagine = ctx.pages().length;
     await p.click('.leaflet-popup-content ' + MAPS); await p.waitForTimeout(300);
     s = await stato(p);
-    check('fumetto della mappa: Apri su Maps apre PRIMA DI ANDARE', s.vai && s.href === hp && s.testo === '▶ APRI SU MAPS' && ctx.pages().length === pagine, s);
+    check('fumetto della mappa: Apri su Maps apre PRIMA DI ANDARE', s.vai && s.href === hp && s.testo === '▶ ORARI SU MAPS' && ctx.pages().length === pagine, s);
     await p.screenshot({ path: out + '/maps-2-fumetto.png' });
     await p.click('#dlg-vai [data-chiudi]');
   } else check('fumetto della mappa: trovato', false);
@@ -132,7 +132,7 @@ const PAYPAL = ['https://www.paypal.me/MatteoMonaco01/1EUR', 'https://www.paypal
   check('chi riceve: nemmeno nella risposta "Ci sto!"', v.aperto && !v.box, v);
   await p.click('#dlg-invito ' + VAI); await p.waitForTimeout(300);
   s = await stato(p);
-  check('chi riceve: su "Portami lì" la finestra PRIMA DI ANDARE c’è, come dappertutto', s.vai && s.testo === '▶ VAI AL POSTO', s);
+  check('chi riceve: su "Portami lì" la finestra PRIMA DI ANDARE c’è, come dappertutto', s.vai && s.testo === '▶ PORTAMI LÌ', s);
   check('chi riceve: nessun errore', err.length === 0, err);
   await ctx.close();
 

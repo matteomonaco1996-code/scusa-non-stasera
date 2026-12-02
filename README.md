@@ -45,7 +45,7 @@ Matteo. Chi si registra fa punti con check-in e recensioni.
   Nel gettone, toccando “Vicino a me”, prima che il telefono chieda il permesso compare un avviso
   (“Posso usare la tua posizione?”): a che cosa serve, che cosa sta per succedere, dove finisce il dato, con
   “Sì, usa la posizione” e “No, scelgo io dove”. Non compare se il permesso è già dato o già rifiutato.
-- **SELEZIONA IL MONDO**: Roma, Fuori porta, Firenze, Venezia, Milano, Bologna, Siena (dal 20 novembre 2026).
+- **SCEGLI IL MONDO**: Roma, Fuori porta, Firenze, Venezia, Milano, Bologna, Siena (dal 20 novembre 2026).
   Una città diventa un mondo aggiungendola all'elenco `CITTA` in `js/app.js` **e** in `strumenti/livelli_sql.py`
   (in fondo, così i numeri degli altri mondi non cambiano); poi `python3 strumenti/livelli_sql.py` e il file
   `supabase/livelli.sql` va eseguito sul database, altrimenti «Tutta <città>» finisce tra gli «Altri» nel
@@ -224,9 +224,9 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
 ### Donazioni
 
 In `config.js`, `donazione` è il link della pagina dove ricevere una moneta (PayPal.Me). Se è vuoto non compare
-nulla. Quando c'è, “Dona una moneta” compare, ben in vista: come voce del menu iniziale, in un riquadro in fondo
-alla pagina, nel fumetto di ogni posto sulla mappa e nel risultato del gettone (un pulsante con il bordo d'oro). In più, toccando “Portami lì” o “Apri su Maps” si apre prima la finestra **Prima di andare**:
-in cima il pulsante per proseguire (“Vai al posto” oppure “Apri su Maps”), sotto le monete. `monetaPrima` in `config.js`
+nulla. Quando c'è, “Offri un caffè” (fino al 2 dicembre 2026 “Dona una moneta”) compare, ben in vista: come voce del menu iniziale, in un riquadro in fondo
+alla pagina, nel fumetto di ogni posto sulla mappa e nel risultato del gettone (un pulsante con il bordo d'oro). In più, toccando “Portami lì” o “Orari su Maps” (fino al 2 dicembre 2026 “Apri su Maps”) si apre prima la finestra **Prima di andare**:
+in cima il pulsante per proseguire (“Portami lì” oppure “Orari su Maps”), sotto le monete. `monetaPrima` in `config.js`
 decide quando: `"sempre"` (ogni volta), `"una"` (una volta per visita), `"mai"`. Lo stesso riquadro con le monete
 compare nella finestra “Proponilo”, sotto i pulsanti per mandare il messaggio (non con `"mai"`): lì non aggiunge
 passaggi. Vedi `LEGALE_E_SICUREZZA.md`.

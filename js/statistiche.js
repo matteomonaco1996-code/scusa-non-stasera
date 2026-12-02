@@ -21,7 +21,7 @@
   const AZIONI = [
     ["visita", "Aperture del sito"], ["termini_ok", "Termini accettati"], ["start", "“Vicino a me” toccato"],
     ["livello", "Quartiere scelto"],
-    ["powerup", "Tipo di posto scelto"], ["filtri", "“Filtri” aperto"], ["gettone", "Gettoni inseriti"], ["portami", "“Portami lì” toccato"], ["vai", "Indicazioni aperte"], ["maps", "“Apri su Maps”"],
+    ["powerup", "Tipo di posto scelto"], ["filtri", "“Filtri” aperto"], ["gettone", "Gettoni inseriti"], ["portami", "“Portami lì” toccato"], ["vai", "Indicazioni aperte"], ["maps", "“Orari su Maps”"],
   ];
   // La posizione, per chi ha scelto “Vicino a me”: com'è andata e, dal 19 novembre 2026, perché non è arrivata.
   // «Bloccata» = il browser ha detto no senza far comparire la richiesta; «rifiutata» = la persona l'ha vista e ha detto no.
@@ -41,7 +41,7 @@
   // Comitive: i tavoli di amici (solo se in config.js c'è  comitive: true)
   const COMITIVE_EV = [["comitiva_crea", "Comitive create"], ["comitiva_entra", "Persone che si sono sedute"], ["comitiva_invita", "Invito: invio toccato"],
     ["comitiva_aggiungi", "Posti messi in lista"], ["comitiva_voto", "Voti"], ["comitiva_fatto", "“Fatto!”"]];
-  const MONETE = [["dona_apri", "“Dona una moneta” aperto"], ["dona_1", "1 €"], ["dona_2", "2 €"], ["dona_5", "5 €"], ["dona_altro", "Altro"]];
+  const MONETE = [["dona_apri", "“Offri un caffè” aperto"], ["dona_1", "1 €"], ["dona_2", "2 €"], ["dona_5", "5 €"], ["dona_altro", "Altro"]];
 
   let sb = null, esempio = false, giorni = 30;
   let dati = { oggi: iso(new Date()), giorno: new Map(), primo: null, donazioni: [], livelli: [] };

@@ -13,11 +13,11 @@ window.SNS_CONFIG = {
   //   statistiche: false → niente contatori anonimi delle visite (vedi statistiche.html)
   conto: false,   // per ora solo i contatori: account, punti e recensioni restano spenti
   statistiche: true,
-  // Donazione facoltativa ("Dona una moneta"): incolla qui il link della tua pagina per ricevere denaro
+  // Donazione facoltativa ("Offri un caffè"): incolla qui il link della tua pagina per ricevere denaro
   // (per esempio PayPal.me, Ko-fi, Satispay). Deve iniziare con https://
   // Finché resta vuoto la moneta non compare da nessuna parte. Prima di attivarla leggi LEGALE_E_SICUREZZA.md.
   donazione: "https://www.paypal.me/MatteoMonaco01",
-  // Quando ricordare la moneta prima di aprire Google Maps verso un posto ("Portami lì" e "Apri su Maps"):
+  // Quando ricordare la moneta prima di aprire Google Maps verso un posto ("Portami lì" e "Orari su Maps"):
   // "sempre" = ogni volta, "una" = una volta sola per visita, "mai" = mai (la moneta resta negli altri punti).
   // Con "sempre" e "una" il riquadro della donazione compare anche nella finestra "Proponilo", sotto i pulsanti per mandare.
   monetaPrima: "sempre",

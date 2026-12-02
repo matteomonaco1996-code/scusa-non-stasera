@@ -124,6 +124,7 @@
   const COMITIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.comitive === true);
   // Account accesi: esiste il check-in. Serve ai testi: lì la posizione parte verso il sito, altrove no.
   const CON_CHECKIN = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.conto !== false);
+  if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.";
   // Da dove arriva la visita: solo una categoria tra poche, mai l'indirizzo della pagina di provenienza.
   // Con ?da=instagram (o qr, volantino, amici…) in fondo al link che condividi la decidi tu.
   function provenienza() {
@@ -246,20 +247,20 @@
 
   // ---------- Moneta: donazione facoltativa. Compare solo se in config.js c'è un link https ----------
   const DONA = (() => { try { const u = new URL((window.SNS_CONFIG || {}).donazione || ""); return u.protocol === "https:" ? u.href : ""; } catch (e) { return ""; } })();
-  const moneta = () => DONA ? `<button class="moneta" type="button" data-moneta><img src="img/gettone.svg" width="24" height="24" alt="">Dona una moneta</button>` : "";
+  const moneta = () => DONA ? `<button class="moneta" type="button" data-moneta>${svg("tazza")}Offri un caffè</button>` : "";
   // Con un link PayPal.Me l'importo si può mettere nell'indirizzo (…/2EUR): la pagina di PayPal si apre già compilata
   const linkDona = (euro) => /^https:\/\/(www\.)?paypal\.me\//i.test(DONA) && euro ? DONA.replace(/\/+$/, "") + "/" + euro + "EUR" : DONA;
   function importiMoneta() {
     const importi = /^https:\/\/(www\.)?paypal\.me\//i.test(DONA) ? [1, 2, 5] : [];
-    return importi.map((n) => `<a class="moneta-importo px" href="${esc(linkDona(n))}" ${EXT} data-dona="${n}" aria-label="Dona ${n} euro con PayPal"><img src="img/gettone.svg" width="48" height="48" alt=""><b>${n} €</b></a>`).join("") +
-      `<a class="moneta-importo px" href="${esc(DONA)}" ${EXT} data-dona="altro" aria-label="Dona la cifra che vuoi"><img src="img/gettone.svg" width="48" height="48" alt=""><b>${importi.length ? "Altro" : "Dona"}</b></a>`;
+    return importi.map((n) => `<a class="moneta-importo px" href="${esc(linkDona(n))}" ${EXT} data-dona="${n}" aria-label="Offri ${n} euro con PayPal">${svg("tazza")}<b>${n} €</b></a>`).join("") +
+      `<a class="moneta-importo px" href="${esc(DONA)}" ${EXT} data-dona="altro" aria-label="Offri la cifra che vuoi con PayPal">${svg("tazza")}<b>${importi.length ? "Altro" : "Offri"}</b></a>`;
   }
   function apriMoneta() {
     conta("dona_apri");
     $("#monete").innerHTML = importiMoneta();
     const d = $("#dlg-moneta"); if (!d.open) d.showModal();
   }
-  // Prima di aprire Google Maps verso un posto ("Portami lì" e "Apri su Maps"): una finestra con il pulsante
+  // Prima di aprire Google Maps verso un posto ("Portami lì" e "Orari su Maps"): una finestra con il pulsante
   // per proseguire in cima e, sotto, la moneta. Lo stesso riquadro sta nella finestra "Proponilo".
   // In config.js, monetaPrima = "sempre" (ogni volta), "una" (una volta per visita) oppure "mai".
   const PRIMA = (window.SNS_CONFIG || {}).monetaPrima || "sempre";
@@ -272,7 +273,7 @@
     e.preventDefault();
     const v = $("#vai-ora");
     v.href = a.href;
-    v.textContent = a.href.startsWith(STRADA) ? "▶ VAI AL POSTO" : "▶ APRI SU MAPS";
+    v.textContent = a.href.startsWith(STRADA) ? "▶ PORTAMI LÌ" : "▶ ORARI SU MAPS";
     $("#monete-vai").innerHTML = importiMoneta();
     const d = $("#dlg-vai"); if (!d.open) d.showModal();
     return true;
@@ -296,7 +297,7 @@
     if (monete) { monete.removeAttribute("id"); monete.innerHTML = importiMoneta(); }
     return copia.outerHTML + (note ? note.outerHTML : "");
   }
-  // Ogni clic verso Google Maps: "Portami lì" (indicazioni), "Apri su Maps" (la pagina del posto) e il pulsante
+  // Ogni clic verso Google Maps: "Portami lì" (indicazioni), "Orari su Maps" (la pagina del posto) e il pulsante
   // per proseguire nella finestra. "portami" = pulsante toccato; "vai" e "maps" = Maps si è aperto davvero.
   function versoMaps(e) {
     const a = e.target.closest('a[href^="https://www.google.com/maps/"]');
@@ -523,7 +524,7 @@
       ${extra}
       <div class="acts">
         <a class="vai" href="${linkVai(x)}" ${EXT}>▶ Portami lì</a>
-        <a href="${linkMaps(x)}" ${EXT}>Apri su Maps</a>
+        <a href="${linkMaps(x)}" ${EXT}>Orari su Maps</a>
         ${INVITI ? `<button type="button" class="proponi" data-invita="${x.i}">Proponilo</button>` : ""}
         ${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x) : ""}
       </div>
@@ -556,7 +557,7 @@
         h += scheda(x);
       }
     } else h = vis.map(scheda).join("");
-    $("#cards").innerHTML = n ? h : `<div class="empty"><strong>Nessun posto</strong>${stato.voglia || stato.q ? "Con questi filtri qui non c’è niente." : "Cambia power-up o zona, oppure ricomincia da capo."}<div class="azioni">${stato.voglia || stato.q ? `<button class="btn" type="button" data-togli-filtri>TOGLI I FILTRI</button>` : ""}<button class="btn${stato.voglia || stato.q ? " alt" : ""}" type="button" data-restart>${svg("restart")}RESTART</button></div></div>`;
+    $("#cards").innerHTML = n ? h : `<div class="empty"><strong>Nessun posto</strong>${stato.voglia || stato.q ? "Con questi filtri qui non c’è niente." : "Cambia zona, oppure ricomincia da capo."}<div class="azioni">${stato.voglia || stato.q ? `<button class="btn" type="button" data-togli-filtri>TOGLI I FILTRI</button>` : ""}<button class="btn${stato.voglia || stato.q ? " alt" : ""}" type="button" data-restart>${svg("restart")}RESTART</button></div></div>`;
     intestazione(n, conta);
     // Sotto il campo di ricerca della pagina: i posti trovati stanno parecchio più giù, quindi lo si dice lì e si offre di andarci
     $("#q-esito").hidden = !stato.q;
@@ -703,7 +704,7 @@
     function popup(x) {
       return `<strong>${esc(x.n)}</strong><div>${esc(PW[x.t][0])} · ${esc(luogo(x))}${stato.pos ? " · " + distTesto(x) : ""}</div>` +
         nota(x) +
-        `<div class="popup-acts"><a href="${linkVai(x)}" ${EXT}>▶ Portami lì</a><a href="${linkMaps(x)}" ${EXT}>Apri su Maps</a><a href="#p${x.i}" data-scheda="${x.i}">Scheda</a></div>` + moneta();
+        `<div class="popup-acts"><a href="${linkVai(x)}" ${EXT}>▶ Portami lì</a><a href="${linkMaps(x)}" ${EXT}>Orari su Maps</a><a href="#p${x.i}" data-scheda="${x.i}">Scheda</a></div>` + moneta();
     }
     const nascosta = () => el.offsetParent === null || !el.clientWidth;
     function adattaA(lista) {
@@ -993,7 +994,7 @@
     versoPosti();
   }
   function scegliLivello(lv) {
-    if (lv && lv !== stato.livello && !perLivello[lv]) return toast("Qui non ce n’è: scegli un’altra zona o cambia power-up.");
+    if (lv && lv !== stato.livello && !perLivello[lv]) return toast("Qui non ce n’è: scegli un’altra zona o cambia tipo di posto.");
     stato.livello = lv; stato.vicino = false; aggiorna(); versoPosti(); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.avanza(); if (stato.mondo === "roma") mappa.anticipa();
   }
   // Su telefono lista e mappa si alternano e sono alte in modo diverso: senza questo, passando alla mappa
@@ -1080,7 +1081,7 @@
     clearInterval(gt.timer);
     const g = inGioco();
     if (!g.pool.length) {
-      $("#get-corpo").innerHTML = `<p class="get-dom">Nessun posto in gioco.</p><p>Con questi filtri non c’è niente da pescare: cambia zona o power-up, oppure ricomincia.</p>
+      $("#get-corpo").innerHTML = `<p class="get-dom">Nessun posto in gioco.</p><p>Con questi filtri non c’è niente da pescare: cambia zona o tipo di posto, oppure ricomincia.</p>
         <div class="get-acts"><button class="btn" type="button" data-restart>${svg("restart")}RESTART</button></div>`;
       return;
     }
@@ -1130,8 +1131,8 @@
     const fine = () => {
       rullo.classList.remove("gira"); rullo.removeAttribute("aria-hidden"); rullo.textContent = x.n;
       const filtro = stato.voglia ? ` · solo ${nomiVoglie((t) => `«${esc(t)}»`)}` : g.ora ? ` · adatti all’ora (${esc(g.mom.nome)})` : g.nessuno ? ` · di ogni tipo, perché qui non ne ho di adatti all’ora (${esc(g.mom.nome)})` : !gt.ora ? " · di ogni tipo" : "";
-      const cambia = stato.voglia ? "" : g.ora ? `<button class="link" type="button" data-get="ora">Vanno bene tutti i tipi</button>`
-        : !gt.ora ? `<button class="link" type="button" data-get="ora">Solo quelli adatti all’ora</button>` : "";
+      const cambia = stato.voglia ? "" : g.ora ? `<button class="link" type="button" data-get="ora">Pesca tra tutti i tipi</button>`
+        : !gt.ora ? `<button class="link" type="button" data-get="ora">Pesca solo quelli adatti all’ora</button>` : "";
       $("#get-esito").innerHTML = `<span class="sr">È uscito ${esc(x.n)}.</span>
         <div class="meta"><span class="tipo">${svg(PW[x.t][1])}${esc(PW[x.t][0])}</span><span class="quart">${esc(luogo(x))}</span>${stato.pos ? `<span class="quanto">${distTesto(x)}</span>` : ""}</div>
         ${nota(x)}
@@ -1140,7 +1141,7 @@
         ${INVITI ? `<div class="get-acts"><button class="btn alt" type="button" data-get="invita">Proponilo: ${esc(inv.rilancio ? "Meglio qui?" : g.mom.qui)}</button></div>` : ""}
         <div class="get-link"><button class="link" type="button" data-get="mappa">Vedi sulla mappa</button><button class="link" type="button" data-get="scheda">Apri la scheda</button>${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x, "link") : ""}</div>
         ${DONA ? `<p class="moneta-riga">${moneta()}<small>Donazione facoltativa a Matteo, che cura il sito.</small></p>` : ""}
-        <p class="get-info">${nuovoGiro ? "Li hai visti tutti: il giro ricomincia. " : ""}${n < 2 ? (g.ora ? `Qui è l’unico posto adatto all’ora (${esc(g.mom.nome)}).` : "È l’unico posto in gioco: cambia zona o power-up per pescarne altri.") : `Pescato tra ${n} posti · ${esc(g.dove)}${filtro}.`} ${cambia}</p>
+        <p class="get-info">${nuovoGiro ? "Li hai visti tutti: il giro ricomincia. " : ""}${n < 2 ? (g.ora ? `Qui è l’unico posto adatto all’ora (${esc(g.mom.nome)}).` : "È l’unico posto in gioco: cambia zona o tipo di posto per pescarne altri.") : `Pescato tra ${n} posti · ${esc(g.dove)}${filtro}.`} ${cambia}</p>
         <small>Gli orari non li conosciamo: prima di partire controlla su Maps che sia aperto.</small>`;
       rispondi(x);
       segnaInCorso();

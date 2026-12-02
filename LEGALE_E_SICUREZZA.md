@@ -109,6 +109,10 @@ la moneta apre una finestra con gli importi (1, 2, 5 € o libero) e poi la pagi
   perché non cambiano diritti né obblighi (la data del ritocco è scritta in cima ai termini). Resta però un passaggio in più a ogni posto: se dà fastidio, in `config.js` metti
   `monetaPrima: "una"` (una volta per visita) oppure `"mai"`. Non renderlo mai obbligatorio e non nascondere
   “Vai al posto”: un invito a donare che ostacola il servizio diventa una pratica scorretta verso chi usa il sito.
+- **Nomi nuovi dal 2 dicembre 2026**: il pulsante si chiama “Offri un caffè” (con la tazzina al posto della moneta,
+  per non confonderlo con il gettone, che è gratis), “Apri su Maps” è diventato “Orari su Maps” e nella finestra
+  Prima di andare il pulsante per proseguire dice “Portami lì”, come quello appena toccato. Le finestre spiegano
+  ancora che è una donazione in denaro, facoltativa. Privacy e termini ritoccati solo nei nomi, senza cambiare versione.
 
 ### Comitive: pronte ma spente (`comitive: false`)
 
