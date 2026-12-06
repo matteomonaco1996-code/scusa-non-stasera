@@ -57,10 +57,11 @@ ramo `main`: ogni push pubblica il sito).
   decide dalla pagina di monitoraggio, riquadro «Moderazione» (compare se in `config.js` c'è `conto`).
 - **7 dicembre 2026: via la regola del «primo amministratore»**, con il sì di Matteo. Amministratore è solo chi
   viene scritto a mano in `amministratori`; `accesso_monitoraggio.sql` non crea più quella regola e la cancella
-  se la trova. **Nel database vero c'è ancora:** la cancellazione chiede a Matteo una conferma nel connettore di
-  Supabase, e la conferma non è arrivata in tempo. Oggi non fa niente (l'elenco non è vuoto, le iscrizioni sono
-  chiuse), ma va cancellata prima di aprire gli account a tutti:
-  `drop trigger if exists primo_amministratore on auth.users; drop function if exists public.primo_amministratore();`
+  se la trova. Cancellata anche dal database vero (migrazione `togli_primo_amministratore`; la cancellazione
+  chiede a Matteo una conferma nel connettore di Supabase, che scade in fretta: al secondo tentativo è arrivata).
+  Controllato dopo: su `auth.users` restano `solo_amministratori` e `password_solo_admin`, la password di Matteo
+  è intatta, e funzioni, colonne, permessi, regole e trigger del database coincidono con quelli dei file, senza
+  differenze.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
 
 ## Che cosa vuole Matteo, adesso
