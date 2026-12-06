@@ -210,8 +210,9 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   `python3 strumenti/livelli_sql.py`: se nella pagina di monitoraggio cresce la voce «Altri», c'è una località
   nuova e il file va rigenerato ed eseguito sul database.
 - **Chi legge**: solo le email elencate nella tabella `amministratori`, dopo l'accesso con email e password.
-  L'accesso si crea una volta dalla pagina stessa («È la prima volta»): il primo che conferma la propria email
-  diventa l'amministratore, poi le registrazioni si chiudono (`supabase/accesso_monitoraggio.sql`).
+  L'accesso si crea una volta dalla pagina stessa («È la prima volta»), dopo aver scritto la propria email in
+  `amministratori`: nessuno diventa amministratore da solo, e può registrarsi solo chi è in elenco
+  (`supabase/accesso_monitoraggio.sql`).
   La pagina in sé non contiene dati: i numeri arrivano dal database solo a chi è autorizzato.
 - **Moderazione**: con gli account accesi (`conto` in `config.js`) la stessa pagina mostra il riquadro
   «Moderazione»: segnalazioni da decidere, ultime recensioni, recensioni nascoste, account sospesi. Ogni

@@ -1,9 +1,9 @@
 -- =====================================================================
 -- Scusa, non stasera — contatori anonimi e pagina di monitoraggio
 -- Come usarlo: Supabase → SQL Editor → incolla tutto → Run. Non ha bisogno di schema.sql.
--- Poi esegui accesso_monitoraggio.sql: decide chi può crearsi l'accesso alla pagina di monitoraggio
--- (il primo che conferma la propria email diventa l'amministratore). In alternativa, a mano:
+-- Poi metti la tua email nell'elenco di chi gestisce il sito (nessuno ci entra da solo):
 --     insert into public.amministratori (email) values ('la-tua-email@esempio.it');
+-- ed esegui accesso_monitoraggio.sql, che decide chi può crearsi l'accesso alla pagina di monitoraggio.
 --
 -- Principi:
 --  * si salva solo un numero per giorno e per tipo di evento ("oggi 42 visite"):

@@ -18,31 +18,46 @@ await db.exec(`
   grant execute on function auth.uid() to anon, authenticated;
 `);
 await db.exec(fs.readFileSync(process.argv[2], "utf8")); ok("statistiche.sql eseguito");
+// Un database che ha ancora la vecchia regola del «primo amministratore» (tolta il 7 dicembre 2026): il file la deve togliere
+await db.exec(`
+  create function public.primo_amministratore() returns trigger language plpgsql security definer set search_path = public as $$
+  begin
+    if new.email_confirmed_at is not null and not exists (select 1 from public.amministratori) then
+      insert into public.amministratori (email) values (lower(new.email)) on conflict do nothing;
+    end if;
+    return new;
+  end $$;
+  create trigger primo_amministratore after insert or update of email_confirmed_at on auth.users
+    for each row execute function public.primo_amministratore();
+`);
 const sql = fs.readFileSync(process.argv[3], "utf8");
 await db.exec(sql); ok("accesso_monitoraggio.sql eseguito");
 await db.exec(sql); ok("accesso_monitoraggio.sql rieseguibile");
+const regole = (await q(`select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal order by 1`)).map((r) => r.tgname);
+check(JSON.stringify(regole) === JSON.stringify(["password_solo_admin", "solo_amministratori"]), "la vecchia regola del «primo amministratore» è stata tolta: su auth.users restano le altre due", regole);
+check((await q(`select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'primo_amministratore'`))[0].n === 0, "…e non c'è più nemmeno la sua funzione");
 const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222", C = "33333333-3333-3333-3333-333333333333", D = "44444444-4444-4444-4444-444444444444";
 const come = async (uid, ruolo) => db.exec(`reset role; select set_config('test.uid', '${uid}', false); set role ${ruolo};`);
 const admin = async () => { await come("", "postgres"); return (await q(`select email from public.amministratori order by 1`)).map((r) => r.email); };
 
-console.log("Prima che esista un amministratore");
+console.log("Finché l'elenco è vuoto nessuno è amministratore");
 await come("", "supabase_auth_admin");   // è il servizio di accesso a scrivere in auth.users, non l'utente
 await db.exec(`insert into auth.users (id, email) values ('${A}', 'Uno@Example.org')`);
 await db.exec(`insert into auth.users (id, email) values ('${B}', 'due@example.org')`);
-check((await admin()).length === 0, "due registrazioni non confermate: nessuno è ancora amministratore", await admin());
-await come(A, "authenticated");
-check((await q(`select public.sono_admin() as s`))[0].s === false, "chi non ha confermato l'email non è amministratore");
-await deveFallire(`select public.statistiche(30)`, "…e non legge i numeri");
-
-console.log("La prima conferma");
+check((await admin()).length === 0, "due registrazioni non confermate: nessuno è amministratore", await admin());
 await come("", "supabase_auth_admin");
 await db.exec(`update auth.users set email_confirmed_at = now() where id = '${B}'`);
-check(JSON.stringify(await admin()) === JSON.stringify(["due@example.org"]), "chi conferma per primo diventa l'amministratore", await admin());
-await come("", "supabase_auth_admin");
 await db.exec(`update auth.users set email_confirmed_at = now() where id = '${A}'`);
-check(JSON.stringify(await admin()) === JSON.stringify(["due@example.org"]), "chi conferma dopo NON diventa amministratore", await admin());
+check((await admin()).length === 0, "confermare l'email non fa diventare amministratore nessuno, nemmeno il primo", await admin());
 await come(B, "authenticated");
-check((await q(`select public.sono_admin() as s`))[0].s === true, "l'amministratore è riconosciuto");
+check((await q(`select public.sono_admin() as s`))[0].s === false, "chi ha confermato per primo non è amministratore");
+await deveFallire(`select public.statistiche(30)`, "…e non legge i numeri");
+
+console.log("L'email messa in elenco a mano");
+await come("", "postgres");
+await db.exec(`insert into public.amministratori (email) values ('due@example.org')`);
+await come(B, "authenticated");
+check((await q(`select public.sono_admin() as s`))[0].s === true, "chi è in elenco è riconosciuto come amministratore");
 check(!!(await q(`select public.statistiche(30) as j`))[0].j, "…e legge i numeri");
 await come(A, "authenticated");
 check((await q(`select public.sono_admin() as s`))[0].s === false, "l'altro, anche se confermato, resta fuori");
@@ -71,9 +86,9 @@ check((await pw(A)) === "", "a chi non è amministratore la password viene tolta
 await come("", "supabase_auth_admin");
 await db.exec(`update auth.users set encrypted_password = '$2a$10$aggiunto' where id = '${C}'`);
 check((await pw(C)) === "$2a$10$aggiunto", "un amministratore aggiunto a mano tiene la password");
-// Il giorno in cui gli account si aprono a tutti: le due regole di prima si tolgono, questa resta
+// Il giorno in cui gli account si aprono a tutti: la regola sulle iscrizioni si toglie, questa resta
 await come("", "postgres");
-await db.exec(`drop trigger solo_amministratori on auth.users; drop trigger primo_amministratore on auth.users;`);
+await db.exec(`drop trigger solo_amministratori on auth.users;`);
 await come("", "supabase_auth_admin");
 await db.exec(`insert into auth.users (id, email, encrypted_password) values ('${D}', 'vittima@example.org', '$2a$10$scelta-da-un-estraneo')`);
 check((await pw(D)) === "", "a iscrizioni aperte: chi si registra con una password (anche a nome di un altro) resta senza password", await pw(D));

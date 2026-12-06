@@ -17,9 +17,9 @@ ramo `main`: ogni push pubblica il sito).
 - `config.js` ha l'indirizzo e la chiave pubblica, con `conto: false`.
 - **Accesso alla pagina di monitoraggio: email e password**, non più il codice via email (il servizio di posta
   incluso in Supabase scrive solo ai membri dell'organizzazione e poche volte l'ora, e il connettore non arriva
-  alle impostazioni delle email). È stato eseguito anche `accesso_monitoraggio.sql`: finché l'elenco
-  `amministratori` è vuoto, il primo che conferma la propria email diventa l'amministratore; poi può registrarsi
-  solo chi è in elenco. I passi 3 e 4 qui sotto non servono più.
+  alle impostazioni delle email). È stato eseguito anche `accesso_monitoraggio.sql`: può registrarsi solo chi è
+  nell'elenco `amministratori`. (L'accesso di Matteo era nato con la vecchia regola del «primo amministratore»,
+  che dal 7 dicembre 2026 non fa più parte del progetto: vedi più sotto.) I passi 3 e 4 qui sotto non servono più.
 - Accesso di Matteo alla pagina di monitoraggio: **creato** (al 19 novembre 2026 in `amministratori` c'è una riga).
   Si era fatto così: `statistiche.html`, «È la prima volta», email del suo account Supabase, password, link
   nell'email di conferma (la pagina che si apre dopo non si carica perché il Site URL del progetto è quello
@@ -29,13 +29,14 @@ ramo `main`: ogni push pubblica il sito).
   `python3 strumenti/livelli_sql.py`, poi eseguire `livelli.sql` sul database.
 - Se dimentica la password: dalla dashboard di Supabase, Authentication → Users, si cancella l'utente e si rifà
   «È la prima volta» con la stessa email. **Non svuotare `public.amministratori`**: l'email resta in elenco, ed è
-  questo che la fa accettare e le lascia la password. Svuotare l'elenco, a iscrizioni aperte, farebbe diventare
-  amministratore il primo che conferma un'email (finché esiste la regola `primo_amministratore`, da togliere il
-  giorno dell'apertura: vedi `accesso_monitoraggio.sql`).
+  questo che la fa accettare e le lascia la password. Con l'elenco vuoto nessuno è amministratore e la pagina di
+  monitoraggio non si apre a nessuno; si rimedia dal SQL Editor di Supabase:
+  `insert into public.amministratori (email) values ('la-tua-email@esempio.it');`
 - La password è solo per chi è in `public.amministratori` (regola `password_solo_admin`, dal 6 dicembre 2026):
   a tutti gli altri viene tolta a ogni scrittura, quindi con una password entra soltanto chi gestisce il sito.
-  Se per errore si toglie la propria email dall'elenco, al primo accesso si perde la password: si rimette
-  l'email in elenco e si rifà «È la prima volta» come qui sopra.
+  Se per errore si toglie la propria email dall'elenco mentre ce ne sono altre, al primo accesso si perde la
+  password: si rimette l'email in elenco e si rifà «È la prima volta» come qui sopra. (Se l'elenco resta vuoto
+  la password resta, ma non si è più amministratori finché l'email non torna in elenco.)
 - Il giorno in cui si aprono a tutti gli account del sito (`conto: true`): `drop trigger solo_amministratori on auth.users;`
 - **6 dicembre 2026: account e Coin in prova.** Eseguiti `schema.sql` e `luoghi.sql` (727 posti); `config.js` ha
   `conto: "prova"` (account visibili solo con `?conto=prova`). La regola `solo_amministratori` resta: si registra
@@ -54,6 +55,12 @@ ramo `main`: ogni push pubblica il sito).
   nella tabella ma con `elimina_recensione()`; le segnalazioni ricordano autore e posto; in `profili` ci sono
   `sospeso_dal` e `sospeso_motivo`, in `recensioni` `nascosta_il` e `nascosta_motivo`. Chi gestisce il sito
   decide dalla pagina di monitoraggio, riquadro «Moderazione» (compare se in `config.js` c'è `conto`).
+- **7 dicembre 2026: via la regola del «primo amministratore»**, con il sì di Matteo. Amministratore è solo chi
+  viene scritto a mano in `amministratori`; `accesso_monitoraggio.sql` non crea più quella regola e la cancella
+  se la trova. **Nel database vero c'è ancora:** la cancellazione chiede a Matteo una conferma nel connettore di
+  Supabase, e la conferma non è arrivata in tempo. Oggi non fa niente (l'elenco non è vuoto, le iscrizioni sono
+  chiuse), ma va cancellata prima di aprire gli account a tutti:
+  `drop trigger if exists primo_amministratore on auth.users; drop function if exists public.primo_amministratore();`
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
 
 ## Che cosa vuole Matteo, adesso

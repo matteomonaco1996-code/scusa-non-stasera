@@ -207,8 +207,8 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    `privacy.html` (punti 1 e 6 della sezione 2). Senza, i codici di accesso non arrivano a nessuno tranne Matteo.
 3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
    Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
-4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;` e, insieme,
-   `drop trigger primo_amministratore on auth.users;`
+4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`. Prima controllare che
+   nel database non ci sia più `primo_amministratore` (vedi la revisione di sicurezza, più sotto).
 5. Pulizia automatica degli account inattivi (punto 7 della sezione 2).
 6. Rimettere nella finestra delle donazioni la riga «non ricevi nulla in cambio, nemmeno Coin» (vedi «Donazioni», qui sopra).
 7. Una lettura di privacy e termini da parte di un legale: da quel momento si trattano dati di persone vere
@@ -217,8 +217,8 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): scriverlo in termini e privacy
    prima di aprire, e ricordare che senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
    tutti davanti a tre posti e a una mappa chiusa.
-10. Dalla revisione di sicurezza del 6 dicembre 2026 (più sotto): togliere anche `primo_amministratore`, e
-    provare l'iscrizione vera di un giocatore (un'email che non è di Matteo): deve arrivare il codice, deve
+10. Dalla revisione di sicurezza del 6 dicembre 2026 (più sotto): cancellare dal database
+    `primo_amministratore` se c'è ancora, e provare l'iscrizione vera di un giocatore (un'email che non è di Matteo): deve arrivare il codice, deve
     entrare, e con una password inventata non deve entrare.
 
 #### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
@@ -310,10 +310,12 @@ Nessuno dei difetti trovati era sfruttabile da estranei: le iscrizioni sono chiu
    (`sono_admin()`), non nella pagina.
 4. Alla registrazione il browser scrive solo nickname, consensi e versioni dei documenti: date e sospensione no.
 
-**Resta da fare il giorno dell'apertura:** togliere `primo_amministratore` insieme a `solo_amministratori`
-(`drop trigger primo_amministratore on auth.users;`). Finché esiste, se `amministratori` fosse vuota la prima
-email confermata diventerebbe amministratore. La nota di `COLLEGARE.md` sulla password dimenticata non dice più
-di svuotare quell'elenco.
+**La regola `primo_amministratore`** (a elenco vuoto, la prima email confermata diventava amministratore): dal
+7 dicembre 2026, con il sì di Matteo, non fa più parte del progetto. Amministratore è solo chi viene scritto a
+mano in `amministratori`, e `accesso_monitoraggio.sql` cancella la regola se la trova. **Nel database vero c'è
+ancora:** la cancellazione chiede a Matteo una conferma nel connettore di Supabase, e la conferma non è arrivata
+in tempo. Oggi non fa niente (l'elenco non è vuoto, le iscrizioni sono chiuse); va cancellata prima di aprire.
+La nota di `COLLEGARE.md` sulla password dimenticata non dice più di svuotare quell'elenco.
 
 **Limiti della moderazione, da sapere:**
 
