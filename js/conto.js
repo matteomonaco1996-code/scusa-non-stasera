@@ -57,9 +57,14 @@
     // sono chiuse il database rifiuta ogni nuovo utente (supabase/accesso_monitoraggio.sql).
     if (codice === "email_address_not_authorized" || /not authorized|database error saving new user/i.test(testo)) return "Le iscrizioni non sono ancora aperte a tutti: riprova tra qualche giorno.";
     if (codice === "over_email_send_rate_limit" || codice === "over_request_rate_limit" || (e && e.status === 429)) return "Troppe richieste in poco tempo: riprova tra qualche minuto.";
-    if (/failed to fetch|networkerror|load failed/i.test(testo)) return "Connessione assente o servizio non raggiungibile: riprova.";
-    return testo || "Qualcosa è andato storto: riprova.";
+    if (/failed to fetch|networkerror|load failed/i.test(testo)) return "Non riesco a collegarmi: controlla la connessione e riprova.";
+    if (codice === "email_address_invalid" || codice === "validation_failed") return "Questa email non sembra valida: ricontrollala.";
+    if (codice === "P0001" && testo) return testo;   // le frasi scritte da noi nel database («Sei troppo lontano…», «Massimo 10 recensioni al giorno»)
+    return "Qualcosa è andato storto: riprova tra poco.";   // mai il testo tecnico, che è in inglese e non aiuta
   }
+  // Novità per email (newsletter): la frase del consenso. È la stessa che si salva nel database come prova di che cosa
+  // la persona aveva davanti: se la cambi, cambia anche la riga «novità per email» in privacy.html.
+  const NOVITA = "Voglio ricevere per email le novità di Ristomat: posti nuovi e funzioni nuove, al massimo una email al mese. Posso disiscrivermi quando voglio.";
   const stelle = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 
   // Statistiche dal punteggio, per avanzamento missioni e badge
@@ -99,7 +104,7 @@
     io.guasto = false;
     io.profilo = null; io.p = null; io.recensiti = new Set(); io.oggi = new Set(); SNS.visitati = new Set();
     if (io.utente) {
-      const { data, error } = await sb.from("profili").select("nickname,in_classifica,creato").eq("id", io.utente.id).maybeSingle();
+      const { data, error } = await sb.from("profili").select("nickname,in_classifica,newsletter,creato").eq("id", io.utente.id).maybeSingle();
       io.profilo = data || null;
       io.guasto = !!error;   // il profilo non si legge (rete, database): non è una registrazione mancante
       if (io.profilo) await caricaPunteggio();
@@ -317,10 +322,10 @@
   }
 
   function disegnaAccesso(corpo, email = "") {
-    corpo.innerHTML = `<p>Entra con la tua email: ti mandiamo un codice, niente password.</p>
+    corpo.innerHTML = `<p>Entra o crea l’account con la tua email: ti mandiamo un codice, niente password.</p>
       <form class="form" id="f-email">
         <label class="riga">Email<input type="email" id="a-email" required autocomplete="email" value="${esc(email)}"></label>
-        <small>Usiamo l’email solo per farti accedere. Dettagli nell’<a href="privacy.html">informativa privacy</a>.</small>
+        <small>L’email serve per farti entrare: gli altri giocatori non la vedono. Dettagli nell’<a href="privacy.html">informativa privacy</a>.</small>
         <p class="errore" id="a-err" hidden></p>
         <div class="conto-acts"><button class="btn" type="submit">Mandami il codice</button></div>
       </form>`;
@@ -334,28 +339,31 @@
     });
   }
   function disegnaCodice(corpo, email) {
-    corpo.innerHTML = `<p>Ti abbiamo scritto a <b>${esc(email)}</b>. Inserisci il codice dell’email (oppure apri il link che contiene).</p>
+    corpo.innerHTML = `<p>Ti abbiamo scritto a <b>${esc(email)}</b>. Scrivi qui il codice che trovi nell’email.</p>
       <form class="form" id="f-codice">
         <label class="riga">Codice<input type="text" id="a-codice" required inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+        <small>Non arriva? Guarda nello spam. Se dopo un minuto non c’è, torna indietro e chiedine un altro.</small>
         <p class="errore" id="c-err" hidden></p>
-        <div class="conto-acts"><button class="btn" type="submit">Entra</button><button class="btn alt" type="button" id="c-indietro">Cambia email</button></div>
+        <div class="conto-acts"><button class="btn" type="submit">Entra</button><button class="btn alt" type="button" id="c-indietro">Indietro</button></div>
       </form>`;
     $("#c-indietro").addEventListener("click", () => disegnaAccesso(corpo, email));
     $("#f-codice").addEventListener("submit", async (e) => {
       e.preventDefault();
       const { error } = await sb.auth.verifyOtp({ email, token: $("#a-codice").value.trim(), type: "email" });
-      if (error) { const p = $("#c-err"); p.textContent = "Codice non valido o scaduto."; p.hidden = false; }
+      if (error) { const p = $("#c-err"); p.textContent = "Codice sbagliato o scaduto: ricontrolla le cifre, oppure torna indietro e chiedine un altro."; p.hidden = false; }
     });
   }
   function disegnaRegistrazione(corpo) {
-    corpo.innerHTML = `<p>Ultimo passo: scegli come ti vedranno gli altri giocatori.</p>
+    corpo.innerHTML = `<p>Ultimo passo: scegli il tuo nickname. È il nome che gli altri vedono accanto alle tue recensioni.</p>
       <form class="form" id="f-reg">
-        <label class="riga">Nickname<input type="text" id="g-nick" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_.\\-]{3,20}" autocomplete="nickname"><small>3–20 caratteri: lettere, numeri, punto, trattino. Non usare il tuo nome e cognome.</small></label>
+        <label class="riga">Nickname<input type="text" id="g-nick" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_.\\-]{3,20}" autocomplete="nickname"><small>Da 3 a 20 caratteri: lettere senza accenti, numeri, punto e trattino. È pubblico: non usare nome e cognome.</small></label>
         <label class="spunta"><input type="checkbox" id="g-eta" required><span>Ho almeno 14 anni.</span></label>
         <label class="spunta"><input type="checkbox" id="g-termini" required><span>Accetto i <a href="termini.html" target="_blank" rel="noopener">termini d’uso</a> e ho letto l’<a href="privacy.html" target="_blank" rel="noopener">informativa privacy</a>.</span></label>
-        <label class="spunta"><input type="checkbox" id="g-classifica"><span>Mostra il mio nickname e i miei Coin nella classifica pubblica (facoltativo, puoi cambiarlo quando vuoi).</span></label>
+        <small>Le prossime due sono facoltative: puoi cambiare idea quando vuoi, dal profilo.</small>
+        <label class="spunta"><input type="checkbox" id="g-classifica"><span>Voglio comparire nella classifica pubblica con nickname e Coin.</span></label>
+        <label class="spunta"><input type="checkbox" id="g-news"><span>${esc(NOVITA)}</span></label>
         <p class="errore" id="g-err" hidden></p>
-        <div class="conto-acts"><button class="btn" type="submit">Inizia a giocare</button><button class="btn alt" type="button" id="g-esci">Annulla ed esci</button></div>
+        <div class="conto-acts"><button class="btn" type="submit">Crea l’account</button><button class="btn alt" type="button" id="g-esci">Annulla ed esci</button></div>
       </form>`;
     $("#g-esci").addEventListener("click", () => sb.auth.signOut());
     $("#f-reg").addEventListener("submit", async (e) => {
@@ -363,6 +371,7 @@
       const { error } = await sb.from("profili").insert({
         id: io.utente.id, nickname: $("#g-nick").value.trim(), eta_confermata: $("#g-eta").checked,
         in_classifica: $("#g-classifica").checked, termini_versione: C.versioneTermini || "1.0", privacy_versione: C.versionePrivacy || "1.0",
+        ...($("#g-news").checked ? { newsletter: true, newsletter_testo: NOVITA } : {}),   // senza la casella non si manda niente: nel database resta «no»
       });
       if (error) { const p = $("#g-err"); p.textContent = /duplicate|unique/i.test(error.message) ? "Nickname già preso: provane un altro." : errore(error); p.hidden = false; return; }
       await caricaUtente((await sb.auth.getSession()).data.session);
@@ -396,6 +405,8 @@
         <li>Un livello ogni 100 Coin. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</li></ul></details>
       <details id="d-classifica"><summary>Classifica</summary><div id="classifica"><small>Carico…</small></div>
         <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label></details>
+      <details id="d-novita"><summary>Novità per email</summary>
+        <label class="spunta"><input type="checkbox" id="p-news" ${io.profilo.newsletter ? "checked" : ""}><span>${esc(NOVITA)}</span></label></details>
       <details><summary>I miei posti (${st.posti})</summary><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></details>
       <details><summary>I miei dati</summary><div class="form">
         <small>Puoi scaricare tutto ciò che sappiamo di te (email, profilo, visite, recensioni, segnalazioni).</small>
@@ -417,6 +428,13 @@
       if (error) { toast(errore(error)); e.target.checked = !e.target.checked; return; }
       io.profilo.in_classifica = e.target.checked; caricaClassifica();
       toast(e.target.checked ? "Sei in classifica." : "Non compari più in classifica.");
+    });
+    $("#p-news").addEventListener("change", async (e) => {
+      const si = e.target.checked;
+      const { error } = await sb.from("profili").update(si ? { newsletter: true, newsletter_testo: NOVITA } : { newsletter: false }).eq("id", io.utente.id);
+      if (error) { toast(errore(error)); e.target.checked = !si; return; }
+      io.profilo.newsletter = si;
+      toast(si ? "Fatto: riceverai le novità per email." : "Fatto: non ti scriveremo più le novità.");
     });
     corpo.querySelectorAll("[data-vai]").forEach((b) => b.addEventListener("click", () => { $("#player").close(); SNS.mostraScheda(b.dataset.vai); }));
     $("#p-esporta").addEventListener("click", async () => {

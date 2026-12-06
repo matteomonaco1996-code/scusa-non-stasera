@@ -559,14 +559,14 @@
   // Il muro in fondo all'elenco degli ospiti: quanti posti restano chiusi e come si aprono
   function muro(chiusi, visti) {
     return `<div class="muro px" id="muro">
-      <strong>${chiusi === 1 ? "UN ALTRO POSTO" : `ALTRI ${chiusi} POSTI`}</strong>
-      <p>L’elenco completo e la mappa si aprono con l’accesso. L’account è gratis: bastano un’email e un nickname.</p>
-      <div class="azioni"><button class="btn" type="button" data-accedi>ACCEDI</button></div>
-      <small>${visti ? `Senza account vedi ${visti === 1 ? "il primo posto" : `i primi ${visti} posti`} di ogni elenco. ` : ""}Il gettone funziona anche senza account.</small>
+      <strong>${chiusi === 1 ? "UN ALTRO POSTO DA SBLOCCARE" : `ALTRI ${chiusi} POSTI DA SBLOCCARE`}</strong>
+      <p>Entra con la tua email per vedere l’elenco completo e la mappa. È gratis e non serve una password.</p>
+      <div class="azioni"><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button></div>
+      <small>Senza account ${visti ? `restano ${visti === 1 ? "il primo posto" : `i primi ${visti} posti`} di ogni elenco e il gettone` : "resta il gettone"}, che pesca in tutto l’elenco.</small>
     </div>`;
   }
   // Mappa chiusa o aperta secondo l'accesso. Restituisce true se lo stato è appena cambiato.
-  // Il riquadro «MAPPA CHIUSA» nasce qui la prima volta che serve, non in index.html: così non dipende da quale
+  // Il riquadro «MAPPA DA SBLOCCARE» nasce qui la prima volta che serve, non in index.html: così non dipende da quale
   // copia della pagina il browser ha in memoria.
   let muroSu = null, muroMappa = null;
   function applicaMuro() {
@@ -577,9 +577,9 @@
     if (su && !muroMappa) {
       muroMappa = document.createElement("div");
       muroMappa.className = "muro-mappa"; muroMappa.id = "muro-mappa";
-      muroMappa.innerHTML = `<strong>MAPPA CHIUSA</strong>
-        <p>La mappa dei posti si apre con l’accesso. L’account è gratis: bastano un’email e un nickname.</p>
-        <div class="azioni"><button class="btn" type="button" data-accedi>ACCEDI</button></div>`;
+      muroMappa.innerHTML = `<strong>MAPPA DA SBLOCCARE</strong>
+        <p>Entra con la tua email per vedere i posti sulla mappa. È gratis e non serve una password.</p>
+        <div class="azioni"><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button></div>`;
       $(".map-col").appendChild(muroMappa);
     }
     if (muroMappa) muroMappa.hidden = !su;
@@ -1190,7 +1190,7 @@
         ${via(x) ? `<div class="addr">${esc(via(x))}</div>` : ""}
         <div class="get-acts"><a class="btn" href="${linkVai(x)}" ${EXT}>▶ Portami lì</a><button class="btn alt" type="button" data-get="ancora" ${n < 2 ? "disabled" : ""}>Altro gettone</button></div>
         ${INVITI ? `<div class="get-acts"><button class="btn alt" type="button" data-get="invita">Proponilo: ${esc(inv.rilancio ? "Meglio qui?" : g.mom.qui)}</button></div>` : ""}
-        <div class="get-link">${ospite() ? `<button class="link" type="button" data-get="accedi">Mappa ed elenco completo: accedi</button>` : `<button class="link" type="button" data-get="mappa">Vedi sulla mappa</button><button class="link" type="button" data-get="scheda">Apri la scheda</button>`}${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x, "link") : ""}</div>
+        <div class="get-link">${ospite() ? `<button class="link" type="button" data-get="accedi">Sblocca mappa ed elenco completo</button>` : `<button class="link" type="button" data-get="mappa">Vedi sulla mappa</button><button class="link" type="button" data-get="scheda">Apri la scheda</button>`}${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x, "link") : ""}</div>
         ${DONA ? `<p class="moneta-riga">${moneta()}<small>Donazione facoltativa a Matteo, che cura il sito.</small></p>` : ""}
         <p class="get-info">${nuovoGiro ? "Li hai visti tutti: il giro ricomincia. " : ""}${n < 2 ? (g.ora ? `Qui è l’unico posto adatto all’ora (${esc(g.mom.nome)}).` : "È l’unico posto in gioco: cambia zona o tipo di posto per pescarne altri.") : `Pescato tra ${n} posti · ${esc(g.dove)}${filtro}.`} ${cambia}</p>
         <small>Gli orari non li conosciamo: prima di partire controlla su Maps che sia aperto.</small>`;
@@ -1294,7 +1294,7 @@
       ${nota(x)}
       ${via(x) ? `<div class="addr">${esc(via(x))}</div>` : ""}
       <div class="get-acts"><button class="btn" type="button" data-inv="si" autofocus>Ci sto!</button><button class="btn alt" type="button" data-inv="no">${esc(quandoDi(k).no)}</button></div>
-      <div class="get-link">${ospite() ? `<button class="link" type="button" data-inv="accedi">Mappa ed elenco completo: accedi</button>` : `<button class="link" type="button" data-inv="mappa">Vedi sulla mappa</button><button class="link" type="button" data-inv="scheda">Apri la scheda</button>`}</div>
+      <div class="get-link">${ospite() ? `<button class="link" type="button" data-inv="accedi">Sblocca mappa ed elenco completo</button>` : `<button class="link" type="button" data-inv="mappa">Vedi sulla mappa</button><button class="link" type="button" data-inv="scheda">Apri la scheda</button>`}</div>
       <p class="get-info">Il sito non sa chi ti ha scritto né che cosa rispondi: la risposta parte dal tuo telefono.</p>`;
   }
   function schermoNo() {

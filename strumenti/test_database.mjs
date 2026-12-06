@@ -35,6 +35,20 @@ await expectFail(`insert into public.profili (id, nickname, eta_confermata, term
 await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione) values ('${A}', 'matteo', true, '1.0', '1.0')`); ok("profilo creato");
 await expectFail(`update public.profili set eta_confermata = true, creato = now() where id = '${A}'`, "non può modificare campi protetti");
 await db.exec(`update public.profili set in_classifica = true where id = '${A}'`); ok("può attivare la classifica");
+// Novità per email: consenso facoltativo, con data e frase accettata come prova
+const FRASE = "Voglio ricevere per email le novità di Ristomat.";
+let nw;
+const news = async (id) => (await q(`select newsletter, newsletter_testo, newsletter_dal is not null as dal, newsletter_revocata is not null as rev, coalesce(now() - newsletter_dal < interval '1 minute', false) as ora from public.profili where id = '${id}'`))[0];
+nw = await news(A); !nw.newsletter && !nw.dal && !nw.rev && nw.newsletter_testo === null ? ok("novità per email: di partenza è no") : ko("novità di partenza " + JSON.stringify(nw));
+await expectFail(`update public.profili set newsletter = true where id = '${A}'`, "novità per email: senza la frase accettata il sì non si salva");
+await db.exec(`update public.profili set newsletter = true, newsletter_testo = '${FRASE}' where id = '${A}'`);
+nw = await news(A); nw.newsletter && nw.ora && !nw.rev && nw.newsletter_testo === FRASE ? ok("novità per email: il sì si salva con la frase e con la data messa dal database") : ko("sì alle novità " + JSON.stringify(nw));
+await expectFail(`update public.profili set newsletter_dal = '2000-01-01' where id = '${A}'`, "novità per email: la data del sì non si scrive a mano");
+await expectFail(`update public.profili set newsletter_revocata = '2000-01-01' where id = '${A}'`, "novità per email: la data del no non si scrive a mano");
+await db.exec(`update public.profili set newsletter_testo = 'Altra frase' where id = '${A}'`);
+nw = await news(A); nw.newsletter_testo === FRASE ? ok("novità per email: la frase accettata non si cambia senza un nuovo sì") : ko("frase cambiata " + JSON.stringify(nw));
+await db.exec(`update public.profili set newsletter = false where id = '${A}'`);
+nw = await news(A); !nw.newsletter && nw.dal && nw.rev && nw.newsletter_testo === FRASE ? ok("novità per email: il no si salva con la sua data; restano data e frase del sì, come prova") : ko("no alle novità " + JSON.stringify(nw));
 await expectFail(`insert into public.visite (utente, luogo) values ('${A}', '1630696637701112352')`, "non può scriversi visite da solo");
 let r = await q(`select public.fai_checkin('1630696637701112352', 41.9200, 12.4566) j`); // ~1 km da Cosetta
 r[0].j.ok === false ? ok("check-in lontano rifiutato (" + r[0].j.metri + " m)") : ko("check-in lontano accettato");
@@ -61,7 +75,8 @@ r = await q(`select * from public.profili`); r.length === 0 ? ok("non vede il pr
 r = await q(`select * from public.visite`); r.length === 0 ? ok("non vede le visite di A") : ko("vede visite");
 r = await q(`select * from public.recensioni`); r.length === 0 ? ok("non vede le recensioni di A nella tabella privata") : ko("vede recensioni");
 await expectFail(`select public.fai_checkin('1630696637701112352', 41.91110, 12.45670)`, "check-in senza profilo");
-await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione) values ('${B}', 'gaia', true, '1.0', '1.0')`);
+await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_testo, newsletter_dal) values ('${B}', 'gaia', true, '1.0', '1.0', true, '${FRASE}', '2000-01-01')`);
+r = await news(B); r.newsletter && r.ora ? ok("novità per email alla registrazione: la data la mette il database, anche se il browser ne manda un'altra") : ko("registrazione con novità " + JSON.stringify(r));
 const rid = (await q(`select id from public.recensioni_pubbliche`))[0].id;
 await db.exec(`insert into public.segnalazioni (recensione, segnalante, motivo) values (${rid}, '${B}', 'offensiva')`); ok("può segnalare una recensione");
 await expectFail(`insert into public.segnalazioni (recensione, segnalante, motivo) values (${rid}, '${A}', 'spam')`, "non può segnalare a nome di altri");
@@ -85,4 +100,5 @@ e.account.email === "a@example.org" && e.visite.length === 2 && e.recensioni.len
 await db.exec(`select public.elimina_account()`);
 await as(A, "postgres");
 r = await q(`select (select count(*) from auth.users where id='${A}')::int u, (select count(*) from public.profili where id='${A}')::int p, (select count(*) from public.visite where utente='${A}')::int v, (select count(*) from public.recensioni where utente='${A}')::int r, (select count(*) from public.segnalazioni)::int s`);
+"newsletter" in e.profilo && "newsletter_dal" in e.profilo && "newsletter_testo" in e.profilo ? ok("esporta_dati comprende il consenso alle novità per email") : ko("esporta senza novità " + JSON.stringify(e.profilo));
 const c = r[0]; c.u + c.p + c.v + c.r === 0 && c.s === 0 ? ok("elimina_account: account, profilo, visite, recensioni (e relative segnalazioni) cancellati") : ko(JSON.stringify(c));

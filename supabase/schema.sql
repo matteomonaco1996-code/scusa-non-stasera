@@ -36,6 +36,16 @@ create table if not exists public.profili (
   creato           timestamptz not null default now(),
   ultimo_accesso   date not null default current_date
 );
+-- Novità per email (newsletter): consenso facoltativo, separato dall'iscrizione. Si tengono il sì o il no, quando è
+-- stato dato, quando è stato ritirato e la frase che la persona aveva davanti: serve a poterlo dimostrare.
+-- Le due date le scrive il database (vedi segna_newsletter più sotto), non il browser.
+alter table public.profili add column if not exists newsletter          boolean not null default false;
+alter table public.profili add column if not exists newsletter_dal      timestamptz;
+alter table public.profili add column if not exists newsletter_revocata timestamptz;
+alter table public.profili add column if not exists newsletter_testo    text;
+alter table public.profili drop constraint if exists profili_newsletter_testo;
+alter table public.profili add constraint profili_newsletter_testo
+  check ((newsletter_testo is null or char_length(newsletter_testo) between 1 and 300) and (not newsletter or newsletter_testo is not null));
 
 create table if not exists public.visite (
   id      bigint generated always as identity primary key,
@@ -89,7 +99,7 @@ revoke all on public.luoghi, public.profili, public.visite, public.recensioni, p
 
 grant select on public.luoghi to anon, authenticated;
 grant select, insert on public.profili to authenticated;
-grant update (nickname, in_classifica, ultimo_accesso) on public.profili to authenticated;
+grant update (nickname, in_classifica, ultimo_accesso, newsletter, newsletter_testo) on public.profili to authenticated;
 grant select on public.visite to authenticated;
 grant select, delete on public.recensioni to authenticated;
 grant insert (recensione, segnalante, motivo, dettagli) on public.segnalazioni to authenticated;
@@ -283,8 +293,30 @@ begin
   else delete from auth.users where id = u; end if;
 end $$;
 
+-- Novità per email: le date del consenso le scrive il database. Al sì: data di oggi e frase accettata (obbligatoria).
+-- Al no: data del ritiro; data e frase del sì restano come prova. Se il sì non cambia, date e frase non si toccano.
+create or replace function public.segna_newsletter()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.newsletter_revocata := null;
+    if new.newsletter then new.newsletter_dal := now();
+    else new.newsletter_dal := null; new.newsletter_testo := null; end if;
+  elsif new.newsletter and not old.newsletter then
+    new.newsletter_dal := now(); new.newsletter_revocata := null;
+  elsif old.newsletter and not new.newsletter then
+    new.newsletter_dal := old.newsletter_dal; new.newsletter_testo := old.newsletter_testo; new.newsletter_revocata := now();
+  else
+    new.newsletter_dal := old.newsletter_dal; new.newsletter_revocata := old.newsletter_revocata; new.newsletter_testo := old.newsletter_testo;
+  end if;
+  return new;
+end $$;
+drop trigger if exists segna_newsletter on public.profili;
+create trigger segna_newsletter before insert or update on public.profili
+  for each row execute function public.segna_newsletter();
+
 -- Le funzioni non sono eseguibili da chiunque per default: si apre solo il necessario.
-revoke execute on function public.calcola_punti(uuid), public.missioni(uuid) from public, anon, authenticated;
+revoke execute on function public.calcola_punti(uuid), public.missioni(uuid), public.segna_newsletter() from public, anon, authenticated;
 revoke execute on function public.mio_punteggio(), public.fai_checkin(text, double precision, double precision),
   public.scrivi_recensione(text, int, text, text, text[]), public.esporta_dati(), public.elimina_account(), public.classifica()
   from public, anon;

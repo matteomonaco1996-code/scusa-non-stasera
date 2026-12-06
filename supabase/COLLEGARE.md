@@ -29,12 +29,18 @@ ramo `main`: ogni push pubblica il sito).
   `python3 strumenti/livelli_sql.py`, poi eseguire `livelli.sql` sul database.
 - Se dimentica la password: dalla dashboard di Supabase, Authentication → Users, si cancella l'utente; poi si
   svuota `public.amministratori` e si rifà «È la prima volta».
+  **Attenzione:** va bene solo finché le iscrizioni sono chiuse. Con gli account aperti a tutti, svuotare
+  `amministratori` farebbe diventare amministratore il primo che conferma un'email: prima di aprire questa nota
+  va riscritta e la regola `primo_amministratore` tolta (`LEGALE_E_SICUREZZA.md`, revisione di sicurezza).
 - Il giorno in cui si aprono a tutti gli account del sito (`conto: true`): `drop trigger solo_amministratori on auth.users;`
 - **6 dicembre 2026: account e Coin in prova.** Eseguiti `schema.sql` e `luoghi.sql` (727 posti); `config.js` ha
   `conto: "prova"` (account visibili solo con `?conto=prova`). La regola `solo_amministratori` resta: si registra
   solo Matteo. Che cosa manca per aprire a tutti: `LEGALE_E_SICUREZZA.md`, «Account e Coin in prova».
   Posti nuovi nel database: `python3 strumenti/luoghi_db.py <commit>` (il commit è nel commento della tabella:
   `select obj_description('public.luoghi'::regclass);`).
+- **6 dicembre 2026: casella «novità per email».** Aggiunte a `profili` le colonne `newsletter`,
+  `newsletter_dal`, `newsletter_revocata`, `newsletter_testo` e la regola `segna_newsletter` (le date le scrive
+  il database, la frase accettata resta come prova). È già in `schema.sql`. Nessuna email è mai partita.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
 
 ## Che cosa vuole Matteo, adesso

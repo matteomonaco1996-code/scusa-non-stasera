@@ -227,7 +227,7 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   `luoghi.sql`. Può registrarsi solo chi è in `amministratori` (regola `solo_amministratori`), cioè Matteo.
   Per aprire a tutti: l'elenco è in `LEGALE_E_SICUREZZA.md`, sezione «Account e Coin in prova»; solo alla fine `conto: true`.
 - **Muro dell'accesso** (`ospiti: 3` in `config.js`, in prova insieme agli account): chi non è entrato vede i primi
-  3 posti di ogni elenco e «MAPPA CHIUSA» al posto della mappa; gettone e inviti restano liberi. Senza la riga
+  3 posti di ogni elenco e «MAPPA DA SBLOCCARE» al posto della mappa; gettone e inviti restano liberi. Senza la riga
   `ospiti` non c'è muro. Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
   Il codice è in `js/app.js` (cerca `OSPITI`); `js/conto.js` dice ad `app.js` chi è entrato con `SNS.accesso()`.
 - **Per accenderlo**: progetto Supabase → SQL Editor → `schema.sql`, poi `statistiche.sql`, poi una riga con la

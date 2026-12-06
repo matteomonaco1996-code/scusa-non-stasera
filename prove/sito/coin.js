@@ -75,8 +75,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     if (tab === 'valutazioni') r = await come(uid, `select luogo, n, media::float8 as media from public.valutazioni`);
     else if (tab === 'recensioni_pubbliche') r = await come(uid, `select id, voto, carattere, dritta, etichette, creata, nickname from public.recensioni_pubbliche where luogo = $1 order by creata desc limit 30`, [eq('luogo')]);
     else if (tab === 'profili' && m === 'GET' && rotto.profili) return json({ code: 'XX000', message: 'guasto finto' }, 500);
-    else if (tab === 'profili' && m === 'GET') r = await come(uid, `select nickname, in_classifica, creato from public.profili where id = $1`, [eq('id')]);
-    else if (tab === 'profili' && m === 'POST') r = await come(uid, `insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione) values ($1, $2, $3, $4, $5, $6)`, [corpo.id, corpo.nickname, corpo.eta_confermata, corpo.in_classifica, corpo.termini_versione, corpo.privacy_versione]);
+    else if (tab === 'profili' && m === 'GET') r = await come(uid, `select nickname, in_classifica, newsletter, creato from public.profili where id = $1`, [eq('id')]);
+    else if (tab === 'profili' && m === 'POST') r = await come(uid, `insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione, newsletter, newsletter_testo) values ($1, $2, $3, $4, $5, $6, $7, $8)`, [corpo.id, corpo.nickname, corpo.eta_confermata, corpo.in_classifica, corpo.termini_versione, corpo.privacy_versione, corpo.newsletter === true, corpo.newsletter_testo || null]);
+    else if (tab === 'profili' && m === 'PATCH' && 'newsletter' in corpo) r = await come(uid, `update public.profili set newsletter = $2, newsletter_testo = coalesce($3, newsletter_testo) where id = $1`, [eq('id'), corpo.newsletter, corpo.newsletter_testo || null]);
     else if (tab === 'profili' && m === 'PATCH') r = await come(uid, `update public.profili set in_classifica = $2 where id = $1`, [eq('id'), corpo.in_classifica]);
     else if (tab === 'recensioni' && m === 'GET') r = await come(uid, `select voto, carattere, dritta, etichette from public.recensioni where luogo = $1`, [eq('luogo')]);
     else if (tab === 'recensioni' && m === 'DELETE') r = await come(uid, `delete from public.recensioni where luogo = $1`, [eq('luogo')]);
@@ -153,21 +154,24 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   { const i = T.err.findIndex((e) => /status of 500/.test(e)); if (i >= 0) T.err.splice(i, 1); }   // il «500» in console è quel rifiuto: atteso
   await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
-  dico('chiesto il codice: parte una sola email, e il link al suo interno riporta alla pagina di prova', posta.length === 1 && posta[0].email === EMAIL && /\?conto=prova$/.test(posta[0].torna || '') && /Inserisci il codice/.test(f.testo), { posta, f });
+  dico('chiesto il codice: parte una sola email, e il link al suo interno riporta alla pagina di prova', posta.length === 1 && posta[0].email === EMAIL && /\?conto=prova$/.test(posta[0].torna || '') && /Scrivi qui il codice che trovi nell’email/.test(f.testo) && /Non arriva\? Guarda nello spam/.test(f.testo), { posta, f });
   await p.fill('#a-codice', '000000'); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(500);
-  dico('un codice sbagliato: «Codice non valido o scaduto», e si resta lì', await p.evaluate(() => { const e = document.querySelector('#c-err'); return !!e && !e.hidden && /non valido o scaduto/.test(e.textContent); }));
+  dico('un codice sbagliato: «Codice sbagliato o scaduto: ricontrolla le cifre…», e si resta lì', await p.evaluate(() => { const e = document.querySelector('#c-err'); return !!e && !e.hidden && /^Codice sbagliato o scaduto: ricontrolla le cifre, oppure torna indietro e chiedine un altro\.$/.test(e.textContent); }));
   // il «403» che il browser scrive in console per il codice sbagliato è atteso: è la risposta giusta del servizio di accesso
   { const i = T.err.findIndex((e) => /status of 403/.test(e)); dico('il codice sbagliato è stato rifiutato dal servizio (403), una volta sola', i >= 0 && T.err.filter((e) => /status of 403/.test(e)).length === 1, T.err); if (i >= 0) T.err.splice(i, 1); }
   await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
   f = await finestra(p, '#player');
-  dico('codice giusto: si passa alla scelta del nickname', f.aperta && /scegli come ti vedranno/.test(f.testo) && /Ho almeno 14 anni/.test(f.testo), f);
+  dico('codice giusto: si passa alla scelta del nickname', f.aperta && /scegli il tuo nickname/.test(f.testo) && /Ho almeno 14 anni/.test(f.testo) && /Crea l’account/.test(f.testo), f);
+  const caselle = await p.evaluate(() => ({ classifica: document.querySelector('#g-classifica').checked, novita: document.querySelector('#g-news').checked, obbligo: [...document.querySelectorAll('#f-reg input[type=checkbox]')].filter((c) => c.required).map((c) => c.id), frase: document.querySelector('#g-news').closest('label').innerText.trim() }));
+  dico('le due caselle facoltative (classifica, novità per email) partono vuote e non sono obbligatorie; la frase delle novità dice che cosa arriva e ogni quanto', !caselle.classifica && !caselle.novita && caselle.obbligo.join() === 'g-eta,g-termini' && /Le prossime due sono facoltative/.test(f.testo) && /^Voglio ricevere per email le novità di Ristomat: posti nuovi e funzioni nuove, al massimo una email al mese\. Posso disiscrivermi quando voglio\.$/.test(caselle.frase), caselle);
   await p.screenshot({ path: FOTO + '/coin-1-registrazione.png' });
   // senza le due caselle non si entra
   await p.fill('#g-nick', 'matteo_prova'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(400);
   dico('senza «Ho almeno 14 anni» e i termini non si va avanti', (await sql(`select count(*)::int n from public.profili`))[0].n === 0);
   await p.check('#g-eta'); await p.check('#g-termini'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
   f = await finestra(p, '#dlg-premio');
-  const profilo = (await sql(`select nickname, in_classifica, eta_confermata, termini_versione, privacy_versione from public.profili`))[0];
+  const profilo = (await sql(`select nickname, in_classifica, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_dal, newsletter_testo from public.profili`))[0];
+  dico('senza spuntare la casella, nel database le novità per email restano «no», senza data e senza frase', profilo && profilo.newsletter === false && profilo.newsletter_dal === null && profilo.newsletter_testo === null, profilo);
   dico('registrato: «PLAYER 1 PRONTO», e nel database ci sono solo nickname, età confermata e versioni dei documenti', f.aperta && /PLAYER 1 PRONTO/.test(f.testo) && profilo && profilo.nickname === 'matteo_prova' && profilo.in_classifica === false && profilo.eta_confermata === true && profilo.termini_versione === '1.1' && profilo.privacy_versione === '1.5', { f, profilo });
   await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
   h = await hud(p);
@@ -230,11 +234,22 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.check('#p-classifica'); await p.waitForTimeout(900);
   cl = await p.evaluate(() => document.querySelector('#classifica').textContent);
   dico('spuntata la casella si compare con nickname e Coin: «' + cl + '»', /matteo_prova\s*75 Coin/.test(cl), cl);
+  // novità per email: si accende e si spegne dal profilo
+  await p.evaluate(() => { document.querySelector('#d-novita').open = true; });
+  const frase = await p.evaluate(() => document.querySelector('#p-news').closest('label').innerText.trim());
+  await p.check('#p-news'); await p.waitForTimeout(700);
+  let nov = (await sql(`select newsletter, newsletter_testo, newsletter_revocata, now() - newsletter_dal < interval '1 minute' as ora from public.profili`))[0];
+  let detto = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
+  dico('«Novità per email» dal profilo: spuntata, nel database c’è il sì con la data di adesso e la frase che avevi davanti', nov.newsletter === true && nov.ora === true && nov.newsletter_revocata === null && nov.newsletter_testo === frase && /^Voglio ricevere per email/.test(frase) && /riceverai le novità per email/.test(detto), { nov, frase, detto });
   // esporta
   await p.evaluate(() => { [...document.querySelectorAll('#player-corpo details')].pop().open = true; });
   await p.click('#p-esporta'); await p.waitForTimeout(600);
   const esp = JSON.parse(await p.inputValue('#p-json'));
-  dico('«Esporta i miei dati» dà tutto: email, profilo, visite, recensioni, Coin', esp.account.email === EMAIL && esp.profilo.nickname === 'matteo_prova' && esp.visite.length === 1 && esp.recensioni.length === 1 && esp.punti === 75, esp);
+  dico('«Esporta i miei dati» dà tutto: email, profilo, visite, recensioni, Coin, e il consenso alle novità', esp.account.email === EMAIL && esp.profilo.nickname === 'matteo_prova' && esp.visite.length === 1 && esp.recensioni.length === 1 && esp.punti === 75 && esp.profilo.newsletter === true && !!esp.profilo.newsletter_dal, esp);
+  await p.uncheck('#p-news'); await p.waitForTimeout(700);
+  nov = (await sql(`select newsletter, newsletter_dal is not null as dal, newsletter_revocata is not null as rev, newsletter_testo from public.profili`))[0];
+  detto = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
+  dico('tolta la spunta: nel database c’è il no con la data del ritiro (e restano data e frase del sì, come prova)', nov.newsletter === false && nov.dal && nov.rev && nov.newsletter_testo === frase && /non ti scriveremo più le novità/.test(detto), { nov, detto });
 
   // ---------- 6) Ricaricando si resta dentro; uscendo dall'indirizzo di prova gli account spariscono ----------
   console.log('Ricarica, e fuori dalla prova');
@@ -268,17 +283,17 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await vai(p, BASE + '?conto=prova');
   await quartiere(p, 'Pantheon');
   v = await vista(p);
-  dico(`senza accesso: 3 posti su ${v.tot}, poi «ALTRI ${v.tot - 3} POSTI … ACCEDI», e niente «Carica altri»`, v.ospite && v.schede === 3 && v.tot > 3 && new RegExp(`^ALTRI ${v.tot - 3} POSTI .*si aprono con l’accesso.*ACCEDI.*i primi 3 posti di ogni elenco.*Il gettone funziona anche senza account`).test(v.muro) && !v.altri, v);
+  dico(`senza accesso: 3 posti su ${v.tot}, poi «ALTRI ${v.tot - 3} POSTI DA SBLOCCARE … ACCEDI O REGISTRATI», e niente «Carica altri»`, v.ospite && v.schede === 3 && v.tot > 3 && new RegExp(`^ALTRI ${v.tot - 3} POSTI DA SBLOCCARE Entra con la tua email per vedere l’elenco completo e la mappa\\. È gratis e non serve una password\\. ACCEDI O REGISTRATI Senza account restano i primi 3 posti di ogni elenco e il gettone, che pesca in tutto l’elenco\\.$`).test(v.muro) && !v.altri, v);
   await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
   await p.screenshot({ path: FOTO + '/muro-1-elenco.png' });
   await p.click('#muro [data-accedi]'); await p.waitForTimeout(300);
   f = await finestra(p, '#player');
-  dico('ACCEDI in fondo all’elenco apre la finestra dell’accesso', f.aperta && /ti mandiamo un codice, niente password/.test(f.testo), f);
+  dico('«ACCEDI O REGISTRATI» in fondo all’elenco apre la finestra: «Entra o crea l’account con la tua email…»', f.aperta && /Entra o crea l’account con la tua email: ti mandiamo un codice, niente password/.test(f.testo) && /gli altri giocatori non la vedono/.test(f.testo), f);
   await p.evaluate(() => document.querySelector('#player').close());
   await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(500);
   v = await vista(p);
   const sopra = await p.evaluate(() => document.querySelector('#muro-mappa').innerText.replace(/\s+/g, ' ').trim());
-  dico('MAPPA: al posto della mappa c’è «MAPPA CHIUSA … ACCEDI», senza segnaposti, e la mappa sotto non si tocca', v.vistaMappa && v.muroMappa && v.copre === true && v.ferma && v.segnaposti === 0 && /^MAPPA CHIUSA .*si apre con l’accesso.*ACCEDI$/.test(sopra), { v, sopra });
+  dico('MAPPA: al posto della mappa c’è «MAPPA DA SBLOCCARE … ACCEDI O REGISTRATI», senza segnaposti, e la mappa sotto non si tocca', v.vistaMappa && v.muroMappa && v.copre === true && v.ferma && v.segnaposti === 0 && /^MAPPA DA SBLOCCARE Entra con la tua email per vedere i posti sulla mappa\. È gratis e non serve una password\. ACCEDI O REGISTRATI$/.test(sopra), { v, sopra });
   await p.screenshot({ path: FOTO + '/muro-2-mappa.png' });
   await p.click('#muro-mappa [data-accedi]'); await p.waitForTimeout(300);
   f = await finestra(p, '#player');
@@ -292,7 +307,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   // il gettone resta libero
   await p.click('#gettone'); await p.waitForTimeout(900);
   f = await finestra(p, '#dlg-gettone');
-  dico('il gettone funziona anche senza accesso: esce un posto con «Portami lì»; al posto di mappa e scheda c’è «Mappa ed elenco completo: accedi»', f.aperta && /Portami lì/.test(f.testo) && /Mappa ed elenco completo: accedi/.test(f.testo) && !/Vedi sulla mappa|Apri la scheda/.test(f.testo), f);
+  dico('il gettone funziona anche senza accesso: esce un posto con «Portami lì»; al posto di mappa e scheda c’è «Sblocca mappa ed elenco completo»', f.aperta && /Portami lì/.test(f.testo) && /Sblocca mappa ed elenco completo/.test(f.testo) && !/Vedi sulla mappa|Apri la scheda/.test(f.testo), f);
   await p.click('#get-corpo [data-get="accedi"]'); await p.waitForTimeout(300);
   f = await finestra(p, '#player');
   dico('…e quel link chiude il gettone e apre l’accesso', f.aperta && !(await finestra(p, '#dlg-gettone')).aperta, f);
@@ -301,7 +316,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
   v = await vista(p); f = await finestra(p, '#player');
   dico('codice giusto ma registrazione non finita: il muro resta', f.aperta && /Ho almeno 14 anni/.test(f.testo) && v.ospite && v.schede === 3 && !!v.muro, { v, f });
-  await p.fill('#g-nick', 'ospite_prova'); await p.check('#g-eta'); await p.check('#g-termini'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
+  await p.fill('#g-nick', 'ospite_prova'); await p.check('#g-eta'); await p.check('#g-termini'); await p.check('#g-news'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
+  { const n = (await sql(`select newsletter, newsletter_testo, now() - newsletter_dal < interval '1 minute' as ora from public.profili where nickname = 'ospite_prova'`))[0];
+    dico('registrandosi con la casella delle novità spuntata, il sì è nel database con data e frase', !!n && n.newsletter === true && n.ora === true && /^Voglio ricevere per email le novità di Ristomat/.test(n.newsletter_testo), n); }
   await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
   v = await vista(p);
   const attese = Math.min(v.tot, 30);
@@ -313,7 +330,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(300);
   await p.click('#gettone'); await p.waitForTimeout(900);
   f = await finestra(p, '#dlg-gettone');
-  dico('da registrato il gettone ridà «Vedi sulla mappa» e «Apri la scheda»', f.aperta && /Vedi sulla mappa/.test(f.testo) && /Apri la scheda/.test(f.testo) && !/accedi/i.test(f.testo), f);
+  dico('da registrato il gettone ridà «Vedi sulla mappa» e «Apri la scheda»', f.aperta && /Vedi sulla mappa/.test(f.testo) && /Apri la scheda/.test(f.testo) && !/Sblocca mappa/.test(f.testo), f);
   // ricaricando si resta dentro, senza muro
   await p.reload(); await p.waitForTimeout(1300);
   await quartiere(p, 'Pantheon');
@@ -337,7 +354,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   // uscendo il muro torna
   await p.evaluate(() => document.querySelector('#p-esci').click()); await p.waitForTimeout(700);
   v = await vista(p);
-  dico('uscendo il muro torna: di nuovo 3 posti e «ALTRI … POSTI»', v.ospite && v.schede === 3 && /^ALTRI \d+ POSTI/.test(v.muro), v);
+  dico('uscendo il muro torna: di nuovo 3 posti e «ALTRI … POSTI DA SBLOCCARE»', v.ospite && v.schede === 3 && /^ALTRI \d+ POSTI DA SBLOCCARE/.test(v.muro), v);
   await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(500);
   v = await vista(p);
   dico('…e la mappa si richiude, senza segnaposti', v.muroMappa && v.ferma && v.segnaposti === 0, v);

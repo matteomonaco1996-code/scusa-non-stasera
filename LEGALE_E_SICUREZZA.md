@@ -216,14 +216,15 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): scriverlo in termini e privacy
    prima di aprire, e ricordare che senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
    tutti davanti a tre posti e a una mappa chiusa.
+10. I tre punti «da sistemare prima di aprire» della revisione di sicurezza del 6 dicembre 2026 (vedi più sotto).
 
 #### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
 
 Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso.
 
 - `config.js`: `ospiti: 3`. Dove gli account sono accesi, chi non ha fatto l'accesso (o non ha finito la
-  registrazione) vede i primi 3 posti di ogni elenco, poi «ALTRI … POSTI» con il pulsante ACCEDI; al posto della
-  mappa trova «MAPPA CHIUSA». Il gettone e gli inviti («Proponilo») restano liberi. Togliendo la riga `ospiti`
+  registrazione) vede i primi 3 posti di ogni elenco, poi «ALTRI … POSTI DA SBLOCCARE» con il pulsante ACCEDI O REGISTRATI; al posto della
+  mappa trova «MAPPA DA SBLOCCARE». Il gettone e gli inviti («Proponilo») restano liberi. Togliendo la riga `ospiti`
   il muro sparisce. Oggi vale solo con `?conto=prova`: il sito pubblico non è cambiato.
 - **Non è una protezione.** I posti stanno in `locali.js`, un file pubblico che chiunque può aprire, e nella
   lista Google Maps. Il muro è un invito a registrarsi, non un modo per tenere segreto l'elenco.
@@ -238,6 +239,35 @@ Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso
   farà perdere altre persone, quante non si sa. Prima di aprirlo a tutti conviene aggiungere due contatori
   («muro visto», «ACCEDI dal muro») e decidere guardando i numeri; `ospiti` si può anche alzare.
 
+#### Novità per email (newsletter): la casella c'è, gli invii no (dal 6 dicembre 2026)
+
+Matteo ha chiesto se può raccogliere le email per una futura newsletter. Si può, a queste condizioni, ed è così
+che è stata costruita (in prova insieme agli account):
+
+- **Una casella a parte, facoltativa e non spuntata**, alla registrazione e nel profilo («Novità per email»).
+  L'email data per accedere non si può usare per altro: a chi non spunta la casella si scrive solo il codice di
+  accesso e ciò che riguarda il suo account (GDPR art. 5.1.b e 6.1.a; Codice privacy art. 130).
+- La casella non è legata all'iscrizione: chi non la spunta si registra lo stesso (GDPR art. 7.4).
+- **Prova del consenso**: nel profilo restano il sì o il no, la data in cui è stato dato, la data in cui è stato
+  ritirato e la frase esatta che la persona aveva davanti (`profili.newsletter`, `newsletter_dal`,
+  `newsletter_revocata`, `newsletter_testo`). Le date le scrive il database, non il browser.
+- **La frase promette «al massimo una email al mese»** e dice che cosa arriva (posti nuovi e funzioni nuove).
+  Se cambi idea su contenuto o frequenza, cambia la frase in `js/conto.js` (`NOVITA`) e la riga in `privacy.html`
+  prima di aprire: chi ha già detto sì ha detto sì a quella frase, non a un'altra.
+- Chi ha detto sì: nel database, SQL Editor →
+  `select u.email, p.newsletter_dal from public.profili p join auth.users u on u.id = p.id where p.newsletter;`
+  Non esiste, apposta, una funzione che dia questo elenco al sito.
+
+**Prima del primo invio** (oggi non parte niente):
+
+1. Scegliere un servizio per mandare le email, con server in UE e contratto sul trattamento dei dati (DPA), e
+   scriverne il nome in `privacy.html` («A chi affidiamo i dati»). Non usare la posta personale in copia nascosta.
+2. In fondo a ogni email: chi scrive, perché la si riceve, e un link per disiscriversi che funzioni con un tocco.
+   Chi si disiscrive dal servizio va tolto anche qui (`newsletter = false`), e viceversa.
+3. Niente misurazione di aperture e clic, oppure dirlo nell'informativa: è un trattamento in più.
+4. Scrivere solo a chi ha `newsletter = true` in quel momento: l'elenco va riletto prima di ogni invio.
+5. Farlo rientrare nella lettura del legale (punto 7 qui sopra).
+
 Da tenere d'occhio: in alto il sito mostra «COIN» accanto al pulsante «GETTONE» (la pesca a caso, gratuita).
 Se chi prova pensa che il gettone costi Coin, va cambiata una delle due parole.
 
@@ -251,6 +281,46 @@ Da ricordare:
 - le donazioni si segnano con giorno e importo soltanto: i nomi di chi dona restano in PayPal;
 - se un giorno vuoi sapere *quante persone* (non quante aperture) servono identificativi nel browser: a quel punto
   cambia il quadro legale (consenso e banner) e va rifatta la valutazione.
+
+#### Revisione di sicurezza del 6 dicembre 2026 (codice, accesso, database)
+
+Fatta leggendo il codice del sito, `schema.sql` e lo stato del database vero (regole, permessi, avvisi di Supabase).
+Oggi niente di tutto questo è sfruttabile da estranei: le iscrizioni sono chiuse (`solo_amministratori`).
+
+**Da sistemare prima di aprire a tutti** (non fatto: Matteo deve dire sì, perché cambia il database):
+
+1. **Una recensione nascosta dal moderatore può tornare pubblica.** Provato su un database di prova: l'autore
+   cancella la recensione nascosta e la riscrive; torna visibile, e la cancellazione porta via anche le
+   segnalazioni e la decisione presa (`segnalazioni.recensione … on delete cascade`). Rimedio: niente cancellazione
+   diretta (`revoke delete`), una funzione `elimina_recensione()` che non cancella quelle nascoste o segnalate,
+   le segnalazioni che restano anche se la recensione sparisce, e un modo per sospendere chi insiste.
+2. **Solo codice per email, mai password, per chi non è amministratore.** Supabase lascia creare un account anche
+   con email e password. Ipotesi da verificare con una prova (non è un fatto accertato): qualcuno potrebbe
+   registrare l'email di un altro con una sua password prima che l'altro arrivi. Rimedio: una regola su
+   `auth.users` che rifiuta la password a chi non è in `amministratori`, e la verifica nella dashboard che
+   «Confirm email» sia acceso.
+3. **Togliere `primo_amministratore` insieme a `solo_amministratori`.** Finché quella regola esiste, se
+   `amministratori` è vuota la prima email confermata diventa amministratore. La nota di `COLLEGARE.md` su come
+   recuperare la password dice proprio di svuotarla: con le iscrizioni aperte sarebbe una porta. Da riscrivere.
+
+**Da controllare nella dashboard di Supabase** (da qui non si vede): Authentication → «Confirm email» acceso,
+accessi anonimi spenti, nessun altro fornitore acceso, Site URL e indirizzi di ritorno esatti, lunghezza e
+scadenza del codice, rotazione dei token.
+
+**Mancano, da decidere:** una protezione dai robot sul modulo che chiede il codice (CAPTCHA: richiede di toccare
+la CSP e la privacy); gli strumenti per moderare (elenco delle segnalazioni, nascondi, sospendi); regole sui
+nickname (maiuscole e minuscole uguali, nomi riservati, pausa tra un cambio e l'altro); recensioni «verificate»
+finte fatte in serie con posizione falsa e indirizzi email usa e getta.
+
+**Piccolezze:** `ultimo_accesso` si aggiorna solo al check-in (la pulizia a 24 mesi cancellerebbe chi entra ma
+non fa check-in); `recensioni_pubbliche.creata` mostra anche l'ora, mentre la promessa è «solo il giorno»; nella
+CSP `https://*.supabase.co` può diventare l'indirizzo esatto del progetto; l'account amministratore ha una
+password e la protezione dalle password già rubate è spenta (forse serve un piano a pagamento: da verificare).
+
+**Controllato, a posto:** regole e permessi su tutte le tabelle; Coin e recensioni non falsificabili chiamando
+il database a mano; funzioni con `search_path` fisso; nessuna SQL injection; le viste pubbliche non mostrano
+email né identificativi; le funzioni di amministrazione controllano `sono_admin()` nel database; testi degli
+utenti sempre filtrati prima di finire in pagina; CSP con `script-src 'self'`; nessuna chiave segreta nel sito.
 
 ### Accettazione dei termini
 
