@@ -15,6 +15,10 @@ window.SNS_CONFIG = {
   //   statistiche: false → niente contatori anonimi delle visite (vedi statistiche.html)
   conto: "prova",   // in prova dal 6 dicembre 2026: per tutti gli altri il sito resta com'era, senza account
   statistiche: true,
+  // Muro dell'accesso: vale solo dove gli account sono accesi (oggi, quindi, solo con ?conto=prova).
+  //   ospiti: 3 → chi non ha fatto l'accesso vede i primi 3 posti di ogni elenco e non la mappa (0 = nessun posto);
+  //               il gettone e gli inviti restano liberi. Togli la riga per lasciare tutto aperto anche senza accesso.
+  ospiti: 3,
   // Donazione facoltativa ("Offri un caffè"): incolla qui il link della tua pagina per ricevere denaro
   // (per esempio PayPal.me, Ko-fi, Satispay). Deve iniziare con https://
   // Finché resta vuoto la moneta non compare da nessuna parte. Prima di attivarla leggi LEGALE_E_SICUREZZA.md.

@@ -9,17 +9,19 @@
   const C = window.SNS_CONFIG || {};
   const SNS = window.SNS;
   if (!SNS) return;
+  // La libreria degli account non si scarica: il sito torna com'era senza account, e senza muro (nessuno potrebbe entrare)
+  function senzaConto() { document.body.classList.add("senza-conto"); if (SNS.accesso) { SNS.accesso(true); SNS.ridisegna(); } }
   if (!SNS.conto) {
     document.body.classList.add("senza-conto");
     return;
   }
   if (!window.supabase) {
-    if (avvia.provato) { document.body.classList.add("senza-conto"); return; }
+    if (avvia.provato) { senzaConto(); return; }
     avvia.provato = true;
     const sc = document.createElement("script");
     sc.src = "vendor/supabase/supabase.js";
     sc.onload = avvia;
-    sc.onerror = () => document.body.classList.add("senza-conto");
+    sc.onerror = senzaConto;
     document.head.appendChild(sc);
     return;
   }
@@ -94,15 +96,18 @@
   // ---------- Sessione ----------
   async function caricaUtente(session) {
     io.utente = session ? session.user : null;
+    io.guasto = false;
     io.profilo = null; io.p = null; io.recensiti = new Set(); io.oggi = new Set(); SNS.visitati = new Set();
     if (io.utente) {
-      const { data } = await sb.from("profili").select("nickname,in_classifica,creato").eq("id", io.utente.id).maybeSingle();
+      const { data, error } = await sb.from("profili").select("nickname,in_classifica,creato").eq("id", io.utente.id).maybeSingle();
       io.profilo = data || null;
+      io.guasto = !!error;   // il profilo non si legge (rete, database): non è una registrazione mancante
       if (io.profilo) await caricaPunteggio();
     }
     aggiornaHud();
+    if (SNS.accesso) SNS.accesso(!!io.profilo || io.guasto);   // elenco completo e mappa: solo a registrazione finita (se il profilo non si legge non si chiude fuori chi è entrato)
     SNS.ridisegna();
-    if (io.utente && !io.profilo) apriPlayer();
+    if (io.utente && !io.profilo && !io.guasto) apriPlayer();
   }
   async function caricaPunteggio() {
     const { data, error } = await sb.rpc("mio_punteggio");
@@ -298,9 +303,15 @@
 
   // ---------- Player: accesso, registrazione, profilo ----------
   function apriPlayer() { disegnaPlayer(); const d = $("#player"); if (!d.open) d.showModal(); }
+  SNS.accedi = apriPlayer;   // lo usa il muro di app.js («ACCEDI» in fondo all'elenco e sopra la mappa)
   function disegnaPlayer() {
     const corpo = $("#player-corpo");
     if (!io.utente) return disegnaAccesso(corpo);
+    if (!io.profilo && io.guasto) {   // l'accesso c'è, ma il profilo non si è letto: non si propone di registrarsi da capo
+      corpo.innerHTML = `<p>Non riesco a leggere il tuo profilo: forse la rete è lenta.</p><div class="conto-acts"><button class="btn" type="button" id="g-riprova">Riprova</button></div>`;
+      $("#g-riprova").addEventListener("click", async () => { await caricaUtente((await sb.auth.getSession()).data.session); disegnaPlayer(); });
+      return;
+    }
     if (!io.profilo) return disegnaRegistrazione(corpo);
     disegnaProfilo(corpo);
   }

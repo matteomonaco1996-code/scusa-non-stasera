@@ -213,6 +213,30 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 7. Una lettura di privacy e termini da parte di un legale: da quel momento si trattano dati di persone vere
    (email, posti visitati, recensioni).
 8. Solo allora `conto: true`, e una nuova versione di privacy e termini con la data di apertura.
+9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): scriverlo in termini e privacy
+   prima di aprire, e ricordare che senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
+   tutti davanti a tre posti e a una mappa chiusa.
+
+#### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
+
+Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso.
+
+- `config.js`: `ospiti: 3`. Dove gli account sono accesi, chi non ha fatto l'accesso (o non ha finito la
+  registrazione) vede i primi 3 posti di ogni elenco, poi «ALTRI … POSTI» con il pulsante ACCEDI; al posto della
+  mappa trova «MAPPA CHIUSA». Il gettone e gli inviti («Proponilo») restano liberi. Togliendo la riga `ospiti`
+  il muro sparisce. Oggi vale solo con `?conto=prova`: il sito pubblico non è cambiato.
+- **Non è una protezione.** I posti stanno in `locali.js`, un file pubblico che chiunque può aprire, e nella
+  lista Google Maps. Il muro è un invito a registrarsi, non un modo per tenere segreto l'elenco.
+- Se la libreria degli account non si scarica, o il profilo di chi è entrato non si legge, il muro non compare:
+  meglio un elenco aperto che un sito inutilizzabile.
+- **Termini e privacy, prima di accenderlo per tutti**: oggi la privacy dice «Puoi usare il sito senza account»
+  e i termini non dicono che cosa è riservato a chi si registra. Con il muro va scritto che senza account si
+  usano il gettone e l'anteprima, e che elenco completo e mappa richiedono un account gratuito. L'email diventa
+  necessaria per la funzione principale del sito: è un punto da far leggere al legale (punto 7).
+- **Rischio da misurare**: elenco e mappa sono il cuore del sito. Dal 17 novembre al 6 dicembre i contatori
+  segnano 617 aperture e 261 accettazioni dei termini: un altro passaggio obbligato (email, codice, nickname)
+  farà perdere altre persone, quante non si sa. Prima di aprirlo a tutti conviene aggiungere due contatori
+  («muro visto», «ACCEDI dal muro») e decidere guardando i numeri; `ospiti` si può anche alzare.
 
 Da tenere d'occhio: in alto il sito mostra «COIN» accanto al pulsante «GETTONE» (la pesca a caso, gratuita).
 Se chi prova pensa che il gettone costi Coin, va cambiata una delle due parole.

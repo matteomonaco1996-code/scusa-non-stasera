@@ -38,14 +38,14 @@
 }
 
 /* La carta: fondo crema e inchiostro scuro, perché è lì che si legge. Ridefinisce i colori per tutto ciò che contiene. */
-.card, dialog.finestra, .overworld, .empty, .dona-fondo, .leaflet-popup, .tab, .level, .pw, .legale, .partenza-scelte button {
+.card, dialog.finestra, .overworld, .empty, .muro, .muro-mappa, .dona-fondo, .leaflet-popup, .tab, .level, .pw, .legale, .partenza-scelte button {
   color-scheme: light; color: var(--ink);
   --panel: var(--carta); --panel-2: #EDDEBE; --pozzo: #F2E5C9; --riga: #D9C49A;
   --ink: #250E10; --dim: #5F4642; --pompei: #F7CBC7; --pompei-txt: #913E20; --pino-txt: #1D5B2B; --cielo: #16558C;
 }
 /* Sulla carta l'accento è il bordeaux (l'oro sul crema non si legge) e sopra l'accento si scrive in crema.
    Le tessere delle zone restano fuori: stanno sul bordeaux, quindi quella scelta diventa d'oro. */
-.card, dialog.finestra, .overworld, .empty, .dona-fondo, .leaflet-popup, .legale { --ocra: var(--vino); --scuro: var(--crema); }
+.card, dialog.finestra, .overworld, .empty, .muro, .muro-mappa, .dona-fondo, .leaflet-popup, .legale { --ocra: var(--vino); --scuro: var(--crema); }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -355,6 +355,15 @@ a.say.canzone:focus-visible { outline: 3px solid var(--ocra); outline-offset: 2p
 
 .empty div { margin-top: 14px; }
 .empty .azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* Muro dell'accesso (config.js → ospiti): in fondo all'elenco di chi non è entrato e sopra la mappa */
+.muro, .muro-mappa { background: var(--panel); color: var(--dim); text-align: center; display: grid; gap: 10px; justify-items: center; }
+.muro { grid-column: 1 / -1; padding: 26px 20px 22px; }
+.muro strong, .muro-mappa strong { color: var(--ink); font: 400 25px/1.3 var(--f-title); }
+.muro p, .muro-mappa p { margin: 0; max-width: 46ch; }
+.muro small { font-size: 13px; }
+.muro.flash, .muro-mappa.flash { animation: flash .25s steps(2) 6; }
+.muro-mappa { position: absolute; inset: calc(2 * var(--px)); z-index: 2; align-content: center; padding: 20px; }   /* sopra la mappa, dentro il suo bordo */
+.muro-mappa[hidden] { display: none; }
 .next-lv { display: grid; gap: 10px; margin-top: 8px; }
 .next-lv h3 { margin: 0; font: 400 25px/1.3 var(--f-title); color: var(--ocra); }
 
@@ -438,7 +447,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 18px; font: 400 19px/1.4 v
   .marchio h1 { font-size: clamp(20px, 6vw, 30px); }
   .seg { display: inline-flex; }
   .main .wrap { grid-template-columns: minmax(0, 1fr); }
-  .map-col { position: static; }
+  .map-col { position: relative; top: auto; }   /* relative: il muro della mappa si appoggia qui */
   #mappa { height: calc(100dvh - 130px); max-height: none; }
   .main[data-view="lista"] .map-col { display: none; }
   .main[data-view="mappa"] .list-col { display: none; }

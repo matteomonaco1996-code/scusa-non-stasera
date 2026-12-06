@@ -3,7 +3,8 @@
 **~~Scusa, non stasera.~~ ANZI SÌ!** Un sito in stile videogioco retrò per uscire
 senza programmare. I posti sono i 673 della lista Google Maps **“RistoMat”** di
 Matteo. Chi si registra guadagna **Coin** (i punti del gioco) con check-in e recensioni: funzione in prova dal
-6 dicembre 2026, visibile solo aprendo `https://ristomat.click/?conto=prova`.
+6 dicembre 2026, visibile solo aprendo `https://ristomat.click/?conto=prova`. Lì, senza accesso, si vedono solo i
+primi 3 posti di ogni elenco e la mappa è chiusa (`ospiti: 3` in `config.js`).
 
 > Prima di andare online leggi **[LEGALE_E_SICUREZZA.md](LEGALE_E_SICUREZZA.md)**:
 > elenca cosa è già fatto per sicurezza e GDPR e i passi che restano a te.
@@ -122,7 +123,7 @@ criptovaluta: non si comprano, non si spendono, non si convertono e non danno pr
 Un livello ogni 100 Coin, con un titolo (Turista per caso, Passante, Buongustaio, Habitué,
 Oste ad honorem, Guida del quartiere, Leggenda di Roma). I Coin sono calcolati solo dal
 database, non dal browser, e non danno premi. Test del database: `strumenti/test_database.mjs`;
-prova del giro completo nel sito (accesso, registrazione, check-in, recensione, eliminazione): `node prove/tutte.js coin`.
+prova del giro completo nel sito (accesso, registrazione, check-in, recensione, eliminazione, muro dell'accesso): `node prove/tutte.js coin`.
 
 ## File
 
@@ -225,6 +226,10 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   all'indirizzo; per tutti gli altri il sito è quello di prima. Nel database ci sono `schema.sql` e i posti di
   `luoghi.sql`. Può registrarsi solo chi è in `amministratori` (regola `solo_amministratori`), cioè Matteo.
   Per aprire a tutti: l'elenco è in `LEGALE_E_SICUREZZA.md`, sezione «Account e Coin in prova»; solo alla fine `conto: true`.
+- **Muro dell'accesso** (`ospiti: 3` in `config.js`, in prova insieme agli account): chi non è entrato vede i primi
+  3 posti di ogni elenco e «MAPPA CHIUSA» al posto della mappa; gettone e inviti restano liberi. Senza la riga
+  `ospiti` non c'è muro. Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
+  Il codice è in `js/app.js` (cerca `OSPITI`); `js/conto.js` dice ad `app.js` chi è entrato con `SNS.accesso()`.
 - **Per accenderlo**: progetto Supabase → SQL Editor → `schema.sql`, poi `statistiche.sql`, poi una riga con la
   propria email in `amministratori`; infine URL e chiave pubblica in `config.js`. `conto: false` tiene spenti
   account e Coin lasciando accesi i contatori (`conto: "prova"` li mostra solo con `?conto=prova`); `statistiche: false` fa il contrario.

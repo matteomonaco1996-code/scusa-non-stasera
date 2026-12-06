@@ -1,5 +1,6 @@
 // Account e Coin dall'inizio alla fine: accesso con il codice, registrazione, check-in, Coin, recensione, classifica,
-// esporta ed elimina. Al posto di Supabase c'è un Postgres in memoria (PGlite) con le regole vere di supabase/schema.sql,
+// esporta ed elimina; e il muro dell'accesso (config.js → ospiti): senza accesso solo i primi posti e niente mappa.
+// Al posto di Supabase c'è un Postgres in memoria (PGlite) con le regole vere di supabase/schema.sql,
 // e un finto servizio di accesso che accetta il codice 123456.   node coin.js [cartella foto]
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -34,7 +35,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const gettone = () => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, iat: adesso(), exp: adesso() + 3600 })}.firma`;
   const utente = () => ({ id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, identities: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
   const sessione = () => ({ access_token: gettone(), token_type: 'bearer', expires_in: 3600, expires_at: adesso() + 3600, refresh_token: 'rinnovo', user: utente() });
-  const eventi = [], chiamate = [], posta = [];
+  const eventi = [], chiamate = [], posta = [], rotto = { profili: false };
   const finto = async (route) => {
     const q = route.request(), u = new URL(q.url()), via = u.pathname.replace(/\/+/g, '/'), m = q.method();
     let corpo = {}; try { corpo = JSON.parse(q.postData() || '{}'); } catch (e) { /* senza corpo */ }
@@ -73,6 +74,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     let r;
     if (tab === 'valutazioni') r = await come(uid, `select luogo, n, media::float8 as media from public.valutazioni`);
     else if (tab === 'recensioni_pubbliche') r = await come(uid, `select id, voto, carattere, dritta, etichette, creata, nickname from public.recensioni_pubbliche where luogo = $1 order by creata desc limit 30`, [eq('luogo')]);
+    else if (tab === 'profili' && m === 'GET' && rotto.profili) return json({ code: 'XX000', message: 'guasto finto' }, 500);
     else if (tab === 'profili' && m === 'GET') r = await come(uid, `select nickname, in_classifica, creato from public.profili where id = $1`, [eq('id')]);
     else if (tab === 'profili' && m === 'POST') r = await come(uid, `insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione) values ($1, $2, $3, $4, $5, $6)`, [corpo.id, corpo.nickname, corpo.eta_confermata, corpo.in_classifica, corpo.termini_versione, corpo.privacy_versione]);
     else if (tab === 'profili' && m === 'PATCH') r = await come(uid, `update public.profili set in_classifica = $2 where id = $1`, [eq('id'), corpo.in_classifica]);
@@ -92,7 +94,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage(); const err = [], file = [];
     p.on('pageerror', (e) => err.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 200)); });
-    p.on('request', (r) => { if (/\/(js|vendor)\//.test(r.url())) file.push(r.url().split('/').pop()); });
+    p.on('request', (r) => { if (/\/(js|vendor|mappa)\//.test(r.url())) file.push(r.url().split('/').pop()); });
     await p.route('**/config.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"') }); });
     return { ctx, p, err, file };
   };
@@ -100,6 +102,24 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const hud = (p) => p.evaluate(() => ({ senza: document.body.classList.contains('senza-conto'), visibili: [...document.querySelectorAll('.hud .solo-conto, #m-player')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), nick: document.querySelector('#nick').textContent, coin: document.querySelector('#punti').textContent }));
   const finestra = (p, id) => p.evaluate((id) => { const d = document.querySelector(id); return { aperta: d.open, testo: d.innerText.replace(/\s+/g, ' ').trim() }; }, id);
   const quartiere = async (p, nome) => { await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())); await p.click('#m-livelli'); await p.waitForTimeout(500); await p.evaluate((n) => document.querySelector(`button[data-livello="${n}"]`).click(), nome); await p.waitForTimeout(700); };
+  // Quanto si vede dell'elenco e della mappa (i segnaposti dei posti hanno il nome nel title; le scritte dei quartieri no)
+  const vista = (p) => p.evaluate(() => {
+    const m = document.querySelector('#muro'), mm = document.querySelector('#muro-mappa'), mappa = document.querySelector('#mappa');
+    const vede = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+    const uguali = (a, b) => ['left', 'top', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 2);
+    return {
+      ospite: document.body.classList.contains('ospite'),
+      schede: document.querySelectorAll('#cards .card').length,
+      tot: +(document.querySelector('#conteggio').textContent.match(/×\s*(\d+)/) || [0, 0])[1],
+      muro: m ? m.innerText.replace(/\s+/g, ' ').trim() : '',
+      altri: vede(document.querySelector('#more')),
+      vistaMappa: document.querySelector('.main').dataset.view === 'mappa',
+      muroMappa: vede(mm), copre: vede(mm) && vede(mappa) ? uguali(mm.getBoundingClientRect(), mappa.getBoundingClientRect()) : null,
+      ferma: mappa.inert === true,
+      segnaposti: mappa.querySelectorAll('.leaflet-marker-icon[title]').length,
+      largo: document.documentElement.scrollWidth <= innerWidth + 1,
+    };
+  });
   const scheda = (p, nome) => p.locator('.card', { has: p.locator('h4', { hasText: new RegExp('^' + nome + '$') }) }).first();
 
   // ---------- 1) Chi non ha l'indirizzo di prova non vede niente ----------
@@ -109,6 +129,13 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   let h = await hud(p);
   dico('senza ?conto=prova: niente ACCEDI, niente COIN, niente PLAYER 1, e la libreria degli account non viene nemmeno scaricata', h.senza && h.visibili.length === 0 && !T.file.includes('supabase.js'), { h, file: T.file });
   dico('…e la riga sulla posizione non parla di check-in', await p.evaluate(() => !/check-in/i.test(document.querySelector('#privacy-pos').textContent)));
+  await quartiere(p, 'Pantheon');
+  let v = await vista(p);
+  dico(`…e niente muro: l’elenco è intero (${Math.min(v.tot, 30)} posti su ${v.tot} alla prima pagina)`, !v.ospite && v.tot > 3 && v.schede === Math.min(v.tot, 30) && !v.muro && v.altri === (v.tot > 30), v);
+  await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(700);
+  v = await vista(p);
+  dico('…e la mappa è aperta, con i segnaposti', v.vistaMappa && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot, v);
+  dico('nessun errore (senza ?conto=prova)', T.err.length === 0, T.err);
   await T.ctx.close();
 
   // ---------- 2) Con l'indirizzo di prova: accesso con il codice ----------
@@ -235,12 +262,135 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('nessun errore', T.err.length === 0, T.err);
   await T.ctx.close();
 
-  // ---------- 8) Telefono stretto: niente esce dallo schermo ----------
+  // ---------- 8) Il muro: elenco completo e mappa solo con l'accesso ----------
+  console.log('Il muro: elenco completo e mappa solo con l’accesso');
+  T = await telefono(); p = T.p;
+  await vai(p, BASE + '?conto=prova');
+  await quartiere(p, 'Pantheon');
+  v = await vista(p);
+  dico(`senza accesso: 3 posti su ${v.tot}, poi «ALTRI ${v.tot - 3} POSTI … ACCEDI», e niente «Carica altri»`, v.ospite && v.schede === 3 && v.tot > 3 && new RegExp(`^ALTRI ${v.tot - 3} POSTI .*si aprono con l’accesso.*ACCEDI.*i primi 3 posti di ogni elenco.*Il gettone funziona anche senza account`).test(v.muro) && !v.altri, v);
+  await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
+  await p.screenshot({ path: FOTO + '/muro-1-elenco.png' });
+  await p.click('#muro [data-accedi]'); await p.waitForTimeout(300);
+  f = await finestra(p, '#player');
+  dico('ACCEDI in fondo all’elenco apre la finestra dell’accesso', f.aperta && /ti mandiamo un codice, niente password/.test(f.testo), f);
+  await p.evaluate(() => document.querySelector('#player').close());
+  await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(500);
+  v = await vista(p);
+  const sopra = await p.evaluate(() => document.querySelector('#muro-mappa').innerText.replace(/\s+/g, ' ').trim());
+  dico('MAPPA: al posto della mappa c’è «MAPPA CHIUSA … ACCEDI», senza segnaposti, e la mappa sotto non si tocca', v.vistaMappa && v.muroMappa && v.copre === true && v.ferma && v.segnaposti === 0 && /^MAPPA CHIUSA .*si apre con l’accesso.*ACCEDI$/.test(sopra), { v, sopra });
+  await p.screenshot({ path: FOTO + '/muro-2-mappa.png' });
+  await p.click('#muro-mappa [data-accedi]'); await p.waitForTimeout(300);
+  f = await finestra(p, '#player');
+  dico('ACCEDI sopra la mappa apre la finestra dell’accesso', f.aperta && /ti mandiamo un codice, niente password/.test(f.testo), f);
+  await p.evaluate(() => document.querySelector('#player').close());
+  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(300);
+  await p.click('#cards .card h4 button'); await p.waitForTimeout(400);
+  v = await vista(p);
+  dico('toccando il nome di un posto si arriva alla mappa chiusa, non a un segnaposto', v.vistaMappa && v.muroMappa && v.segnaposti === 0 && (await p.locator('.leaflet-popup').count()) === 0, v);
+  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(300);
+  // il gettone resta libero
+  await p.click('#gettone'); await p.waitForTimeout(900);
+  f = await finestra(p, '#dlg-gettone');
+  dico('il gettone funziona anche senza accesso: esce un posto con «Portami lì»; al posto di mappa e scheda c’è «Mappa ed elenco completo: accedi»', f.aperta && /Portami lì/.test(f.testo) && /Mappa ed elenco completo: accedi/.test(f.testo) && !/Vedi sulla mappa|Apri la scheda/.test(f.testo), f);
+  await p.click('#get-corpo [data-get="accedi"]'); await p.waitForTimeout(300);
+  f = await finestra(p, '#player');
+  dico('…e quel link chiude il gettone e apre l’accesso', f.aperta && !(await finestra(p, '#dlg-gettone')).aperta, f);
+  // accesso: il muro cade solo a registrazione finita
+  await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
+  await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
+  v = await vista(p); f = await finestra(p, '#player');
+  dico('codice giusto ma registrazione non finita: il muro resta', f.aperta && /Ho almeno 14 anni/.test(f.testo) && v.ospite && v.schede === 3 && !!v.muro, { v, f });
+  await p.fill('#g-nick', 'ospite_prova'); await p.check('#g-eta'); await p.check('#g-termini'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
+  await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
+  v = await vista(p);
+  const attese = Math.min(v.tot, 30);
+  dico(`registrato: il muro sparisce e l’elenco si apre (${attese} posti su ${v.tot})`, !v.ospite && v.schede === attese && !v.muro && v.altri === (v.tot > 30), v);
+  await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(700);
+  v = await vista(p);
+  dico('…e la mappa si apre, con i segnaposti', v.vistaMappa && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot, v);
+  await p.screenshot({ path: FOTO + '/muro-3-aperta.png' });
+  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(300);
+  await p.click('#gettone'); await p.waitForTimeout(900);
+  f = await finestra(p, '#dlg-gettone');
+  dico('da registrato il gettone ridà «Vedi sulla mappa» e «Apri la scheda»', f.aperta && /Vedi sulla mappa/.test(f.testo) && /Apri la scheda/.test(f.testo) && !/accedi/i.test(f.testo), f);
+  // ricaricando si resta dentro, senza muro
+  await p.reload(); await p.waitForTimeout(1300);
+  await quartiere(p, 'Pantheon');
+  v = await vista(p);
+  dico('ricaricando si resta dentro: niente muro', !v.ospite && v.schede === attese && !v.muro, v);
+  dico('nessun errore fin qui (muro)', T.err.length === 0, T.err);
+  // il profilo non si legge (rete, database): chi è entrato non resta chiuso fuori
+  rotto.profili = true;
+  await p.reload(); await p.waitForTimeout(1300);
+  await quartiere(p, 'Pantheon');
+  v = await vista(p); h = await hud(p);
+  dico('se il profilo non si legge, chi è entrato non resta chiuso fuori e non gli si chiede di registrarsi da capo', !v.ospite && v.schede === attese && !v.muro && !(await finestra(p, '#player')).aperta, { v, h });
+  await p.click('#apri-player'); await p.waitForTimeout(300);
+  f = await finestra(p, '#player');
+  dico('…e la finestra dice «Non riesco a leggere il tuo profilo» con «Riprova», non il modulo di registrazione', f.aperta && /Non riesco a leggere il tuo profilo/.test(f.testo) && /Riprova/.test(f.testo) && !/Ho almeno 14 anni/.test(f.testo), f);
+  rotto.profili = false;
+  await p.click('#g-riprova'); await p.waitForTimeout(900);
+  f = await finestra(p, '#player');
+  dico('«Riprova», tornata la rete, mostra il profilo', f.aperta && /Livello 1/.test(f.testo), f);
+  { const n = T.err.length; for (let i = n - 1; i >= 0; i--) if (/status of 500/.test(T.err[i])) T.err.splice(i, 1); dico('quel guasto ha lasciato in console solo i suoi «500»', n > T.err.length && T.err.length === 0, T.err); }
+  // uscendo il muro torna
+  await p.evaluate(() => document.querySelector('#p-esci').click()); await p.waitForTimeout(700);
+  v = await vista(p);
+  dico('uscendo il muro torna: di nuovo 3 posti e «ALTRI … POSTI»', v.ospite && v.schede === 3 && /^ALTRI \d+ POSTI/.test(v.muro), v);
+  await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(500);
+  v = await vista(p);
+  dico('…e la mappa si richiude, senza segnaposti', v.muroMappa && v.ferma && v.segnaposti === 0, v);
+  dico('nessun errore (muro)', T.err.length === 0, T.err);
+  await T.ctx.close();
+  await sql(`delete from public.profili`); await sql(`delete from auth.users`);
+
+  // sul computer la mappa sta accanto all'elenco
+  T = await telefono({ viewport: { width: 1280, height: 800 } }); p = T.p;
+  await vai(p, BASE + '?conto=prova');
+  await quartiere(p, 'Pantheon');
+  v = await vista(p);
+  dico('sul computer: 3 posti e il muro nell’elenco, «MAPPA CHIUSA» sopra la mappa lì accanto', v.ospite && v.schede === 3 && !!v.muro && v.muroMappa && v.copre === true && v.ferma && v.segnaposti === 0 && v.largo, v);
+  dico('…e lo sfondo della mappa (600 KB) non viene scaricato per niente', !T.file.includes('roma.js'), T.file);
+  await p.click('#cards .card h4 button'); await p.waitForTimeout(150);
+  dico('toccando il nome di un posto lampeggia il muro della mappa', await p.evaluate(() => document.querySelector('#muro-mappa').classList.contains('flash')));
+  await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(700);
+  await p.screenshot({ path: FOTO + '/muro-4-computer.png' });
+  await p.click('#muro [data-accedi]'); await p.waitForTimeout(300);
+  await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
+  await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
+  await p.fill('#g-nick', 'computer_prova'); await p.check('#g-eta'); await p.check('#g-termini'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
+  await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(900);
+  v = await vista(p);
+  dico('entrando dal computer il muro cade e la mappa accanto si riempie da sola: segnaposti e sfondo', !v.ospite && !v.muro && v.schede === Math.min(v.tot, 30) && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot && T.file.includes('roma.js'), { v, file: T.file });
+  await p.screenshot({ path: FOTO + '/muro-6-computer-aperta.png' });
+  dico('nessun errore (computer)', T.err.length === 0, T.err);
+  await T.ctx.close();
+  await sql(`delete from public.profili`); await sql(`delete from auth.users`);
+
+  // la libreria degli account non si scarica: nessuno potrebbe entrare, quindi niente muro
+  T = await telefono(); p = T.p;
+  await p.route('**/vendor/supabase/supabase.js', (r) => r.abort());
+  await vai(p, BASE + '?conto=prova');
+  await quartiere(p, 'Pantheon');
+  v = await vista(p); h = await hud(p);
+  dico('se la libreria degli account non si scarica il sito torna com’era: niente ACCEDI e niente muro', h.senza && h.visibili.length === 0 && !v.ospite && v.schede === Math.min(v.tot, 30) && !v.muro, { v, h });
+  { const i = T.err.findIndex((e) => /Failed to load resource/.test(e)); if (i >= 0) T.err.splice(i, 1); }   // è la libreria bloccata apposta
+  dico('nessun errore (senza libreria)', T.err.length === 0, T.err);
+  await T.ctx.close();
+
+  // ---------- 9) Telefono stretto: niente esce dallo schermo ----------
   T = await telefono({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }); p = T.p;
   await vai(p, BASE + '?conto=prova');
   const stretto = await p.evaluate(() => ({ largo: document.documentElement.scrollWidth <= innerWidth + 1, hud: [...document.querySelectorAll('.hud .wrap > *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }) }));
   dico('a 320 px la riga in alto (nome, COIN, ACCEDI) sta nello schermo', stretto.largo && stretto.hud, stretto);
   await p.screenshot({ path: FOTO + '/coin-4-stretto.png' });
+  await quartiere(p, 'Pantheon');
+  await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
+  v = await vista(p);
+  const muroStretto = await p.evaluate(() => [...document.querySelectorAll('#muro, #muro *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }));
+  dico('a 320 px anche il muro in fondo all’elenco sta nello schermo', v.ospite && v.largo && muroStretto, v);
+  await p.screenshot({ path: FOTO + '/muro-5-stretto.png' });
   dico('nessun errore (telefono stretto)', T.err.length === 0, T.err);
   await T.ctx.close();
 
