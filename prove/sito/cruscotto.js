@@ -45,7 +45,7 @@ const U = 'http://localhost:8765/statistiche.html';
     ordine: [...document.querySelectorAll('#cruscotto h2')].map((h) => h.textContent),
     scorreOrizz: document.documentElement.scrollWidth > innerWidth + 1, svgW: document.querySelector('#g-visite svg').getBoundingClientRect().width, boxW: document.querySelector('#g-visite').clientWidth,
   }));
-  check('donazioni per prime, con la cifra del periodo scritta grande', s.ordine[0] === 'Donazioni' && s.ordine[1] === 'Visite' && /€/.test(s.eroe.val) && s.eroe.px >= 48 && /Figtree/.test(s.eroe.fam) && /30 giorni/.test(s.eroe.eti) && /▲|▼|=|Nessun/.test(s.eroe.delta), [s.ordine, s.eroe]);
+  check('donazioni per prime, con la cifra del periodo scritta grande', s.ordine[0] === 'Donazioni' && s.ordine[1] === 'Moderazione' && s.ordine[2] === 'Visite' && /€/.test(s.eroe.val) && s.eroe.px >= 48 && /Figtree/.test(s.eroe.fam) && /30 giorni/.test(s.eroe.eti) && /▲|▼|=|Nessun/.test(s.eroe.delta), [s.ordine, s.eroe]);
   check('quattro totali: anno, in tutto, numero di donazioni, tocchi', s.totali.length === 4 && /Nel \d{4}/.test(s.totali[0]) && /In tutto/.test(s.totali[1]), s.totali);
   check('quattro numeri sulle visite con confronto', s.numeri.length === 4 && s.numeri.every((n) => n[1] && /▲|▼|=|Nessun/.test(n[2])), s.numeri);
   check('30 giorni: 30 righe in tabella, periodo scritto', s.righeTab === 30 && /^Dal .+ al .+/.test(s.periodo), [s.righeTab, s.periodo]);
@@ -85,6 +85,76 @@ const U = 'http://localhost:8765/statistiche.html';
   p.once('dialog', (d) => d.accept());
   await p.click('#elenco li button'); await p.waitForTimeout(200);
   check('tolgo la donazione: il totale torna com’era', await p.evaluate(() => document.querySelector('#e-val').textContent) === prima);
+  // --- Moderazione, nell'esempio: segnalazioni, nascondi, lascia, sospendi, riattiva ---
+  const modera = () => p.evaluate(() => {
+    const testi = (sel) => [...document.querySelectorAll(sel + ' > li:not(.niente)')].map((li) => li.innerText.replace(/\s+/g, ' ').trim());
+    const b = document.querySelector('#mod-fatto'), a = document.querySelector('#mod-avviso');
+    return { visibile: !document.querySelector('#s-moderazione').hidden, avviso: a.hidden ? '' : a.textContent, titolo: document.querySelector('#mod-t-segnalazioni').textContent,
+      segnalazioni: testi('#mod-segnalazioni'), recenti: testi('#mod-recenti'), nascoste: testi('#mod-nascoste'), sospesi: testi('#mod-sospesi'),
+      vuoto: (document.querySelector('#mod-segnalazioni .niente') || {}).textContent || '',
+      titoli: [...document.querySelectorAll('#s-moderazione summary')].map((x) => x.textContent),
+      fatto: b.hidden ? '' : b.innerText.replace(/\s+/g, ' ').trim(), lettere: b.hidden ? [] : [...b.querySelectorAll('a')].map((x) => [x.textContent, decodeURIComponent(x.href)]),
+      errore: document.querySelector('#mod-err').hidden ? '' : document.querySelector('#mod-err').textContent,
+      largo: document.documentElement.scrollWidth <= innerWidth + 1 };
+  });
+  const chiusi = await p.evaluate(() => [...document.querySelectorAll('#s-moderazione details')].map((d) => d.open));
+  await p.evaluate(() => { document.querySelectorAll('#s-moderazione details').forEach((d) => { d.open = true; }); });   // aperti, per leggerne il testo
+  let m = await modera();
+  check('i tre elenchi sotto partono chiusi: in vista restano solo le segnalazioni da decidere', chiusi.length === 3 && chiusi.every((a) => !a), chiusi);
+  check('moderazione (esempio): avviso in cima «Ci sono 2 segnalazioni da decidere», e il riquadro con i quattro elenchi', m.visibile && /Ci sono 2 segnalazioni da decidere/.test(m.avviso) && /\(2\)/.test(m.titolo) && m.segnalazioni.length === 2
+    && m.titoli.join('|') === 'Ultime recensioni pubblicate (3)|Recensioni nascoste (1)|Account sospesi (1)', m);
+  check('ogni segnalazione dice posto, autore, perché è stata segnalata e da chi, e che cosa c’è scritto', /Da Enzo al 29 di SorPolpetta/.test(m.segnalazioni[0]) && /come «offensiva o discriminatoria» da Gaia: Accusa una persona per nome/.test(m.segnalazioni[0])
+    && /Il cameriere Mario è un truffatore/.test(m.segnalazioni[0]) && /Nascondi/.test(m.segnalazioni[0]) && /Lascia com’è/.test(m.segnalazioni[0]) && /Sospendi l’autore/.test(m.segnalazioni[0]) && /Cancellata e riscritta dopo la segnalazione/.test(m.segnalazioni[1]), m.segnalazioni);
+  check('una recensione nascosta che l’autore ha cambiato dopo è segnata «da ricontrollare»; un account sospeso dice da quando e perché', /Roscioli di Fra/.test(m.nascoste[0]) && /L’autore l’ha cambiata dopo: da ricontrollare/.test(m.nascoste[0])
+    && /SpamBot99/.test(m.sospesi[0]) && /7 recensioni, ora non visibili/.test(m.sospesi[0]) && /Motivo: «Pubblicità o spam ripetuti»/.test(m.sospesi[0]) && /Riattiva/.test(m.sospesi[0]), [m.nascoste, m.sospesi]);
+  check('le email non sono scritte in pagina: stanno solo nei link «Scrivi…»', await p.evaluate(() => !/@example\.com/.test(document.querySelector('#s-moderazione').innerText)));
+  await p.locator('#mod-segnalazioni > li').first().scrollIntoViewIfNeeded();
+  await p.screenshot({ path: out + '/mon-7-moderazione.png' });
+  // nascondere: prima il motivo
+  const prima1 = p.locator('#mod-segnalazioni > li').first();
+  await prima1.locator('button', { hasText: /^Nascondi$/ }).click(); await p.waitForTimeout(150);
+  check('«Nascondi» apre il modulo del motivo, con le frasi pronte e l’avviso che l’autore lo leggerà', await prima1.evaluate((li) => { const f = li.querySelector('form:not([hidden])'); return !!f && f.querySelectorAll('option').length === 7 && /lo legge la persona interessata/.test(f.textContent) && /Nascondi la recensione/.test(f.textContent); }));
+  await prima1.locator('form:not([hidden]) select').selectOption({ label: 'Altro (scrivilo qui sotto)' });
+  await prima1.locator('form:not([hidden]) button[type=submit]').click(); await p.waitForTimeout(150);
+  check('«Altro» senza scrivere niente: non si nasconde, chiede il motivo', await prima1.evaluate((li) => /Scrivi il motivo/.test(li.querySelector('form:not([hidden]) .errore').textContent)) && (await modera()).segnalazioni.length === 2);
+  await prima1.locator('form:not([hidden]) select').selectOption({ label: 'Contiene insulti o linguaggio offensivo' });
+  await prima1.locator('form:not([hidden]) input').fill('accuse a una persona per nome');
+  await prima1.locator('form:not([hidden]) button[type=submit]').click(); await p.waitForTimeout(250);
+  m = await modera();
+  check('nascosta: esce dalle segnalazioni e dalle ultime, entra tra le nascoste con il motivo', m.segnalazioni.length === 1 && /C’è una segnalazione da decidere/.test(m.avviso) && m.titoli[0] === 'Ultime recensioni pubblicate (2)' && m.titoli[1] === 'Recensioni nascoste (2)'
+    && /Da Enzo al 29 di SorPolpetta/.test(m.nascoste[0]) && /Motivo: «Contiene insulti o linguaggio offensivo — accuse a una persona per nome»/.test(m.nascoste[0]) && /Ripristina/.test(m.nascoste[0]), m);
+  check('…e dice «Fatto», con i due messaggi già pronti: all’autore (motivo, regole, come contestare) e a chi ha segnalato (esito)', /Fatto: la recensione di SorPolpetta su Da Enzo al 29 è nascosta/.test(m.fatto) && m.lettere.length === 2
+    && /^mailto:polpetta@example\.com\?subject=Ristomat: la tua recensione è stata nascosta/.test(m.lettere[0][1]) && /Motivo: Contiene insulti/.test(m.lettere[0][1]) && /termini\.html#recensioni/.test(m.lettere[0][1]) && /entro 6 mesi/.test(m.lettere[0][1])
+    && /^mailto:gaia@example\.com\?subject=Ristomat: esito della tua segnalazione/.test(m.lettere[1][1]) && /la recensione è stata nascosta/.test(m.lettere[1][1]), [m.fatto, m.lettere]);
+  // lasciare com'è
+  p.once('dialog', (d) => d.accept());
+  await p.locator('#mod-segnalazioni > li').first().locator('button', { hasText: 'Lascia com’è' }).click(); await p.waitForTimeout(250);
+  m = await modera();
+  check('«Lascia com’è»: niente più da decidere, l’avviso in cima sparisce, e c’è il messaggio per chi aveva segnalato', m.segnalazioni.length === 0 && m.vuoto === 'Niente da decidere.' && m.avviso === '' && /resta visibile/.test(m.fatto)
+    && m.lettere.length === 1 && /^mailto:ale@example\.com/.test(m.lettere[0][1]) && /la recensione resta visibile/.test(m.lettere[0][1]) && m.titoli[0] === 'Ultime recensioni pubblicate (2)', [m.vuoto, m.fatto, m.lettere]);
+  // sospendere dall'elenco delle ultime recensioni
+  const tizio = p.locator('#mod-recenti > li', { hasText: 'Trapizzino' });
+  await tizio.locator('button', { hasText: 'Sospendi l’autore' }).click(); await p.waitForTimeout(150);
+  await tizio.locator('form:not([hidden]) button[type=submit]').click(); await p.waitForTimeout(250);
+  m = await modera();
+  check('«Sospendi l’autore» (con il motivo): l’account entra tra i sospesi e le sue recensioni escono dalle ultime; senza email non c’è il link per scrivergli', m.titoli[2] === 'Account sospesi (2)' && /Tizio/.test(m.sospesi[0]) && /Recensioni contro le regole, ripetute dopo un avviso/.test(m.sospesi[0])
+    && m.titoli[0] === 'Ultime recensioni pubblicate (1)' && /l’account di Tizio è sospeso/.test(m.fatto) && m.lettere.length === 0 && /Non c’è un’email/.test(m.fatto), [m.sospesi, m.fatto, m.titoli]);
+  // riattivare e ripristinare
+  p.once('dialog', (d) => d.accept());
+  await p.locator('#mod-sospesi > li', { hasText: 'SpamBot99' }).locator('button', { hasText: 'Riattiva' }).click(); await p.waitForTimeout(250);
+  m = await modera();
+  check('«Riattiva»: l’account esce dai sospesi, con il messaggio pronto', m.titoli[2] === 'Account sospesi (1)' && /SpamBot99 è di nuovo attivo/.test(m.fatto) && m.lettere.length === 1 && /^mailto:spam@example\.com/.test(m.lettere[0][1]), [m.titoli, m.fatto]);
+  p.once('dialog', (d) => d.accept());
+  await p.locator('#mod-nascoste > li', { hasText: 'Roscioli' }).locator('button', { hasText: 'Ripristina' }).click(); await p.waitForTimeout(250);
+  m = await modera();
+  check('«Ripristina»: la recensione torna tra le ultime pubblicate', m.titoli[1] === 'Recensioni nascoste (1)' && m.titoli[0] === 'Ultime recensioni pubblicate (2)' && /Roscioli/.test(m.recenti[0]) && /di nuovo visibile/.test(m.fatto), [m.titoli, m.fatto]);
+  check('telefono: la moderazione non fa scorrere la pagina di lato', m.largo, m.largo);
+  await p.locator('#s-moderazione').scrollIntoViewIfNeeded();
+  await p.screenshot({ path: out + '/mon-8-moderazione-dopo.png' });
+  // la tastiera che si apre ridimensiona la pagina: il modulo aperto non deve chiudersi
+  await p.locator('#mod-recenti > li').first().locator('button', { hasText: /^Nascondi$/ }).click(); await p.waitForTimeout(100);
+  await p.setViewportSize({ width: 390, height: 420 }); await p.waitForTimeout(350);
+  check('se la pagina si ridimensiona (tastiera del telefono) il modulo del motivo resta aperto', await p.evaluate(() => !!document.querySelector('#mod-recenti form:not([hidden])')));
   check('nessun errore (esempio)', err.length === 0, err);
   await ctx.close();
 
@@ -104,6 +174,9 @@ const U = 'http://localhost:8765/statistiche.html';
       window.supabase = { createClient: () => {
         let sessione = ${ruolo === 'nessuno' ? 'null' : '{ user: { id: "u1" } }'}, ascolta = () => {};
         let don = [{ id: 2, g: new Date().toISOString().slice(0, 10), euro: 5 }];
+        const segnalata = { id: 7, creata: new Date().toISOString(), motivo: 'spam', dettagli: null, da: 'Gaia', da_email: 'gaia@example.org', autore: 'a1', autore_nick: 'Tizio', autore_email: 'tizio@example.org', autore_sospeso: false,
+          posto: 'Trapizzino', recensione: 31, voto: 2, carattere: '<img src=x onerror=alert(1)>', dritta: 'Compra da me', etichette: [], stato: 'pubblicata', cancellata: false, riscritta: false };
+        let mod = { segnalazioni: [segnalata], nascoste: [], sospesi: [], recenti: [] };
         return {
           auth: {
             onAuthStateChange: (f) => { ascolta = f; setTimeout(() => f('INITIAL_SESSION', sessione), 0); },
@@ -125,6 +198,9 @@ const U = 'http://localhost:8765/statistiche.html';
             if (nome === 'statistiche') { const g = new Date().toISOString().slice(0, 10); return { data: { oggi: g, contatori: [{ g, e: 'visita', n: 12 }, { g, e: 'da_instagram', n: 9 }, { g, e: 'da_diretto', n: 3 }, { g, e: 'vai', n: 4 }, { g, e: 'dona_2', n: 1 }, { g, e: '<img src=x onerror=alert(1)>', n: 5 }], livelli: [{ g, l: 'Trastevere', n: 7 }, { g, l: 'Tivoli', n: 2 }, { g, l: 'Tutta Roma', n: 7 }, { g, l: '<img src=x onerror=alert(2)>', n: 1 }, { g: '2020-01-01', l: 'Vecchio', n: 50 }], donazioni: don }, error: null }; }
             if (nome === 'registra_donazione') { don = [{ id: 3, g: arg.p_giorno, euro: arg.p_euro }, ...don]; return { data: 3, error: null }; }
             if (nome === 'elimina_donazione') { don = don.filter((d) => d.id !== arg.p_id); return { data: null, error: null }; }
+            if (nome === 'moderazione') return ${ruolo === 'senza-moderazione' ? "{ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }" : '{ data: mod, error: null }'};
+            if (nome === 'modera_recensione') { mod = { ...mod, segnalazioni: [], nascoste: [{ ...segnalata, motivo: arg.p_motivo, nascosta_il: new Date().toISOString(), cambiata: false }] }; return { data: null, error: null }; }
+            if (nome === 'sospendi_utente') return { data: null, error: { code: 'P0001', message: 'Chi gestisce il sito non si può sospendere' } };
             return { data: null, error: { message: 'sconosciuta' } };
           },
         };
@@ -169,12 +245,32 @@ const U = 'http://localhost:8765/statistiche.html';
   const zone = await p.evaluate(() => [...document.querySelectorAll('#b-zone .mon-barra')].map((r) => [r.querySelector('.nome').textContent, r.querySelector('.val').textContent.replace(/\s+/g, ' ')]));
   check('quartieri scelti: in ordine dal più scelto, con la quota; fuori periodo esclusi; un nome strano resta testo', zone.length === 4 && zone[0][0] === 'Trastevere' && /^7 41%/.test(zone[0][1]) && zone[1][0] === 'Tutta Roma' && zone[2][0] === 'Tivoli' && zone[3][0] === '<img src=x onerror=alert(2)>' && !zone.some((z) => z[0] === 'Vecchio'), zone);
   check('fonti vere in ordine; un nome sconosciuto dal database non entra in pagina', JSON.stringify(s.fonti) === JSON.stringify(['Instagram', 'Link diretto']) && s.img === 0, s.fonti);
+  // moderazione con il database (finto): le decisioni partono come chiamate al database, e l'elenco si rilegge da lì
+  let md = await p.evaluate(() => ({ visibile: !document.querySelector('#s-moderazione').hidden, avviso: document.querySelector('#mod-avviso').textContent, righe: document.querySelectorAll('#mod-segnalazioni > li:not(.niente)').length,
+    testo: document.querySelector('#mod-segnalazioni').innerText, img: document.querySelectorAll('#s-moderazione img').length }));
+  check('moderazione dal database: una segnalazione da decidere; il testo della recensione resta testo, anche se contiene codice', md.visibile && /C’è una segnalazione da decidere/.test(md.avviso) && md.righe === 1 && md.testo.includes('<img src=x onerror=alert(1)>') && md.img === 0, md);
+  await p.locator('#mod-segnalazioni > li').first().locator('button', { hasText: /^Nascondi$/ }).click(); await p.waitForTimeout(150);
+  await p.locator('#mod-segnalazioni form:not([hidden]) button[type=submit]').click(); await p.waitForTimeout(350);
+  md = await p.evaluate(() => ({ ch: window.__chiamate.filter((c) => c[0] === 'modera_recensione'), riletto: window.__chiamate.filter((c) => c[0] === 'moderazione').length, vuoto: document.querySelector('#mod-segnalazioni').innerText,
+    nascoste: document.querySelector('#mod-d-nascoste summary').textContent, avviso: document.querySelector('#mod-avviso').hidden, fatto: document.querySelector('#mod-fatto').innerText }));
+  check('«Nascondi» chiama il database con la recensione e il motivo scelto, poi rilegge l’elenco', md.ch.length === 1 && md.ch[0][1].p_id === 31 && md.ch[0][1].p_nascondi === true && md.ch[0][1].p_motivo === 'Contiene insulti o linguaggio offensivo'
+    && md.riletto === 2 && /Niente da decidere/.test(md.vuoto) && md.nascoste === 'Recensioni nascoste (1)' && md.avviso && /Fatto: la recensione di Tizio su Trapizzino è nascosta/.test(md.fatto), md);
+  await p.evaluate(() => { document.querySelector('#mod-d-nascoste').open = true; });
+  await p.locator('#mod-nascoste > li').first().locator('button', { hasText: 'Sospendi l’autore' }).click(); await p.waitForTimeout(150);
+  await p.locator('#mod-nascoste form:not([hidden]) button[type=submit]').click(); await p.waitForTimeout(350);
+  md = await p.evaluate(() => ({ err: document.querySelector('#mod-err').hidden ? '' : document.querySelector('#mod-err').textContent, fatto: document.querySelector('#mod-fatto').hidden, ch: window.__chiamate.filter((c) => c[0] === 'sospendi_utente') }));
+  check('se il database rifiuta una decisione, la pagina lo dice con la frase del database e non scrive «Fatto»', md.err === 'Chi gestisce il sito non si può sospendere' && md.fatto && md.ch.length === 1 && md.ch[0][1].p_utente === 'a1' && md.ch[0][1].p_sospendi === true && md.ch[0][1].p_motivo.length > 3, md);
   await p.fill('#d-euro', '3'); await p.click('#f-dona button[type=submit]'); await p.waitForTimeout(300);
   s = await p.evaluate(() => ({ tot: document.querySelector('#e-val').textContent, ch: window.__chiamate.filter((c) => c[0] === 'registra_donazione') }));
   check('segna una donazione nel database', /8,00/.test(s.tot) && s.ch.length === 1 && s.ch[0][1].p_euro === 3, s);
   await p.click('#esci'); await p.waitForTimeout(300);
   check('Esci: i numeri spariscono, torna l’accesso', await p.evaluate(() => document.querySelector('#cruscotto').hidden && /Entra/.test(document.querySelector('#stato h2').textContent)));
   check('nessun errore (database finto)', err.length === 0, err);
+  await ctx.close();
+  ({ ctx, p, err } = await apri({ ...devices['iPhone 13'] }, U, finto('senza-moderazione')));
+  await p.waitForTimeout(400);
+  check('se nel database la moderazione non è installata, il riquadro non compare e il resto funziona', await p.evaluate(() => !document.querySelector('#cruscotto').hidden && document.querySelector('#s-moderazione').hidden && document.querySelector('#mod-avviso').hidden && document.querySelector('.mon-numero .val').textContent === '12'));
+  check('nessun errore (senza moderazione)', err.length === 0, err);
   await ctx.close();
   ({ ctx, p, err } = await apri({ ...devices['iPhone 13'] }, U, finto('ospite')));
   check('entrato ma non amministratore: pagina riservata, nessuna richiesta dei numeri', await p.evaluate(() => /riservata/i.test(document.querySelector('#stato h2').textContent) && document.querySelector('#cruscotto').hidden && !window.__chiamate.some((c) => c[0] === 'statistiche')));

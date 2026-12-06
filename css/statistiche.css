@@ -119,6 +119,31 @@ body:has(.mon) { background: var(--panel-2); }
 .mon-comitive span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .mon-comitive small { color: var(--g-testo2); font-size: 13px; }
 
+/* Moderazione: segnalazioni, recensioni nascoste, account sospesi */
+.mon-avviso { margin: 0; padding: 10px 14px; background: var(--pompei); color: var(--ink); }
+.mon-avviso a { color: inherit; font-weight: 600; }
+.mon-mod { scroll-margin-top: 12px; }
+.mon-mod h3 { margin-bottom: 8px; }
+.mon-mod details { border-top: 1px solid var(--g-griglia); padding-top: 10px; }
+.mon-mod summary { cursor: pointer; font: 400 20px/1.3 var(--f-title); color: var(--ocra); padding-block: 6px; }
+.mon-mod summary:focus-visible { outline: 3px solid var(--ocra); }
+.mon-mod-elenco { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mon-mod-elenco li { background: var(--g-fondo); padding: 12px; display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.mon-mod-elenco li.niente { background: none; padding: 0; color: var(--g-testo2); font-size: 15px; }
+.mon-mod-elenco p { margin: 0; }
+.mon-mod-elenco .capo { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.mon-mod-elenco .capo b { font-weight: 600; }
+.mon-mod-elenco .capo span, .mon-mod-elenco .perche { color: var(--g-testo2); font-size: 14px; }
+.mon-mod-elenco .testo { border-left: 4px solid var(--g-griglia); padding-left: 10px; display: grid; gap: 4px; }
+.mon-mod-elenco .segno { justify-self: start; background: var(--ocra); color: var(--scuro); padding: 2px 8px; font-size: 13px; font-weight: 600; }
+.mon-mod-elenco .acts, .mon-fatto .acts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.mon-mod-elenco form { display: grid; gap: 10px; padding-top: 4px; }
+.mon-mod-elenco form[hidden] { display: none; }
+.mon-mod-elenco form select, .mon-mod-elenco form input { width: 100%; box-sizing: border-box; }
+.mon-fatto { background: var(--g-fondo); padding: 12px; display: grid; gap: 8px; box-shadow: inset 4px 0 0 var(--ocra); }
+.mon-fatto[hidden] { display: none; }
+.mon-fatto p { margin: 0; }
+
 .mon-come ul { margin: 0; padding-left: 22px; display: grid; gap: 8px; color: var(--g-testo2); font-size: 15px; }
 .mon-come b { color: var(--g-testo); font-weight: 600; }
 

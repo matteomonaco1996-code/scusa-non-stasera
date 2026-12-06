@@ -207,7 +207,8 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    `privacy.html` (punti 1 e 6 della sezione 2). Senza, i codici di accesso non arrivano a nessuno tranne Matteo.
 3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
    Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
-4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`
+4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;` e, insieme,
+   `drop trigger primo_amministratore on auth.users;`
 5. Pulizia automatica degli account inattivi (punto 7 della sezione 2).
 6. Rimettere nella finestra delle donazioni la riga «non ricevi nulla in cambio, nemmeno Coin» (vedi «Donazioni», qui sopra).
 7. Una lettura di privacy e termini da parte di un legale: da quel momento si trattano dati di persone vere
@@ -216,7 +217,9 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): scriverlo in termini e privacy
    prima di aprire, e ricordare che senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
    tutti davanti a tre posti e a una mappa chiusa.
-10. I tre punti «da sistemare prima di aprire» della revisione di sicurezza del 6 dicembre 2026 (vedi più sotto).
+10. Dalla revisione di sicurezza del 6 dicembre 2026 (più sotto): togliere anche `primo_amministratore`, e
+    provare l'iscrizione vera di un giocatore (un'email che non è di Matteo): deve arrivare il codice, deve
+    entrare, e con una password inventata non deve entrare.
 
 #### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
 
@@ -285,37 +288,54 @@ Da ricordare:
 #### Revisione di sicurezza del 6 dicembre 2026 (codice, accesso, database)
 
 Fatta leggendo il codice del sito, `schema.sql` e lo stato del database vero (regole, permessi, avvisi di Supabase).
-Oggi niente di tutto questo è sfruttabile da estranei: le iscrizioni sono chiuse (`solo_amministratori`).
+Nessuno dei difetti trovati era sfruttabile da estranei: le iscrizioni sono chiuse (`solo_amministratori`).
 
-**Da sistemare prima di aprire a tutti** (non fatto: Matteo deve dire sì, perché cambia il database):
+**Sistemato lo stesso giorno, con il sì di Matteo** (nel database vero e in `schema.sql`, `moderazione.sql`,
+`accesso_monitoraggio.sql`):
 
-1. **Una recensione nascosta dal moderatore può tornare pubblica.** Provato su un database di prova: l'autore
-   cancella la recensione nascosta e la riscrive; torna visibile, e la cancellazione porta via anche le
-   segnalazioni e la decisione presa (`segnalazioni.recensione … on delete cascade`). Rimedio: niente cancellazione
-   diretta (`revoke delete`), una funzione `elimina_recensione()` che non cancella quelle nascoste o segnalate,
-   le segnalazioni che restano anche se la recensione sparisce, e un modo per sospendere chi insiste.
-2. **Solo codice per email, mai password, per chi non è amministratore.** Supabase lascia creare un account anche
-   con email e password. Ipotesi da verificare con una prova (non è un fatto accertato): qualcuno potrebbe
-   registrare l'email di un altro con una sua password prima che l'altro arrivi. Rimedio: una regola su
-   `auth.users` che rifiuta la password a chi non è in `amministratori`, e la verifica nella dashboard che
-   «Confirm email» sia acceso.
-3. **Togliere `primo_amministratore` insieme a `solo_amministratori`.** Finché quella regola esiste, se
-   `amministratori` è vuota la prima email confermata diventa amministratore. La nota di `COLLEGARE.md` su come
-   recuperare la password dice proprio di svuotarla: con le iscrizioni aperte sarebbe una porta. Da riscrivere.
+1. **Una recensione nascosta non torna più pubblica.** Prima l'autore poteva cancellarla e riscriverla: tornava
+   visibile e sparivano segnalazioni e decisione. Ora le recensioni non si cancellano più scrivendo nella tabella
+   ma con `elimina_recensione()`: se era nascosta si cancella il testo e resta il segno della decisione, e la
+   riscrittura resta nascosta finché chi gestisce il sito non la ripristina. Le segnalazioni ricordano autore e
+   posto e restano anche se la recensione viene cancellata (spariscono con l'account dell'autore).
+2. **La password è solo per chi gestisce il sito** (regola `password_solo_admin` su `auth.users`). A chi non è in
+   `amministratori` la password viene tolta a ogni scrittura: chi chiama a mano il servizio di accesso per
+   registrare l'email di un altro con una propria password resta con niente in mano. Che quell'attacco riuscisse
+   era un'ipotesi non provata; ora non conta più. **Non provato dal vivo:** l'iscrizione vera di un giocatore con
+   la regola attiva (oggi le iscrizioni sono chiuse). Va provata prima di aprire: vedi il punto 10 della lista.
+3. **Chi gestisce il sito ora può decidere** (pagina di monitoraggio, riquadro «Moderazione»): vede le
+   segnalazioni e le ultime recensioni, nasconde o ripristina una recensione, lascia com'è una recensione
+   segnalata, sospende o riattiva un account. Ogni decisione chiede un motivo, che la persona legge nel suo
+   profilo; la pagina prepara anche l'email per l'autore e per chi ha segnalato. I controlli sono nel database
+   (`sono_admin()`), non nella pagina.
+4. Alla registrazione il browser scrive solo nickname, consensi e versioni dei documenti: date e sospensione no.
+
+**Resta da fare il giorno dell'apertura:** togliere `primo_amministratore` insieme a `solo_amministratori`
+(`drop trigger primo_amministratore on auth.users;`). Finché esiste, se `amministratori` fosse vuota la prima
+email confermata diventerebbe amministratore. La nota di `COLLEGARE.md` sulla password dimenticata non dice più
+di svuotare quell'elenco.
+
+**Limiti della moderazione, da sapere:**
+
+- Una sospensione vale per l'account: chi elimina l'account e si riscrive con la stessa email riparte da capo.
+  Perde però Coin, visite e recensioni, e per recensire deve tornare sul posto a fare check-in.
+- Chi segnala riceve l'esito solo se Matteo gli scrive (il link è già pronto dopo ogni decisione): sul sito non
+  c'è un elenco «le mie segnalazioni».
+- Le email di autore e segnalante compaiono solo nei link «Scrivi…» del pannello, mai in pagina.
+- Le segnalazioni decise da più di 12 mesi si cancellano ogni volta che si apre il pannello.
 
 **Da controllare nella dashboard di Supabase** (da qui non si vede): Authentication → «Confirm email» acceso,
 accessi anonimi spenti, nessun altro fornitore acceso, Site URL e indirizzi di ritorno esatti, lunghezza e
 scadenza del codice, rotazione dei token.
 
 **Mancano, da decidere:** una protezione dai robot sul modulo che chiede il codice (CAPTCHA: richiede di toccare
-la CSP e la privacy); gli strumenti per moderare (elenco delle segnalazioni, nascondi, sospendi); regole sui
-nickname (maiuscole e minuscole uguali, nomi riservati, pausa tra un cambio e l'altro); recensioni «verificate»
-finte fatte in serie con posizione falsa e indirizzi email usa e getta.
+la CSP e la privacy); regole sui nickname (maiuscole e minuscole uguali, nomi riservati, pausa tra un cambio e
+l'altro); recensioni «verificate» finte fatte in serie con posizione falsa e indirizzi email usa e getta.
 
 **Piccolezze:** `ultimo_accesso` si aggiorna solo al check-in (la pulizia a 24 mesi cancellerebbe chi entra ma
 non fa check-in); `recensioni_pubbliche.creata` mostra anche l'ora, mentre la promessa è «solo il giorno»; nella
-CSP `https://*.supabase.co` può diventare l'indirizzo esatto del progetto; l'account amministratore ha una
-password e la protezione dalle password già rubate è spenta (forse serve un piano a pagamento: da verificare).
+CSP `https://*.supabase.co` può diventare l'indirizzo esatto del progetto; la protezione dalle password già
+rubate è spenta (forse serve un piano a pagamento: da verificare).
 
 **Controllato, a posto:** regole e permessi su tutte le tabelle; Coin e recensioni non falsificabili chiamando
 il database a mano; funzioni con `search_path` fisso; nessuna SQL injection; le viste pubbliche non mostrano

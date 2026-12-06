@@ -75,12 +75,11 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     if (tab === 'valutazioni') r = await come(uid, `select luogo, n, media::float8 as media from public.valutazioni`);
     else if (tab === 'recensioni_pubbliche') r = await come(uid, `select id, voto, carattere, dritta, etichette, creata, nickname from public.recensioni_pubbliche where luogo = $1 order by creata desc limit 30`, [eq('luogo')]);
     else if (tab === 'profili' && m === 'GET' && rotto.profili) return json({ code: 'XX000', message: 'guasto finto' }, 500);
-    else if (tab === 'profili' && m === 'GET') r = await come(uid, `select nickname, in_classifica, newsletter, creato from public.profili where id = $1`, [eq('id')]);
+    else if (tab === 'profili' && m === 'GET') r = await come(uid, `select nickname, in_classifica, newsletter, creato, sospeso_dal, sospeso_motivo from public.profili where id = $1`, [eq('id')]);
     else if (tab === 'profili' && m === 'POST') r = await come(uid, `insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione, newsletter, newsletter_testo) values ($1, $2, $3, $4, $5, $6, $7, $8)`, [corpo.id, corpo.nickname, corpo.eta_confermata, corpo.in_classifica, corpo.termini_versione, corpo.privacy_versione, corpo.newsletter === true, corpo.newsletter_testo || null]);
     else if (tab === 'profili' && m === 'PATCH' && 'newsletter' in corpo) r = await come(uid, `update public.profili set newsletter = $2, newsletter_testo = coalesce($3, newsletter_testo) where id = $1`, [eq('id'), corpo.newsletter, corpo.newsletter_testo || null]);
     else if (tab === 'profili' && m === 'PATCH') r = await come(uid, `update public.profili set in_classifica = $2 where id = $1`, [eq('id'), corpo.in_classifica]);
-    else if (tab === 'recensioni' && m === 'GET') r = await come(uid, `select voto, carattere, dritta, etichette from public.recensioni where luogo = $1`, [eq('luogo')]);
-    else if (tab === 'recensioni' && m === 'DELETE') r = await come(uid, `delete from public.recensioni where luogo = $1`, [eq('luogo')]);
+    else if (tab === 'recensioni' && m === 'GET') r = await come(uid, `select voto, carattere, dritta, etichette, stato, nascosta_motivo from public.recensioni where luogo = $1`, [eq('luogo')]);
     else if (tab === 'segnalazioni' && m === 'POST') r = await come(uid, `insert into public.segnalazioni (recensione, segnalante, motivo, dettagli) values ($1, $2, $3, $4)`, [corpo.recensione, corpo.segnalante, corpo.motivo, corpo.dettagli]);
     else return json({ code: 'PGRST', message: 'non previsto dalla prova: ' + m + ' ' + via }, 404);
     if (!r.ok) return errore(r);
@@ -262,6 +261,55 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   h = await hud(p);
   dico('aprendo il sito senza ?conto=prova gli account non si vedono, anche se l’accesso è stato fatto', h.senza && h.visibili.length === 0, h);
 
+  // ---------- 6b) Moderazione, dal lato di chi gioca: recensione nascosta e account sospeso ----------
+  console.log('Moderazione: che cosa vede chi gioca');
+  const leggiToast = () => p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
+  const recDb = async () => (await sql(`select stato, carattere, dritta from public.recensioni`))[0];
+  await sql(`update public.recensioni set stato = 'nascosta', nascosta_il = now(), nascosta_motivo = 'Contiene insulti o linguaggio offensivo'`);   // lo fa chi gestisce il sito, dal pannello
+  await vai(p, BASE + '?conto=prova');
+  h = await hud(p);
+  dico('una recensione nascosta non vale più Coin: da 75 a 45', h.coin === '000045', h);
+  k = scheda(p, 'Enoteca Corsi');
+  dico('…e sulla scheda del posto non si legge più', !/1 recensione/.test(await k.innerText()), await k.innerText());
+  await p.click('#apri-player'); await p.waitForTimeout(500);
+  f = await finestra(p, '#player');
+  dico('nel profilo, in cima: «Una tua recensione è nascosta», con il posto, il motivo e come contestare', /Una tua recensione è nascosta/.test(f.testo) && /Enoteca Corsi: «Contiene insulti o linguaggio offensivo»/.test(f.testo) && /come contestare/.test(f.testo)
+    && await p.evaluate(() => document.querySelector('#player-corpo').firstElementChild.id === 'p-nascoste' && document.querySelector('#p-nascoste a').getAttribute('href') === 'termini.html#segnalazioni'), f);
+  await p.screenshot({ path: `${FOTO}/coin-5-nascosta.png` });
+  await p.click('#p-nascoste [data-correggi]'); await p.waitForTimeout(700);
+  f = await finestra(p, '#dlg-recensione');
+  dico('toccando il posto si apre la recensione con l’avviso e il motivo; i pulsanti dicono «Salva la correzione» e «Cancella il testo»', f.aperta && /Questa recensione è nascosta/.test(f.testo) && /Motivo: «Contiene insulti/.test(f.testo) && /Salva la correzione/.test(f.testo) && /Cancella il testo/.test(f.testo) && !/Pubblica|Elimina la mia recensione/.test(f.testo), f);
+  await p.fill('#r-carattere', 'Osteria di una volta');
+  await p.click('#f-rec [type=submit]'); await p.waitForTimeout(1100);
+  let rdb = await recDb();
+  dico('corretta: «Salvata. Resta nascosta finché non la ricontrolliamo», e nel database è ancora nascosta', /Resta nascosta finché non la ricontrolliamo/.test(await leggiToast()) && rdb.stato === 'nascosta' && rdb.carattere === 'Osteria di una volta' && !(await finestra(p, '#dlg-premio')).aperta, [await leggiToast(), rdb]);
+  await scheda(p, 'Enoteca Corsi').locator('[data-scrivi]').click(); await p.waitForTimeout(700);
+  await p.click('#r-elimina'); await p.waitForTimeout(1100);
+  rdb = await recDb();
+  dico('«Cancella il testo»: il testo sparisce, ma la recensione resta nascosta (cancellarla e riscriverla non la fa tornare pubblica)', /Testo cancellato\. La recensione resta nascosta/.test(await leggiToast()) && !!rdb && rdb.stato === 'nascosta' && rdb.carattere === '' && rdb.dritta === '' && chiamate.includes('elimina_recensione'), [await leggiToast(), rdb]);
+  // ripristinata da chi gestisce il sito; poi l'account viene sospeso
+  await sql(`update public.recensioni set stato = 'pubblicata', nascosta_il = null, nascosta_motivo = null, carattere = 'Osteria di una volta, rumorosa il giusto', dritta = 'A pranzo si mangia tra le bottiglie: arriva presto, i tavoli finiscono.'`);
+  await sql(`update public.profili set sospeso_dal = now(), sospeso_motivo = 'Recensioni contro le regole, ripetute dopo un avviso'`);
+  await vai(p, BASE + '?conto=prova');
+  dico('account sospeso: la sua recensione non si legge più sulla scheda', !/1 recensione/.test(await scheda(p, 'Enoteca Corsi').innerText()));
+  await p.click('#apri-player'); await p.waitForTimeout(500);
+  f = await finestra(p, '#player');
+  dico('nel profilo, in cima: «Account sospeso», che cosa comporta, il motivo e come contestare', /Account sospeso/.test(f.testo) && /Non puoi scrivere recensioni, quelle che hai scritto non si vedono e non compari in classifica/.test(f.testo) && /Motivo: «Recensioni contro le regole/.test(f.testo) && /come contestare/.test(f.testo)
+    && await p.evaluate(() => document.querySelector('#player-corpo').firstElementChild.id === 'p-sospeso'), f);
+  await p.screenshot({ path: `${FOTO}/coin-6-sospeso.png` });
+  await p.evaluate(() => document.querySelector('#player').close());
+  await scheda(p, 'Enoteca Corsi').locator('[data-scrivi]').click(); await p.waitForTimeout(700);
+  await p.click('#f-rec [type=submit]'); await p.waitForTimeout(900);
+  const sosp = await p.evaluate(() => { const e = document.querySelector('#r-err'); return e.hidden ? '' : e.textContent; });
+  dico('da sospeso non si scrive: «' + sosp + '»', /Il tuo account è sospeso: non puoi scrivere recensioni/.test(sosp) && (await finestra(p, '#dlg-recensione')).aperta, sosp);
+  { const n = T.err.length; for (let i = n - 1; i >= 0; i--) if (/status of 400/.test(T.err[i])) T.err.splice(i, 1); dico('il rifiuto del database (400) è atteso, una volta sola', n - T.err.length === 1, T.err); }
+  await p.evaluate(() => document.querySelector('#dlg-recensione').close());
+  await sql(`update public.profili set sospeso_dal = null, sospeso_motivo = null`);
+  await vai(p, BASE + '?conto=prova');
+  h = await hud(p);
+  dico('riattivato: tornano i 75 Coin e la recensione sulla scheda', h.coin === '000075' && /1 recensione/.test(await scheda(p, 'Enoteca Corsi').innerText()), h);
+  await vai(p, BASE);
+
   // ---------- 7) Elimina l'account ----------
   console.log('Elimina l’account');
   await vai(p, BASE + '?conto=prova');
@@ -273,7 +321,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   h = await hud(p);
   dico('account eliminato: nel database non resta niente (utente, profilo, visite, recensioni), e in alto torna OSPITE', resto.u === 0 && resto.p === 0 && resto.v === 0 && resto.r === 0 && h.nick === 'OSPITE' && h.coin === '000000', { resto, h });
 
-  dico('le funzioni chiamate sono quelle previste', chiamate.every((c) => ['mio_punteggio', 'fai_checkin', 'scrivi_recensione', 'classifica', 'esporta_dati', 'elimina_account'].includes(c)) && chiamate.includes('fai_checkin') && chiamate.includes('elimina_account'), [...new Set(chiamate)]);
+  dico('le funzioni chiamate sono quelle previste', chiamate.every((c) => ['mio_punteggio', 'fai_checkin', 'scrivi_recensione', 'elimina_recensione', 'classifica', 'esporta_dati', 'elimina_account'].includes(c)) && chiamate.includes('fai_checkin') && chiamate.includes('elimina_account'), [...new Set(chiamate)]);
   dico('nessun errore', T.err.length === 0, T.err);
   await T.ctx.close();
 

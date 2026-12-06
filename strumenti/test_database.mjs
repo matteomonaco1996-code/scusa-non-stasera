@@ -75,8 +75,10 @@ r = await q(`select * from public.profili`); r.length === 0 ? ok("non vede il pr
 r = await q(`select * from public.visite`); r.length === 0 ? ok("non vede le visite di A") : ko("vede visite");
 r = await q(`select * from public.recensioni`); r.length === 0 ? ok("non vede le recensioni di A nella tabella privata") : ko("vede recensioni");
 await expectFail(`select public.fai_checkin('1630696637701112352', 41.91110, 12.45670)`, "check-in senza profilo");
-await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_testo, newsletter_dal) values ('${B}', 'gaia', true, '1.0', '1.0', true, '${FRASE}', '2000-01-01')`);
-r = await news(B); r.newsletter && r.ora ? ok("novità per email alla registrazione: la data la mette il database, anche se il browser ne manda un'altra") : ko("registrazione con novità " + JSON.stringify(r));
+await expectFail(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_testo, newsletter_dal) values ('${B}', 'gaia', true, '1.0', '1.0', true, '${FRASE}', '2000-01-01')`, "alla registrazione il browser non può mandare la data del consenso");
+await expectFail(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, sospeso_dal) values ('${B}', 'gaia', true, '1.0', '1.0', null)`, "…né toccare la sospensione");
+await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_testo) values ('${B}', 'gaia', true, '1.0', '1.0', true, '${FRASE}')`);
+r = await news(B); r.newsletter && r.ora ? ok("novità per email alla registrazione: la data la mette il database") : ko("registrazione con novità " + JSON.stringify(r));
 const rid = (await q(`select id from public.recensioni_pubbliche`))[0].id;
 await db.exec(`insert into public.segnalazioni (recensione, segnalante, motivo) values (${rid}, '${B}', 'offensiva')`); ok("può segnalare una recensione");
 await expectFail(`insert into public.segnalazioni (recensione, segnalante, motivo) values (${rid}, '${A}', 'spam')`, "non può segnalare a nome di altri");

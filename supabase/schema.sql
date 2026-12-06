@@ -47,6 +47,12 @@ alter table public.profili drop constraint if exists profili_newsletter_testo;
 alter table public.profili add constraint profili_newsletter_testo
   check ((newsletter_testo is null or char_length(newsletter_testo) between 1 and 300) and (not newsletter or newsletter_testo is not null));
 
+-- Moderazione: chi gestisce il sito può sospendere un account (niente recensioni nuove, quelle scritte non si
+-- vedono, niente classifica) e deve dire perché: la persona lo legge nel suo profilo. Questi due campi li scrive
+-- solo sospendi_utente (supabase/moderazione.sql): il browser non può, né alla registrazione né dopo.
+alter table public.profili add column if not exists sospeso_dal    timestamptz;
+alter table public.profili add column if not exists sospeso_motivo text check (sospeso_motivo is null or char_length(sospeso_motivo) between 1 and 300);
+
 create table if not exists public.visite (
   id      bigint generated always as identity primary key,
   utente  uuid not null references public.profili (id) on delete cascade,
@@ -72,6 +78,9 @@ create table if not exists public.recensioni (
   unique (utente, luogo)
 );
 create index if not exists recensioni_luogo on public.recensioni (luogo) where stato = 'pubblicata';
+-- Quando chi gestisce il sito nasconde una recensione: da quando e perché (l'autore lo legge nel suo profilo).
+alter table public.recensioni add column if not exists nascosta_il     timestamptz;
+alter table public.recensioni add column if not exists nascosta_motivo text check (nascosta_motivo is null or char_length(nascosta_motivo) between 1 and 300);
 
 -- Segnalazioni di recensioni (Digital Services Act: meccanismo di notifica e azione)
 create table if not exists public.segnalazioni (
@@ -86,6 +95,17 @@ create table if not exists public.segnalazioni (
   motivazione_esito text,
   unique (recensione, segnalante)
 );
+-- Una segnalazione resta anche se l'autore cancella la recensione: ricorda di chi era e di quale posto parlava,
+-- così chi cancella e riscrive non fa sparire le segnalazioni. Sparisce solo con l'account dell'autore.
+alter table public.segnalazioni alter column recensione drop not null;
+alter table public.segnalazioni drop constraint if exists segnalazioni_recensione_fkey;
+alter table public.segnalazioni add constraint segnalazioni_recensione_fkey
+  foreign key (recensione) references public.recensioni (id) on delete set null;
+alter table public.segnalazioni add column if not exists autore uuid references public.profili (id) on delete cascade;
+alter table public.segnalazioni add column if not exists luogo  text references public.luoghi (id) on delete cascade;
+update public.segnalazioni s set autore = r.utente, luogo = r.luogo
+  from public.recensioni r where r.id = s.recensione and s.autore is null;
+create index if not exists segnalazioni_aperte on public.segnalazioni (autore, luogo) where gestita is null;
 
 -- ---------- Accessi: si parte da zero e si apre solo il necessario ----------
 
@@ -98,10 +118,13 @@ alter table public.segnalazioni enable row level security;
 revoke all on public.luoghi, public.profili, public.visite, public.recensioni, public.segnalazioni from anon, authenticated;
 
 grant select on public.luoghi to anon, authenticated;
-grant select, insert on public.profili to authenticated;
+grant select on public.profili to authenticated;
+-- Alla registrazione il browser scrive solo questi campi: date, sospensione e prove del consenso le mette il database
+grant insert (id, nickname, in_classifica, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_testo)
+  on public.profili to authenticated;
 grant update (nickname, in_classifica, ultimo_accesso, newsletter, newsletter_testo) on public.profili to authenticated;
 grant select on public.visite to authenticated;
-grant select, delete on public.recensioni to authenticated;
+grant select on public.recensioni to authenticated;   -- si scrive e si cancella solo dalle funzioni qui sotto
 grant insert (recensione, segnalante, motivo, dettagli) on public.segnalazioni to authenticated;
 
 drop policy if exists "luoghi pubblici" on public.luoghi;
@@ -119,8 +142,9 @@ create policy "visite: lettura propria" on public.visite for select to authentic
 
 drop policy if exists "recensioni: lettura propria" on public.recensioni;
 create policy "recensioni: lettura propria" on public.recensioni for select to authenticated using (utente = auth.uid());
+-- Niente cancellazione diretta: passava di qui chi, con una recensione nascosta, la cancellava e la riscriveva
+-- per farla tornare pubblica. Ora si cancella con elimina_recensione().
 drop policy if exists "recensioni: eliminazione propria" on public.recensioni;
-create policy "recensioni: eliminazione propria" on public.recensioni for delete to authenticated using (utente = auth.uid());
 
 drop policy if exists "segnalazioni: invio" on public.segnalazioni;
 create policy "segnalazioni: invio" on public.segnalazioni for insert to authenticated with check (segnalante = auth.uid());
@@ -130,11 +154,12 @@ create policy "segnalazioni: invio" on public.segnalazioni for insert to authent
 create or replace view public.recensioni_pubbliche as
   select r.id, r.luogo, r.voto, r.carattere, r.dritta, r.etichette, r.creata, p.nickname
   from public.recensioni r join public.profili p on p.id = r.utente
-  where r.stato = 'pubblicata';
+  where r.stato = 'pubblicata' and p.sospeso_dal is null;
 
 create or replace view public.valutazioni as
-  select luogo, count(*)::int as n, round(avg(voto)::numeric, 1) as media
-  from public.recensioni where stato = 'pubblicata' group by luogo;
+  select r.luogo, count(*)::int as n, round(avg(r.voto)::numeric, 1) as media
+  from public.recensioni r join public.profili p on p.id = r.utente
+  where r.stato = 'pubblicata' and p.sospeso_dal is null group by r.luogo;
 
 revoke all on public.recensioni_pubbliche, public.valutazioni from anon, authenticated;
 grant select on public.recensioni_pubbliche, public.valutazioni to anon, authenticated;
@@ -183,7 +208,8 @@ begin
     'livello', 1 + p / 100,
     'visite', coalesce((select json_agg(json_build_object('luogo', luogo, 'giorno', giorno) order by giorno desc)
                         from public.visite where utente = u), '[]'::json),
-    'recensioni', coalesce((select json_agg(json_build_object('luogo', luogo, 'lunga', char_length(carattere) + char_length(dritta) >= 80))
+    'recensioni', coalesce((select json_agg(json_build_object('luogo', luogo, 'lunga', char_length(carattere) + char_length(dritta) >= 80,
+                                                              'nascosta', stato = 'nascosta', 'motivo', nascosta_motivo))
                             from public.recensioni where utente = u), '[]'::json),
     'missioni', (select json_agg(json_build_object('codice', codice, 'fatta', fatta, 'bonus', bonus)) from public.missioni(u))
   );
@@ -192,7 +218,7 @@ end $$;
 create or replace function public.classifica()
 returns table (nickname text, punti int, livello int) language sql stable security definer set search_path = public as $$
   select p.nickname, public.calcola_punti(p.id), 1 + public.calcola_punti(p.id) / 100
-  from public.profili p where p.in_classifica
+  from public.profili p where p.in_classifica and p.sospeso_dal is null
   order by 2 desc, p.creato asc limit 50
 $$;
 
@@ -236,6 +262,9 @@ returns json language plpgsql volatile security definer set search_path = public
 declare u uuid := auth.uid(); c text := btrim(coalesce(p_carattere, '')); d text := btrim(coalesce(p_dritta, ''));
 begin
   if u is null then raise exception 'Accesso richiesto'; end if;
+  if exists (select 1 from public.profili where id = u and sospeso_dal is not null) then
+    raise exception 'Il tuo account è sospeso: non puoi scrivere recensioni';
+  end if;
   if not exists (select 1 from public.visite where utente = u and luogo = p_luogo) then
     raise exception 'Prima fai check-in in questo posto';
   end if;
@@ -248,9 +277,47 @@ begin
   insert into public.recensioni (utente, luogo, voto, carattere, dritta, etichette)
     values (u, p_luogo, p_voto, c, d, coalesce(p_etichette, '{}'))
   on conflict (utente, luogo) do update set voto = excluded.voto, carattere = excluded.carattere,
-    dritta = excluded.dritta, etichette = excluded.etichette, modificata = now();
-  return json_build_object('ok', true, 'punti', public.calcola_punti(u));
+    dritta = excluded.dritta, etichette = excluded.etichette, modificata = now();   -- lo stato non cambia: se era nascosta, resta nascosta
+  return json_build_object('ok', true, 'punti', public.calcola_punti(u),
+    'nascosta', (select stato = 'nascosta' from public.recensioni where utente = u and luogo = p_luogo));
 end $$;
+
+-- Cancellare la propria recensione. Se chi gestisce il sito l'aveva nascosta si cancella il testo, ma resta il segno
+-- della decisione: così non basta cancellare e riscrivere per farla tornare pubblica (la riscrittura resta nascosta
+-- finché non viene ricontrollata). Le segnalazioni restano in ogni caso (vedi la tabella segnalazioni).
+create or replace function public.elimina_recensione(p_luogo text)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare u uuid := auth.uid(); r public.recensioni%rowtype;
+begin
+  if u is null then raise exception 'Accesso richiesto'; end if;
+  select * into r from public.recensioni where utente = u and luogo = p_luogo;
+  if found and r.stato = 'nascosta' then
+    update public.recensioni set carattere = '', dritta = '', etichette = '{}', modificata = now() where id = r.id;
+  elsif found then
+    delete from public.recensioni where id = r.id;
+  end if;
+  return json_build_object('ok', true, 'punti', public.calcola_punti(u), 'nascosta', coalesce(r.stato = 'nascosta', false));
+end $$;
+
+-- Segnalazioni: prima di salvarla il database controlla che la recensione sia pubblica e non sia di chi segnala,
+-- e si segna di chi è e di quale posto parla. Al massimo 20 al giorno a persona.
+create or replace function public.prepara_segnalazione()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare r public.recensioni%rowtype;
+begin
+  select * into r from public.recensioni where id = new.recensione;
+  if not found or r.stato <> 'pubblicata' then raise exception 'Questa recensione non c''è più'; end if;
+  if r.utente = new.segnalante then raise exception 'Non puoi segnalare una tua recensione'; end if;
+  if (select count(*) from public.segnalazioni where segnalante = new.segnalante and creata > now() - interval '1 day') >= 20 then
+    raise exception 'Massimo 20 segnalazioni al giorno';
+  end if;
+  new.autore := r.utente; new.luogo := r.luogo;
+  new.creata := now(); new.gestita := null; new.esito := null; new.motivazione_esito := null;
+  return new;
+end $$;
+drop trigger if exists prepara_segnalazione on public.segnalazioni;
+create trigger prepara_segnalazione before insert on public.segnalazioni
+  for each row execute function public.prepara_segnalazione();
 
 -- ---------- Diritti GDPR self-service ----------
 
@@ -269,10 +336,14 @@ begin
                         from public.visite v join public.luoghi l on l.id = v.luogo where v.utente = u), '[]'::json),
     'recensioni', coalesce((select json_agg(json_build_object('luogo', r.luogo, 'voto', r.voto, 'carattere', r.carattere,
                         'dritta', r.dritta, 'etichette', r.etichette,
-                        'stato', r.stato, 'creata', r.creata, 'modificata', r.modificata))
+                        'stato', r.stato, 'creata', r.creata, 'modificata', r.modificata,
+                        'nascosta_il', r.nascosta_il, 'nascosta_motivo', r.nascosta_motivo))
                         from public.recensioni r where r.utente = u), '[]'::json),
     'segnalazioni_inviate', coalesce((select json_agg(json_build_object('recensione', s.recensione, 'motivo', s.motivo,
                         'creata', s.creata, 'esito', s.esito)) from public.segnalazioni s where s.segnalante = u), '[]'::json),
+    -- quelle che riguardano le sue recensioni: senza chi le ha mandate né che cosa ha scritto
+    'segnalazioni_ricevute', coalesce((select json_agg(json_build_object('luogo', s.luogo, 'motivo', s.motivo, 'creata', s.creata,
+                        'esito', s.esito, 'motivazione', s.motivazione_esito)) from public.segnalazioni s where s.autore = u), '[]'::json),
     'punti', public.calcola_punti(u)
   );
 end $$;
@@ -316,12 +387,14 @@ create trigger segna_newsletter before insert or update on public.profili
   for each row execute function public.segna_newsletter();
 
 -- Le funzioni non sono eseguibili da chiunque per default: si apre solo il necessario.
-revoke execute on function public.calcola_punti(uuid), public.missioni(uuid), public.segna_newsletter() from public, anon, authenticated;
+revoke execute on function public.calcola_punti(uuid), public.missioni(uuid), public.segna_newsletter(), public.prepara_segnalazione()
+  from public, anon, authenticated;
 revoke execute on function public.mio_punteggio(), public.fai_checkin(text, double precision, double precision),
-  public.scrivi_recensione(text, int, text, text, text[]), public.esporta_dati(), public.elimina_account(), public.classifica()
-  from public, anon;
+  public.scrivi_recensione(text, int, text, text, text[]), public.elimina_recensione(text), public.esporta_dati(), public.elimina_account(),
+  public.classifica() from public, anon;
 grant execute on function public.mio_punteggio(), public.fai_checkin(text, double precision, double precision),
-  public.scrivi_recensione(text, int, text, text, text[]), public.esporta_dati(), public.elimina_account() to authenticated;
+  public.scrivi_recensione(text, int, text, text, text[]), public.elimina_recensione(text), public.esporta_dati(), public.elimina_account()
+  to authenticated;
 grant execute on function public.classifica() to anon, authenticated;
 
 -- ---------- Conservazione (attiva pg_cron in Database → Extensions, poi togli i commenti) ----------

@@ -398,6 +398,10 @@ dialog.finestra::backdrop { background: transparent; }
 .classifica b { font: 400 19px/1.3 var(--f-title); overflow-wrap: anywhere; }
 .esporta { width: 100%; min-height: 160px; font: 13px/1.4 ui-monospace, Menlo, monospace; background: var(--pozzo); color: var(--ink); border: 0; padding: 8px; }
 .pericolo { border-top: 2px dashed var(--pompei); padding-top: 12px; display: grid; gap: 10px; }
+/* Decisioni di chi gestisce il sito (recensione nascosta, account sospeso): la persona le legge qui, con il motivo */
+.avviso-mod { background: var(--pozzo); padding: 10px 12px; display: grid; gap: 6px; box-shadow: inset 4px 0 0 var(--pompei-txt); overflow-wrap: anywhere; }
+.avviso-mod b { font: 400 20px/1.15 var(--f-title); color: var(--pompei-txt); }
+.avviso-mod ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15px; }
 
 /* ---------- Pagine legali ---------- */
 body:has(.legale) { background: var(--carta); }   /* testi lunghi: tutta la pagina è carta */

@@ -72,7 +72,7 @@
     const vis = p ? p.visite : [];
     const posti = [...new Set(vis.map((v) => v.luogo))].map((id) => perId.get(id)).filter(Boolean);
     const perPosto = vis.reduce((m, v) => (m[v.luogo] = (m[v.luogo] || 0) + 1, m), {});
-    const rec = p ? p.recensioni : [];
+    const rec = (p ? p.recensioni : []).filter((r) => !r.nascosta);   // quelle nascoste da chi gestisce il sito non contano, come nel database
     return {
       posti: posti.length,
       recensioni: rec.length,
@@ -104,7 +104,7 @@
     io.guasto = false;
     io.profilo = null; io.p = null; io.recensiti = new Set(); io.oggi = new Set(); SNS.visitati = new Set();
     if (io.utente) {
-      const { data, error } = await sb.from("profili").select("nickname,in_classifica,newsletter,creato").eq("id", io.utente.id).maybeSingle();
+      const { data, error } = await sb.from("profili").select("nickname,in_classifica,newsletter,creato,sospeso_dal,sospeso_motivo").eq("id", io.utente.id).maybeSingle();
       io.profilo = data || null;
       io.guasto = !!error;   // il profilo non si legge (rete, database): non è una registrazione mancante
       if (io.profilo) await caricaPunteggio();
@@ -231,11 +231,15 @@
     const x = perId.get(id);
     let esistente = null;
     if (io.recensiti.has(id)) {
-      const { data } = await sb.from("recensioni").select("voto,carattere,dritta,etichette").eq("luogo", id).maybeSingle();
+      const { data } = await sb.from("recensioni").select("voto,carattere,dritta,etichette,stato,nascosta_motivo").eq("luogo", id).maybeSingle();
       esistente = data;
     }
     const e = esistente || { voto: 0, carattere: "", dritta: "", etichette: [] };
+    const nascosta = e.stato === "nascosta";
     $("#rec-corpo").innerHTML = `<p><b>${esc(x.n)}</b> · ${esc(luogo(x))}</p>
+      ${nascosta ? `<div class="avviso-mod" role="status"><b>Questa recensione è nascosta</b>
+        <small>Gli altri non la vedono e non ti vale Coin. Motivo: «${esc(e.nascosta_motivo || "non indicato")}».</small>
+        <small>Puoi correggerla: resta nascosta finché non la ricontrolliamo. Se pensi che sia un errore, <a href="termini.html#segnalazioni">ecco come contestare</a>.</small></div>` : ""}
       <div class="esempio"><span>Come la dritta sul Goccetto</span>«Un po’ radical (apprezzato a volte), aperitivo tipico del centro in piedi. Puoi prendere bottiglie, lasciargliele e farti refillare ogni volta.»</div>
       <form class="form" id="f-rec">
         <fieldset class="voto-stelle"><legend>Voto</legend>
@@ -247,7 +251,7 @@
         <small id="r-conta"></small>
         <small>È pubblica col tuo nickname. Racconta solo la tua esperienza: niente insulti, niente dati di altre persone, niente recensioni del tuo locale o di concorrenti. <a href="termini.html#recensioni">Regole</a></small>
         <p class="errore" id="r-err" hidden></p>
-        <div class="conto-acts"><button class="btn" type="submit">${esistente ? "Aggiorna" : "Pubblica"}</button>${esistente ? `<button class="btn rosso" type="button" id="r-elimina">Elimina la mia recensione</button>` : ""}</div>
+        <div class="conto-acts"><button class="btn" type="submit">${nascosta ? "Salva la correzione" : esistente ? "Aggiorna" : "Pubblica"}</button>${esistente ? `<button class="btn rosso" type="button" id="r-elimina">${nascosta ? "Cancella il testo" : "Elimina la mia recensione"}</button>` : ""}</div>
       </form>`;
     const car = $("#r-carattere"), dri = $("#r-dritta"), conta = $("#r-conta");
     const aggiornaConta = () => { const n = car.value.trim().length + dri.value.trim().length; conta.textContent = n >= 80 ? "Com’è + dritta: bonus +10 sbloccato ✓" : `Com’è + dritta: ${n}/80 caratteri per il bonus +10`; };
@@ -263,11 +267,12 @@
       const prima = { punti: io.p.punti, livello: io.p.livello, missioni: fatte(io.p), nuova: !io.recensiti.has(id), lunga: (io.p.recensioni.find((r) => r.luogo === id) || {}).lunga };
       const voto = Number(($("#f-rec input[name=voto]:checked") || {}).value);
       const etichette = [...box.querySelectorAll("input:checked")].map((i) => i.value);
-      const { error } = await sb.rpc("scrivi_recensione", { p_luogo: id, p_voto: voto, p_carattere: car.value, p_dritta: dri.value, p_etichette: etichette });
+      const { data: esito, error } = await sb.rpc("scrivi_recensione", { p_luogo: id, p_voto: voto, p_carattere: car.value, p_dritta: dri.value, p_etichette: etichette });
       if (error) { const p = $("#r-err"); p.textContent = errore(error); p.hidden = false; return; }
       await caricaPunteggio(); await caricaValutazioni();
       aggiornaHud(); SNS.ridisegna();
       $("#dlg-recensione").close();
+      if (esito && esito.nascosta) { toast("Salvata. Resta nascosta finché non la ricontrolliamo."); return; }
       const totale = io.p.punti - prima.punti;
       if (totale <= 0) { toast("Recensione aggiornata."); return; }
       const ora = io.p.recensioni.find((r) => r.luogo === id) || {};
@@ -279,10 +284,11 @@
     });
     const el = $("#r-elimina");
     if (el) el.addEventListener("click", async () => {
-      const { error } = await sb.from("recensioni").delete().eq("luogo", id);
+      const { data: esito, error } = await sb.rpc("elimina_recensione", { p_luogo: id });
       if (error) return toast(errore(error));
       await caricaPunteggio(); await caricaValutazioni();
-      $("#dlg-recensione").close(); toast("Recensione eliminata."); aggiornaHud(); SNS.ridisegna();
+      $("#dlg-recensione").close(); aggiornaHud(); SNS.ridisegna();
+      toast(esito && esito.nascosta ? "Testo cancellato. La recensione resta nascosta." : "Recensione eliminata.");
     });
     if (!$("#dlg-recensione").open) $("#dlg-recensione").showModal();
   }
@@ -386,7 +392,15 @@
   async function disegnaProfilo(corpo) {
     const p = io.p || { punti: 0, livello: 1, visite: [], recensioni: [], missioni: [] };
     const nelLivello = p.punti % 100, st = statistiche(p), f = fatte(p), prossima = prossimaMissione();
-    corpo.innerHTML = `
+    // Decisioni di chi gestisce il sito che riguardano questa persona: le legge qui, con il motivo
+    const nascoste = p.recensioni.filter((r) => r.nascosta && perId.get(r.luogo));
+    const moderazione = (io.profilo.sospeso_dal ? `<div class="avviso-mod" role="status" id="p-sospeso"><b>Account sospeso</b>
+        <small>Non puoi scrivere recensioni, quelle che hai scritto non si vedono e non compari in classifica. Motivo: «${esc(io.profilo.sospeso_motivo || "non indicato")}».</small>
+        <small>Pensi che sia un errore? <a href="termini.html#segnalazioni">Ecco come contestare</a>.</small></div>` : "")
+      + (nascoste.length ? `<div class="avviso-mod" role="status" id="p-nascoste"><b>${nascoste.length === 1 ? "Una tua recensione è nascosta" : `${nascoste.length} tue recensioni sono nascoste`}</b>
+        <ul>${nascoste.map((r) => `<li><button class="link" type="button" data-correggi="${esc(r.luogo)}">${esc(perId.get(r.luogo).n)}</button>: «${esc(r.motivo || "motivo non indicato")}»</li>`).join("")}</ul>
+        <small>${nascoste.length === 1 ? "Gli altri non la vedono e non ti vale Coin. Tocca il nome per correggerla" : "Gli altri non le vedono e non ti valgono Coin. Tocca un nome per correggerla"}; se pensi che sia un errore, <a href="termini.html#segnalazioni">ecco come contestare</a>.</small></div>` : "");
+    corpo.innerHTML = `${moderazione}
       <p class="titolo-liv"><span>Livello ${p.livello}</span><b>${esc(titolo(p.livello))}</b></p>
       <div class="punteggio"><div><b class="num">${p.punti}</b><span>Coin</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
       <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} Coin</small><div class="barra-liv"><i id="barra"></i></div></div>
@@ -437,6 +451,7 @@
       toast(si ? "Fatto: riceverai le novità per email." : "Fatto: non ti scriveremo più le novità.");
     });
     corpo.querySelectorAll("[data-vai]").forEach((b) => b.addEventListener("click", () => { $("#player").close(); SNS.mostraScheda(b.dataset.vai); }));
+    corpo.querySelectorAll("[data-correggi]").forEach((b) => b.addEventListener("click", () => { $("#player").close(); apriRecensione(b.dataset.correggi); }));
     $("#p-esporta").addEventListener("click", async () => {
       const { data, error } = await sb.rpc("esporta_dati");
       if (error) return toast(errore(error));

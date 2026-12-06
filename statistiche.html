@@ -25,6 +25,8 @@
   <div id="cruscotto" hidden>
     <p class="mon-esempio" id="esempio" role="note" hidden><b>Esempio.</b> Numeri inventati, visibili solo in prova sul computer di chi sviluppa il sito.</p>
 
+    <p class="mon-avviso" id="mod-avviso" role="status" hidden><a href="#s-moderazione" id="mod-avviso-link"></a></p>
+
     <div class="mon-filtri">
       <div class="seg" role="group" aria-label="Periodo">
         <button type="button" data-giorni="7" aria-pressed="false">7 GIORNI</button>
@@ -67,6 +69,20 @@
           <ul class="mon-elenco" id="elenco" aria-label="Ultime donazioni segnate"></ul>
         </div>
       </div>
+    </section>
+
+    <!-- Moderazione: compare solo se gli account del sito sono accesi (config.js: conto) -->
+    <section class="mon-scheda mon-mod" id="s-moderazione" aria-labelledby="t-mod" hidden>
+      <header><h2 id="t-mod">Moderazione</h2><p>Qui decidi tu: nascondere una recensione, lasciarla, sospendere un account. Il motivo che scrivi lo legge la persona interessata.</p></header>
+      <div class="mon-fatto" id="mod-fatto" role="status" hidden></div>
+      <p class="errore" id="mod-err" role="alert" hidden></p>
+      <div>
+        <h3 id="mod-t-segnalazioni">Segnalazioni da decidere</h3>
+        <ul class="mon-mod-elenco" id="mod-segnalazioni" aria-labelledby="mod-t-segnalazioni"></ul>
+      </div>
+      <details id="mod-d-recenti"><summary>Ultime recensioni pubblicate</summary><ul class="mon-mod-elenco" id="mod-recenti" aria-label="Ultime recensioni pubblicate"></ul></details>
+      <details id="mod-d-nascoste"><summary>Recensioni nascoste</summary><ul class="mon-mod-elenco" id="mod-nascoste" aria-label="Recensioni nascoste"></ul></details>
+      <details id="mod-d-sospesi"><summary>Account sospesi</summary><ul class="mon-mod-elenco" id="mod-sospesi" aria-label="Account sospesi"></ul></details>
     </section>
 
     <h2 class="mon-titolo">Visite</h2>

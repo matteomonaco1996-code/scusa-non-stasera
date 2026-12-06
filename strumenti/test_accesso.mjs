@@ -60,9 +60,43 @@ await db.exec(`insert into auth.users (id, email) values ('${C}', 'Tre@Example.o
 ok("un'email aggiunta a mano all'elenco può registrarsi (anche scritta con le maiuscole)");
 check(JSON.stringify(await admin()) === JSON.stringify(["due@example.org", "tre@example.org"]), "l'elenco è quello atteso", await admin());
 
+console.log("La password è solo per chi gestisce il sito");
+const pw = async (id) => { await come("", "postgres"); return (await q(`select encrypted_password as p from auth.users where id = '${id}'`))[0]?.p; };
+await come("", "supabase_auth_admin");
+await db.exec(`update auth.users set encrypted_password = '$2a$10$amministratore' where id = '${B}'`);
+check((await pw(B)) === "$2a$10$amministratore", "l'amministratore tiene la sua password");
+await come("", "supabase_auth_admin");
+await db.exec(`update auth.users set encrypted_password = '$2a$10$furbo' where id = '${A}'`);
+check((await pw(A)) === "", "a chi non è amministratore la password viene tolta, anche se ha confermato l'email", await pw(A));
+await come("", "supabase_auth_admin");
+await db.exec(`update auth.users set encrypted_password = '$2a$10$aggiunto' where id = '${C}'`);
+check((await pw(C)) === "$2a$10$aggiunto", "un amministratore aggiunto a mano tiene la password");
+// Il giorno in cui gli account si aprono a tutti: le due regole di prima si tolgono, questa resta
+await come("", "postgres");
+await db.exec(`drop trigger solo_amministratori on auth.users; drop trigger primo_amministratore on auth.users;`);
+await come("", "supabase_auth_admin");
+await db.exec(`insert into auth.users (id, email, encrypted_password) values ('${D}', 'vittima@example.org', '$2a$10$scelta-da-un-estraneo')`);
+check((await pw(D)) === "", "a iscrizioni aperte: chi si registra con una password (anche a nome di un altro) resta senza password", await pw(D));
+await come("", "supabase_auth_admin");
+await db.exec(`update auth.users set email_confirmed_at = now(), encrypted_password = '$2a$10$ci-riprovo' where id = '${D}'`);
+check((await pw(D)) === "" && !(await admin()).includes("vittima@example.org"), "…nemmeno dopo la conferma, e non diventa amministratore", { p: await pw(D), a: await admin() });
+await come("", "supabase_auth_admin");
+await db.exec(`update auth.users set encrypted_password = null where id = '${D}'`);
+check((await pw(D)) === null, "chi non ha password non viene toccato");
+// Password dimenticata: si cancella l'utente (l'email resta in elenco) e si rifà «È la prima volta»
+await come("", "postgres");
+await db.exec(`delete from auth.users where id = '${B}'`);
+await come("", "supabase_auth_admin");
+await db.exec(`insert into auth.users (id, email, encrypted_password) values ('${B}', 'due@example.org', '$2a$10$nuova')`);
+await db.exec(`update auth.users set email_confirmed_at = now() where id = '${B}'`);
+check((await pw(B)) === "$2a$10$nuova", "password dimenticata: l'amministratore cancellato e ricreato con la stessa email ha la password nuova");
+await come(B, "authenticated");
+check((await q(`select public.sono_admin() as s`))[0].s === true, "…ed è ancora amministratore, senza svuotare l'elenco");
+
 console.log("Dal browser");
 await come("", "anon");
 await deveFallire(`select public.solo_amministratori()`, "le funzioni interne non si chiamano dal browser");
+await deveFallire(`select public.password_solo_admin()`, "…nemmeno quella della password");
 await deveFallire(`select * from public.amministratori`, "l'elenco degli amministratori non si legge");
 await deveFallire(`insert into public.amministratori (email) values ('io@example.org')`, "…e non ci si aggiunge da soli");
 await come(A, "authenticated");

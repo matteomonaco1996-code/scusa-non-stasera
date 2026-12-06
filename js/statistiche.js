@@ -255,6 +255,174 @@
     else { const { error } = await sb.rpc("comitiva_cancella", { p_id: k.id }); if (error) return alert("Non sono riuscito a cancellarla: riprova."); await caricaComitive(); }
     disegna();
   }
+  // ---------- Moderazione: segnalazioni, recensioni nascoste, account sospesi ----------
+  // Compare solo se gli account del sito sono accesi (config.js: conto) e il database ha supabase/moderazione.sql.
+  // Ogni decisione la prende il database (controlla lì che chi chiama sia un amministratore): qui si mostra soltanto.
+  let mod = null;
+  const SEGNALATA = { falsa: "falsa o non basata su una visita", offensiva: "offensiva o discriminatoria", dati_personali: "contiene dati personali", spam: "spam o pubblicità", illegale: "contenuto illegale", altro: "altro" };
+  // Motivi pronti: la frase la legge la persona interessata, nel suo profilo
+  const PERCHE_RECENSIONE = ["Contiene insulti o linguaggio offensivo", "Contiene dati personali di altre persone", "Non racconta una visita vera", "È pubblicità o spam", "Parla del proprio locale o di un concorrente", "Contenuto illecito"];
+  const PERCHE_ACCOUNT = ["Recensioni contro le regole, ripetute dopo un avviso", "Posizione falsificata o più account per fare Coin", "Segnalazioni infondate ripetute", "Pubblicità o spam ripetuti"];
+  const fmtQuando = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
+  const quando = (t) => (t ? fmtQuando.format(new Date(t)) : "");
+  const stelle = (n) => "★".repeat(n || 0) + "☆".repeat(5 - (n || 0));
+  const REGOLE = () => new URL("termini.html#recensioni", location.href).href;
+  // Il messaggio da mandare all'interessato, già scritto: per legge ogni decisione va comunicata con il motivo
+  function scrivi(email, oggetto, righe, testo) {
+    if (!email) return null;
+    const a = el("a", "link", testo);
+    a.href = `mailto:${encodeURIComponent(email).replace("%40", "@")}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(righe.join("\n"))}`;
+    return a;
+  }
+  const CONTESTA = "Se non sei d’accordo rispondi a questa email entro 6 mesi spiegando perché: rivaluteremo la decisione. Resta possibile rivolgersi a un giudice o a un organismo di risoluzione extragiudiziale certificato.";
+  const lettere = {
+    nascosta: (x, motivo) => scrivi(x.autore_email, "Ristomat: la tua recensione è stata nascosta", [`Ciao ${x.autore_nick || ""},`, "", `abbiamo nascosto la tua recensione su ${x.posto}: gli altri non la vedono più.`, "", `Motivo: ${motivo}`, `Regole: ${REGOLE()}`, "",
+      "Puoi correggerla dal tuo profilo: la ricontrolliamo e, se va bene, torna visibile.", CONTESTA, "", "Ristomat"], "Scrivi all’autore"),
+    ripristinata: (x) => scrivi(x.autore_email, "Ristomat: la tua recensione è di nuovo visibile", [`Ciao ${x.autore_nick || ""},`, "", `abbiamo ricontrollato la tua recensione su ${x.posto}: è di nuovo visibile a tutti.`, "", "Ristomat"], "Scrivi all’autore"),
+    esito: (x, nascosta, motivo) => scrivi(x.da_email, "Ristomat: esito della tua segnalazione", [`Ciao ${x.da || ""},`, "", `grazie della segnalazione sulla recensione di ${x.autore_nick || "un utente"} su ${x.posto}. L’abbiamo esaminata.`, "",
+      nascosta ? "Decisione: la recensione è stata nascosta." : `Decisione: la recensione resta visibile${motivo ? ` (${motivo})` : ": non abbiamo trovato violazioni delle regole del sito"}.`, "", CONTESTA, "", "Ristomat"], "Scrivi a chi ha segnalato"),
+    sospeso: (x, motivo) => scrivi(x.email, "Ristomat: il tuo account è sospeso", [`Ciao ${x.nickname || ""},`, "", "abbiamo sospeso il tuo account su Ristomat: non puoi scrivere recensioni, quelle che hai scritto non si vedono e non compari in classifica. Puoi sempre entrare, scaricare i tuoi dati ed eliminare l’account.", "",
+      `Motivo: ${motivo}`, `Regole: ${REGOLE()}`, "", CONTESTA, "", "Ristomat"], "Scrivi alla persona"),
+    riattivato: (x) => scrivi(x.email, "Ristomat: il tuo account è di nuovo attivo", [`Ciao ${x.nickname || ""},`, "", "il tuo account su Ristomat è di nuovo attivo: le tue recensioni sono tornate visibili.", "", "Ristomat"], "Scrivi alla persona"),
+  };
+  const modErrore = (t) => { const e = $("#mod-err"); e.textContent = t || ""; e.hidden = !t; };
+  function modFatto(testo, link = []) {
+    const b = $("#mod-fatto"); b.textContent = "";
+    if (!testo) { b.hidden = true; return; }
+    b.append(el("p", "", testo));
+    const vivi = link.filter(Boolean);
+    if (vivi.length) { const a = el("div", "acts"); a.append(el("span", "", "Adesso comunicalo:"), ...vivi); b.append(a); }
+    else b.append(el("p", "perche", "Non c’è un’email a cui scriverlo."));
+    b.hidden = false;
+  }
+  // La recensione, com'è scritta
+  function testoRecensione(x) {
+    const t = el("div", "testo");
+    if (x.cancellata) { t.append(el("p", "", "L’autore ha cancellato la recensione dopo la segnalazione.")); return t; }
+    t.append(el("p", "", stelle(x.voto)));
+    if (x.carattere) t.append(el("p", "", x.carattere));
+    if (x.dritta) t.append(el("p", "", "La dritta: " + x.dritta));
+    if (x.etichette && x.etichette.length) t.append(el("p", "perche", x.etichette.join(" · ")));
+    if (!x.carattere && !x.dritta) t.append(el("p", "perche", "Solo il voto, senza testo."));
+    return t;
+  }
+  // Il modulo del motivo: una frase pronta, più una riga libera. «Altro» chiede la riga libera.
+  function moduloMotivo(pronti, conferma, fai) {
+    const f = el("form"), scelta = el("select"), riga = el("input"), err = el("p", "errore"), acts = el("div", "acts");
+    const ok = el("button", "btn mini", conferma), no = el("button", "link", "Annulla");
+    f.hidden = true; f.noValidate = true;
+    scelta.setAttribute("aria-label", "Motivo");
+    for (const m of [...pronti, "Altro (scrivilo qui sotto)"]) { const o = el("option", "", m); o.value = m.startsWith("Altro") ? "" : m; scelta.append(o); }
+    riga.type = "text"; riga.maxLength = 200; riga.autocomplete = "off"; riga.placeholder = "Una frase in più (facoltativa)"; riga.setAttribute("aria-label", "Una frase in più");
+    err.hidden = true; err.setAttribute("role", "alert");
+    ok.type = "submit"; no.type = "button";
+    no.addEventListener("click", () => { f.hidden = true; });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const motivo = [scelta.value, riga.value.trim()].filter(Boolean).join(" — ").slice(0, 300);
+      if (motivo.length < 3) { err.textContent = "Scrivi il motivo: la persona lo leggerà."; err.hidden = false; return; }
+      err.hidden = true; ok.disabled = true;
+      await fai(motivo);
+      ok.disabled = false;
+    });
+    acts.append(ok, no);
+    f.append(el("p", "perche", "Il motivo lo legge la persona interessata, nel suo profilo."), scelta, riga, err, acts);
+    return f;
+  }
+  const bottone = (cls, testo, fai) => { const b = el("button", cls, testo); b.type = "button"; b.addEventListener("click", fai); return b; };
+  // Una chiamata al database e poi l'elenco aggiornato; in esempio si cambia l'elenco finto
+  async function decidi(nome, parametri, finto) {
+    modErrore(""); modFatto("");
+    if (esempio) finto();
+    else {
+      const { error } = await sb.rpc(nome, parametri);
+      if (error) { modErrore(error.code === "P0001" && error.message ? error.message : "Non sono riuscito a salvare la decisione: riprova."); return false; }
+      await caricaModerazione();
+    }
+    disegnaModerazione();
+    return true;
+  }
+  const nascondi = (x, motivo, segnalazioni) => decidi("modera_recensione", { p_id: x.recensione, p_nascondi: true, p_motivo: motivo }, () => {
+    mod.segnalazioni = mod.segnalazioni.filter((s) => s.recensione !== x.recensione);
+    mod.recenti = mod.recenti.filter((r) => r.recensione !== x.recensione);
+    mod.nascoste.unshift({ ...x, motivo, nascosta_il: new Date().toISOString(), cambiata: false });
+  }).then((ok) => { if (ok) modFatto(`Fatto: la recensione di ${x.autore_nick} su ${x.posto} è nascosta.`, [lettere.nascosta(x, motivo), ...segnalazioni.map((s) => lettere.esito(s, true))]); });
+  const ripristina = (x) => confirm(`Rimetto visibile a tutti la recensione di ${x.autore_nick} su ${x.posto}?`) && decidi("modera_recensione", { p_id: x.recensione, p_nascondi: false }, () => {
+    mod.nascoste = mod.nascoste.filter((r) => r !== x);
+    mod.recenti.unshift({ ...x, quando: new Date().toISOString() });
+  }).then((ok) => { if (ok) modFatto(`Fatto: la recensione di ${x.autore_nick} su ${x.posto} è di nuovo visibile.`, [lettere.ripristinata(x)]); });
+  const lascia = (x) => confirm(x.cancellata ? "Chiudo la segnalazione? La recensione non c’è più." : `Lascio visibile la recensione di ${x.autore_nick} su ${x.posto} e chiudo la segnalazione?`)
+    && decidi("decidi_segnalazione", { p_id: x.id, p_motivazione: null }, () => {
+      mod.segnalazioni = mod.segnalazioni.filter((s) => !(s.autore === x.autore && s.posto === x.posto));
+    }).then((ok) => { if (ok) modFatto(x.cancellata ? "Fatto: segnalazione chiusa." : `Fatto: la recensione di ${x.autore_nick} su ${x.posto} resta visibile.`, [lettere.esito(x, false)]); });
+  const sospendi = (u, motivo) => decidi("sospendi_utente", { p_utente: u.utente, p_sospendi: true, p_motivo: motivo }, () => {
+    mod.sospesi.unshift({ ...u, dal: new Date().toISOString(), motivo, recensioni: mod.recenti.filter((r) => r.autore === u.utente).length });
+    mod.recenti = mod.recenti.filter((r) => r.autore !== u.utente);
+    for (const s of [...mod.segnalazioni, ...mod.nascoste]) if (s.autore === u.utente) s.autore_sospeso = true;
+  }).then((ok) => { if (ok) modFatto(`Fatto: l’account di ${u.nickname} è sospeso.`, [lettere.sospeso(u, motivo)]); });
+  const riattiva = (u) => confirm(`Riattivo l’account di ${u.nickname}? Le sue recensioni tornano visibili.`) && decidi("sospendi_utente", { p_utente: u.utente, p_sospendi: false }, () => {
+    mod.sospesi = mod.sospesi.filter((s) => s !== u);
+    for (const s of [...mod.segnalazioni, ...mod.nascoste]) if (s.autore === u.utente) s.autore_sospeso = false;
+  }).then((ok) => { if (ok) modFatto(`Fatto: l’account di ${u.nickname} è di nuovo attivo.`, [lettere.riattivato(u)]); });
+
+  // Una riga dell'elenco: di chi è, che cosa dice, e i pulsanti per decidere
+  function rigaRecensione(x, tipo) {
+    const li = el("li"), capo = el("div", "capo"), acts = el("div", "acts");
+    const autore = { utente: x.autore, nickname: x.autore_nick, email: x.autore_email };
+    capo.append(el("b", "", x.posto || "Posto non più in lista"), el("span", "", `di ${x.autore_nick || "account eliminato"}`));
+    if (tipo === "recente") capo.append(el("span", "", quando(x.quando)));
+    li.append(capo);
+    if (x.autore_sospeso) li.append(el("span", "segno", "Autore sospeso"));
+    if (tipo === "segnalazione") {
+      li.append(el("p", "perche", `Segnalata il ${quando(x.creata)} come «${SEGNALATA[x.motivo] || x.motivo}»${x.da ? ` da ${x.da}` : ""}${x.dettagli ? `: ${x.dettagli}` : ""}`));
+      if (x.riscritta) li.append(el("span", "segno", "Cancellata e riscritta dopo la segnalazione"));
+    }
+    if (tipo === "nascosta") {
+      li.append(el("p", "perche", `Nascosta il ${quando(x.nascosta_il)}. Motivo: «${x.motivo}»`));
+      if (x.cambiata) li.append(el("span", "segno", "L’autore l’ha cambiata dopo: da ricontrollare"));
+    }
+    li.append(testoRecensione(x));
+    const fNascondi = moduloMotivo(PERCHE_RECENSIONE, "Nascondi la recensione", (m) => nascondi(x, m, mod.segnalazioni.filter((s) => s.recensione === x.recensione)));
+    const fSospendi = moduloMotivo(PERCHE_ACCOUNT, "Sospendi l’account", (m) => sospendi(autore, m));
+    const apri = (f) => () => { for (const g of [fNascondi, fSospendi]) g.hidden = g !== f || !g.hidden; if (!f.hidden) f.querySelector("select").focus(); };
+    if (tipo === "nascosta") { acts.append(bottone("btn mini", "Ripristina", () => ripristina(x))); const l = lettere.nascosta(x, x.motivo); if (l) acts.append(l); }
+    else if (x.recensione) acts.append(bottone("btn mini", "Nascondi", apri(fNascondi)));
+    if (tipo === "segnalazione") acts.append(bottone("btn alt mini", x.cancellata ? "Chiudi la segnalazione" : "Lascia com’è", () => lascia(x)));
+    if (x.autore && !x.autore_sospeso) acts.append(bottone("link", "Sospendi l’autore", apri(fSospendi)));
+    li.append(acts, fNascondi, fSospendi);
+    return li;
+  }
+  function rigaSospeso(u) {
+    const li = el("li"), capo = el("div", "capo"), acts = el("div", "acts");
+    capo.append(el("b", "", u.nickname), el("span", "", u.recensioni === 1 ? "1 recensione, ora non visibile" : `${u.recensioni} recensioni, ora non visibili`));
+    acts.append(bottone("btn mini", "Riattiva", () => riattiva(u)));
+    const scrivigli = lettere.sospeso(u, u.motivo);   // resta qui: se la decisione non è stata ancora comunicata, si può fare anche dopo
+    if (scrivigli) acts.append(scrivigli);
+    li.append(capo, el("p", "perche", `Sospeso il ${quando(u.dal)}. Motivo: «${u.motivo}»`), acts);
+    return li;
+  }
+  function disegnaModerazione() {
+    $("#s-moderazione").hidden = !mod;
+    const n = mod ? mod.segnalazioni.length : 0;
+    $("#mod-avviso").hidden = !n;
+    $("#mod-avviso-link").textContent = n === 1 ? "C’è una segnalazione da decidere ▼" : `Ci sono ${n} segnalazioni da decidere ▼`;
+    if (!mod) return;
+    const riempi = (sel, righe, vuoto) => { const ul = $(sel); ul.textContent = ""; if (!righe.length) ul.append(el("li", "niente", vuoto)); else ul.append(...righe); };
+    riempi("#mod-segnalazioni", mod.segnalazioni.map((x) => rigaRecensione(x, "segnalazione")), "Niente da decidere.");
+    riempi("#mod-recenti", mod.recenti.map((x) => rigaRecensione(x, "recente")), "Ancora nessuna recensione.");
+    riempi("#mod-nascoste", mod.nascoste.map((x) => rigaRecensione(x, "nascosta")), "Nessuna recensione nascosta.");
+    riempi("#mod-sospesi", mod.sospesi.map(rigaSospeso), "Nessun account sospeso.");
+    $("#mod-t-segnalazioni").textContent = `Segnalazioni da decidere${mod.segnalazioni.length ? ` (${mod.segnalazioni.length})` : ""}`;
+    for (const [sel, nome, n] of [["#mod-d-recenti", "Ultime recensioni pubblicate", mod.recenti.length], ["#mod-d-nascoste", "Recensioni nascoste", mod.nascoste.length], ["#mod-d-sospesi", "Account sospesi", mod.sospesi.length]])
+      $(sel + " summary").textContent = `${nome} (${n})`;
+  }
+  async function caricaModerazione() {
+    if (!C.conto) { mod = null; return; }
+    const { data: j, error } = await sb.rpc("moderazione");
+    // se la moderazione non è installata nel database, il riquadro non compare
+    mod = error || !j ? null : { segnalazioni: j.segnalazioni || [], recenti: j.recenti || [], nascoste: j.nascoste || [], sospesi: j.sospesi || [] };
+  }
+
   async function togliDonazione(d) {
     if (!confirm(`Tolgo la donazione di ${fmtEuro.format(d.euro)} del ${fmtCorto.format(data(d.g))}?`)) return;
     if (esempio) dati.donazioni = dati.donazioni.filter((x) => x !== d);
@@ -306,6 +474,7 @@
     $("#esci").hidden = esempio;
     $("#d-giorno").value = dati.oggi; $("#d-giorno").max = piu(dati.oggi, 1); $("#d-giorno").min = "2026-01-01";
     disegna();
+    disegnaModerazione();   // fuori da disegna(): quella riparte a ogni ridimensionamento (anche quando si apre la tastiera) e chiuderebbe il modulo aperto
   }
   async function carica() {
     const { data: j, error } = await sb.rpc("statistiche", { p_giorni: 190 });
@@ -406,6 +575,7 @@
       if (error) throw error;
       if (!capo) return riservata();
       await carica();
+      await caricaModerazione();
       mostraCruscotto();
     } catch (e) {
       stato(`<h2>Non riesco a caricare</h2><p>Il database non risponde. Riprova tra poco.</p>
@@ -427,6 +597,19 @@
       { id: 3, nome: "I Supplì Volanti", posti: ["Matteo", "Gaia", "Sor Supplì", "Miss Maritozzo"], luoghi: 9, usata: dati.oggi },
       { id: 2, nome: "Carbonara Club", posti: ["Ale", "Fra"], luoghi: 3, usata: piu(dati.oggi, -2) },
       { id: 1, nome: "Quelli del giovedì", posti: ["Tizio"], luoghi: 0, usata: piu(dati.oggi, -9) }] };
+    const fa = (g) => new Date(Date.now() - g * 864e5).toISOString();
+    const r1 = { recensione: 11, posto: "Da Enzo al 29", autore: "u-1", autore_nick: "SorPolpetta", autore_email: "polpetta@example.com", voto: 1, carattere: "Un posto di ladri", dritta: "Il cameriere Mario è un truffatore, girate alla larga", etichette: ["caro"] };
+    const r2 = { recensione: 12, posto: "Il Goccetto", autore: "u-2", autore_nick: "MissMaritozzo", autore_email: "maritozzo@example.com", voto: 5, carattere: "Un po’ radical, ma ci torni", dritta: "Prendi una bottiglia e lasciala lì", etichette: ["aperitivo", "in piedi"] };
+    mod = {
+      segnalazioni: [
+        { id: 1, creata: fa(1), motivo: "offensiva", dettagli: "Accusa una persona per nome", da: "Gaia", da_email: "gaia@example.com", ...r1, cancellata: false, riscritta: false, autore_sospeso: false },
+        { id: 2, creata: fa(3), motivo: "falsa", dettagli: null, da: "Ale", da_email: "ale@example.com", ...r2, cancellata: false, riscritta: true, autore_sospeso: false }],
+      recenti: [{ ...r2, quando: fa(0) }, { ...r1, quando: fa(2) },
+        { recensione: 13, posto: "Trapizzino", autore: "u-3", autore_nick: "Tizio", voto: 4, carattere: "Veloce e buono", dritta: "", etichette: [], quando: fa(4) }],
+      nascoste: [{ recensione: 14, posto: "Roscioli", autore: "u-4", autore_nick: "Fra", autore_email: "fra@example.com", autore_sospeso: false, voto: 2, carattere: "Chiamate lo 06 000000 e chiedete di Luca", dritta: "", etichette: [],
+        nascosta_il: fa(6), motivo: "Contiene dati personali di altre persone", cambiata: true }],
+      sospesi: [{ utente: "u-5", nickname: "SpamBot99", email: "spam@example.com", dal: fa(10), motivo: "Pubblicità o spam ripetuti", recensioni: 7 }],
+    };
     mostraCruscotto();
   }
   else if (!C.supabaseUrl || !C.supabaseKey || !window.supabase) spento();

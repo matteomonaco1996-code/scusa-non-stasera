@@ -122,7 +122,8 @@ criptovaluta: non si comprano, non si spendono, non si convertono e non danno pr
 
 Un livello ogni 100 Coin, con un titolo (Turista per caso, Passante, Buongustaio, Habitué,
 Oste ad honorem, Guida del quartiere, Leggenda di Roma). I Coin sono calcolati solo dal
-database, non dal browser, e non danno premi. Test del database: `strumenti/test_database.mjs`;
+database, non dal browser, e non danno premi. Test del database: `strumenti/test_database.mjs` e, per la
+moderazione (recensioni nascoste, segnalazioni, account sospesi), `strumenti/test_moderazione.mjs`;
 prova del giro completo nel sito (accesso, registrazione, check-in, recensione, eliminazione, muro dell'accesso): `node prove/tutte.js coin`.
 
 ## File
@@ -146,7 +147,8 @@ prova del giro completo nel sito (accesso, registrazione, check-in, recensione, 
 | `in_breve.json` | Descrizioni brevi (etichetta IN BREVE) per i posti senza una nota di Matteo (etichetta LA DRITTA, senza firma dal 21 novembre 2026): bozze da rileggere |
 | `correzioni.json` | Correzioni manuali (tipo `t`, quartiere `q`, città `c`, nota `nt`): vincono su tutto. Qui sta anche la canzone associata a un posto (`mu`: «Titolo · Artista», `ml`: link per ascoltarla), mostrata con l’etichetta LA CANZONE: vedi `strumenti/DESCRIZIONI.md` |
 | `prove/` | Prove automatiche del sito: `node prove/tutte.js` le lancia tutte (vedi `prove/LEGGIMI.md`). Non vengono pubblicate |
-| `supabase/accesso_monitoraggio.sql`, `supabase/livelli.sql` | Chi può crearsi l'accesso alla pagina di monitoraggio; quartieri e località che si possono contare |
+| `supabase/accesso_monitoraggio.sql`, `supabase/livelli.sql` | Chi può crearsi l'accesso alla pagina di monitoraggio (e la regola per cui la password è solo sua); quartieri e località che si possono contare |
+| `supabase/moderazione.sql` | Che cosa può decidere chi gestisce il sito: nascondere o ripristinare una recensione, chiudere una segnalazione, sospendere o riattivare un account. Va dopo `schema.sql` e `statistiche.sql` |
 | `strumenti/aggiorna_lista.py` | Scarica la lista da Google Maps e rigenera `locali.js` |
 | `strumenti/quartieri.py` | I quartieri di Roma: centro, area e sponda del Tevere |
 | `img/` | Il logo disegnato da Matteo: `logo.svg` e `logo-chiaro.svg` (1200×630), `gettone.svg`, `icona.svg`, i PNG per schede del browser e schermata Home, `anteprima.png` per i link condivisi, `logo.png` e `logo-chiaro.png` da usare altrove |
@@ -211,6 +213,9 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   L'accesso si crea una volta dalla pagina stessa («È la prima volta»): il primo che conferma la propria email
   diventa l'amministratore, poi le registrazioni si chiudono (`supabase/accesso_monitoraggio.sql`).
   La pagina in sé non contiene dati: i numeri arrivano dal database solo a chi è autorizzato.
+- **Moderazione**: con gli account accesi (`conto` in `config.js`) la stessa pagina mostra il riquadro
+  «Moderazione»: segnalazioni da decidere, ultime recensioni, recensioni nascoste, account sospesi. Ogni
+  decisione chiede un motivo, che la persona legge nel suo profilo, e prepara l'email per comunicarla.
 - **Provenienza**: per distinguere i canali, condividi il sito come `ristomat.click/?da=instagram` (oppure
   `whatsapp`, `facebook`, `tiktok`, `telegram`, `google`, `qr`, `volantino`, `amici`).
 - **Soldi**: il sito non vede i pagamenti. Le donazioni vere sono nell'attività di PayPal; in pagina si segnano
@@ -234,7 +239,8 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   propria email in `amministratori`; infine URL e chiave pubblica in `config.js`. `conto: false` tiene spenti
   account e Coin lasciando accesi i contatori (`conto: "prova"` li mostra solo con `?conto=prova`); `statistiche: false` fa il contrario.
 - **Prove**: `node strumenti/test_statistiche.mjs supabase/schema.sql supabase/statistiche.sql supabase/livelli.sql` e
-  `node strumenti/test_accesso.mjs supabase/statistiche.sql supabase/accesso_monitoraggio.sql`.
+  `node strumenti/test_accesso.mjs supabase/statistiche.sql supabase/accesso_monitoraggio.sql`;
+  `node strumenti/test_moderazione.mjs supabase/schema.sql supabase/luoghi.sql supabase/statistiche.sql supabase/moderazione.sql`.
 
 ### Donazioni
 

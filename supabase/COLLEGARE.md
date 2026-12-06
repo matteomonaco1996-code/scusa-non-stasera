@@ -27,11 +27,15 @@ ramo `main`: ogni push pubblica il sito).
 - **Quartieri scelti** (dal 17 novembre 2026): nel database ci sono anche `livelli_ammessi` e `contatori_livelli`
   (in `statistiche.sql`) e l'elenco dei nomi di `livelli.sql`. Quando compare una località nuova fuori Roma:
   `python3 strumenti/livelli_sql.py`, poi eseguire `livelli.sql` sul database.
-- Se dimentica la password: dalla dashboard di Supabase, Authentication → Users, si cancella l'utente; poi si
-  svuota `public.amministratori` e si rifà «È la prima volta».
-  **Attenzione:** va bene solo finché le iscrizioni sono chiuse. Con gli account aperti a tutti, svuotare
-  `amministratori` farebbe diventare amministratore il primo che conferma un'email: prima di aprire questa nota
-  va riscritta e la regola `primo_amministratore` tolta (`LEGALE_E_SICUREZZA.md`, revisione di sicurezza).
+- Se dimentica la password: dalla dashboard di Supabase, Authentication → Users, si cancella l'utente e si rifà
+  «È la prima volta» con la stessa email. **Non svuotare `public.amministratori`**: l'email resta in elenco, ed è
+  questo che la fa accettare e le lascia la password. Svuotare l'elenco, a iscrizioni aperte, farebbe diventare
+  amministratore il primo che conferma un'email (finché esiste la regola `primo_amministratore`, da togliere il
+  giorno dell'apertura: vedi `accesso_monitoraggio.sql`).
+- La password è solo per chi è in `public.amministratori` (regola `password_solo_admin`, dal 6 dicembre 2026):
+  a tutti gli altri viene tolta a ogni scrittura, quindi con una password entra soltanto chi gestisce il sito.
+  Se per errore si toglie la propria email dall'elenco, al primo accesso si perde la password: si rimette
+  l'email in elenco e si rifà «È la prima volta» come qui sopra.
 - Il giorno in cui si aprono a tutti gli account del sito (`conto: true`): `drop trigger solo_amministratori on auth.users;`
 - **6 dicembre 2026: account e Coin in prova.** Eseguiti `schema.sql` e `luoghi.sql` (727 posti); `config.js` ha
   `conto: "prova"` (account visibili solo con `?conto=prova`). La regola `solo_amministratori` resta: si registra
@@ -41,6 +45,15 @@ ramo `main`: ogni push pubblica il sito).
 - **6 dicembre 2026: casella «novità per email».** Aggiunte a `profili` le colonne `newsletter`,
   `newsletter_dal`, `newsletter_revocata`, `newsletter_testo` e la regola `segna_newsletter` (le date le scrive
   il database, la frase accettata resta come prova). È già in `schema.sql`. Nessuna email è mai partita.
+- **6 dicembre 2026: moderazione.** Applicate al database le parti cambiate di `schema.sql`, il nuovo
+  `moderazione.sql` (va dopo `schema.sql` e `statistiche.sql`) e la regola `password_solo_admin` di
+  `accesso_monitoraggio.sql` (migrazioni `moderazione_schema`, `moderazione_funzioni`, `password_solo_admin`).
+  Controllato dopo: funzioni, colonne, permessi, regole e trigger del database coincidono con quelli che si
+  ottengono eseguendo i file da zero; unica differenza, un commento dentro `primo_amministratore`, che non è
+  stata toccata. Le recensioni non si cancellano più scrivendo
+  nella tabella ma con `elimina_recensione()`; le segnalazioni ricordano autore e posto; in `profili` ci sono
+  `sospeso_dal` e `sospeso_motivo`, in `recensioni` `nascosta_il` e `nascosta_motivo`. Chi gestisce il sito
+  decide dalla pagina di monitoraggio, riquadro «Moderazione» (compare se in `config.js` c'è `conto`).
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
 
 ## Che cosa vuole Matteo, adesso
