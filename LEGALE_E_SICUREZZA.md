@@ -299,7 +299,8 @@ Nessuno dei difetti trovati era sfruttabile da estranei: le iscrizioni sono chiu
 2. **La password è solo per chi gestisce il sito** (regola `password_solo_admin` su `auth.users`). A chi non è in
    `amministratori` la password viene tolta a ogni scrittura: chi chiama a mano il servizio di accesso per
    registrare l'email di un altro con una propria password resta con niente in mano. Che quell'attacco riuscisse
-   era un'ipotesi non provata; ora non conta più. **Non provato dal vivo:** l'iscrizione vera di un giocatore con
+   era un'ipotesi non provata; ora non conta più. **Provato dal vivo** (7 dicembre 2026): l'accesso di Matteo
+   con email e password, con la regola attiva. **Non provato dal vivo:** l'iscrizione vera di un giocatore con
    la regola attiva (oggi le iscrizioni sono chiuse). Va provata prima di aprire: vedi il punto 10 della lista.
 3. **Chi gestisce il sito ora può decidere** (pagina di monitoraggio, riquadro «Moderazione»): vede le
    segnalazioni e le ultime recensioni, nasconde o ripristina una recensione, lascia com'è una recensione

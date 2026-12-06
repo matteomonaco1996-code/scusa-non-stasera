@@ -13,7 +13,7 @@ ramo `main`: ogni push pubblica il sito).
   il giorno in cui si accendono account o comitive. Vale più di quanto dice il passo 2 qui sotto.
 - Manca una funzione: `elimina_donazione` (toglie dalla pagina di monitoraggio una donazione segnata per errore).
   Contiene un `delete`, e il connettore chiede a Matteo una conferma che scade in un minuto: finora non è
-  arrivata in tempo. Tutto il resto funziona senza.
+  arrivata in tempo. Tutto il resto funziona senza. (Aggiunta il 7 dicembre 2026: vedi più sotto.)
 - `config.js` ha l'indirizzo e la chiave pubblica, con `conto: false`.
 - **Accesso alla pagina di monitoraggio: email e password**, non più il codice via email (il servizio di posta
   incluso in Supabase scrive solo ai membri dell'organizzazione e poche volte l'ora, e il connettore non arriva
@@ -62,6 +62,14 @@ ramo `main`: ogni push pubblica il sito).
   Controllato dopo: su `auth.users` restano `solo_amministratori` e `password_solo_admin`, la password di Matteo
   è intatta, e funzioni, colonne, permessi, regole e trigger del database coincidono con quelli dei file, senza
   differenze.
+- **7 dicembre 2026: provato dal vivo da Matteo.** È uscito ed è rientrato nella pagina di monitoraggio con
+  email e password, con la regola `password_solo_admin` attiva: accesso registrato alle 00:55, password intatta,
+  riquadro «Moderazione» visibile con il suo profilo vero. Resta da provare, prima di aprire, l'iscrizione di
+  un giocatore con il codice per email (serve prima un servizio email: oggi i codici arrivano solo a Matteo).
+- **7 dicembre 2026: aggiunta `elimina_donazione`**, la funzione che mancava dal 17 novembre (migrazione
+  `elimina_donazione`, con la conferma di Matteo). È identica a quella di `statistiche.sql`; la chiama solo chi
+  ha fatto l'accesso, e dentro c'è il controllo che sia un amministratore. Le donazioni già segnate non sono
+  state toccate.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
 
 ## Che cosa vuole Matteo, adesso
