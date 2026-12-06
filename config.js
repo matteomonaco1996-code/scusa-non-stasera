@@ -13,7 +13,7 @@ window.SNS_CONFIG = {
   //   conto: "prova"     → account accesi solo per chi apre il sito con ?conto=prova in fondo all'indirizzo
   //   conto: true        → account accesi per tutti (prima leggi LEGALE_E_SICUREZZA.md: email, contratto dati, avvocato)
   //   statistiche: false → niente contatori anonimi delle visite (vedi statistiche.html)
-  conto: false,   // per ora solo i contatori: account, Coin e recensioni restano spenti
+  conto: "prova",   // in prova dal 6 dicembre 2026: per tutti gli altri il sito resta com'era, senza account
   statistiche: true,
   // Donazione facoltativa ("Offri un caffè"): incolla qui il link della tua pagina per ricevere denaro
   // (per esempio PayPal.me, Ko-fi, Satispay). Deve iniziare con https://
