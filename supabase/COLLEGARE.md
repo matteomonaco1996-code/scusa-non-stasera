@@ -29,13 +29,18 @@ ramo `main`: ogni push pubblica il sito).
   `python3 strumenti/livelli_sql.py`, poi eseguire `livelli.sql` sul database.
 - Se dimentica la password: dalla dashboard di Supabase, Authentication → Users, si cancella l'utente; poi si
   svuota `public.amministratori` e si rifà «È la prima volta».
-- Il giorno in cui si accendono gli account del sito: `drop trigger solo_amministratori on auth.users;`
+- Il giorno in cui si aprono a tutti gli account del sito (`conto: true`): `drop trigger solo_amministratori on auth.users;`
+- **6 dicembre 2026: account e Coin in prova.** Eseguiti `schema.sql` e `luoghi.sql` (727 posti); `config.js` ha
+  `conto: "prova"` (account visibili solo con `?conto=prova`). La regola `solo_amministratori` resta: si registra
+  solo Matteo. Che cosa manca per aprire a tutti: `LEGALE_E_SICUREZZA.md`, «Account e Coin in prova».
+  Posti nuovi nel database: `python3 strumenti/luoghi_db.py <commit>` (il commit è nel commento della tabella:
+  `select obj_description('public.luoghi'::regclass);`).
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
 
 ## Che cosa vuole Matteo, adesso
 
-Solo **contare ingressi e clic** e leggerli nella pagina di monitoraggio (`statistiche.html`).
-Account, punti, recensioni e comitive **restano spenti**. Matteo non è un tecnico: gli si parla in italiano
+Fino al 5 dicembre 2026: solo **contare ingressi e clic** e leggerli nella pagina di monitoraggio (`statistiche.html`).
+Dal 6 dicembre 2026 ha chiesto anche **accesso e Coin**, accesi in prova (vedi sopra). Le comitive **restano spente**. Matteo non è un tecnico: gli si parla in italiano
 semplice, un passo alla volta.
 
 ## Regole che non si discutono
@@ -85,8 +90,8 @@ semplice, un passo alla volta.
 
 ## Che cosa NON fare
 
-- Non accendere account (`conto: true`) o comitive (`comitive: true`): prima vanno aggiornati privacy e termini,
-  come spiega `LEGALE_E_SICUREZZA.md`.
+- Non aprire a tutti gli account (`conto: true`) e non accendere le comitive (`comitive: true`): prima vanno fatti i
+  passi di `LEGALE_E_SICUREZZA.md`. `conto: "prova"` è lo stato voluto dal 6 dicembre 2026.
 - Non cambiare privacy e termini: i contatori anonimi sono già descritti nella privacy (versione 1.5).
 - Non toccare `locali.js`, `in_breve.json`, `tipi.json`, `correzioni.json`, `chiusi.json`: sono i dati dei posti.
 

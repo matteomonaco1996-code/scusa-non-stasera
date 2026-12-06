@@ -53,6 +53,7 @@ const PROVE = [
   { nome: 'fuoco', cosa: 'tastiera e pulsanti delle pagine legali' },
   { nome: 'rete', url: 'primo', cosa: 'il sito non chiama altri server; niente chiavi dimenticate' },
   { nome: 'comitiva', cosa: 'le comitive dall’inizio alla fine (funzione spenta sul sito)' },
+  { nome: 'coin', foto: true, cosa: 'account e Coin dall’inizio alla fine (in prova: solo con ?conto=prova)' },
   { nome: 'accesso', gruppo: 'lunghe', cosa: 'accessibilità (axe-core) e uso con la sola tastiera' },
   { nome: 'scimmia', gruppo: 'lunghe', cosa: 'centinaia di tocchi a caso' },
   { nome: 'misure', gruppo: 'lunghe', minuti: 12, cosa: 'ogni schermata su tante larghezze' },

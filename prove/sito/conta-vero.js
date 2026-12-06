@@ -24,7 +24,7 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
   // ===== la pagina principale =====
   let { ctx, p, err, chiamate, eventi, zone } = await nuovo();
   const cfg = await p.evaluate(() => ({ url: window.SNS_CONFIG.supabaseUrl, key: window.SNS_CONFIG.supabaseKey, conto: window.SNS_CONFIG.conto, statistiche: window.SNS_CONFIG.statistiche, comitive: window.SNS_CONFIG.comitive }));
-  check('configurazione: database vero, chiave pubblica, account e comitive spenti', cfg.url === DB && cfg.key === CHIAVE && cfg.conto === false && cfg.statistiche === true && cfg.comitive === false, cfg);
+  check('configurazione: database vero, chiave pubblica, account spenti per il pubblico (false, oppure "prova": solo con ?conto=prova), comitive spente', cfg.url === DB && cfg.key === CHIAVE && (cfg.conto === false || cfg.conto === 'prova') && cfg.statistiche === true && cfg.comitive === false, cfg);
   check('la chiave nel sito è quella pubblica (non una chiave segreta)', /^sb_publishable_/.test(cfg.key) && !/secret|service_role/.test(cfg.key));
   check('all’apertura parte la visita con la provenienza', JSON.stringify(eventi()) === JSON.stringify(['visita', 'da_diretto']), eventi());
   const c0 = chiamate[0] || {};
@@ -32,7 +32,7 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
   check('all’apertura non parte nessun quartiere', zone().length === 0, zone());
   check('chiamata anonima: solo la chiave pubblica; niente cookie, niente accesso personale', c0.h && c0.h.apikey === CHIAVE && !c0.h.cookie && !c0.h.authorization, c0.h && { apikey: c0.h.apikey, cookie: c0.h.cookie, authorization: c0.h.authorization });
   check('nel corpo c’è solo l’elenco degli eventi', c0.corpo && Object.keys(c0.corpo).join() === 'p_eventi', c0.corpo);
-  check('account spenti: niente PLAYER 1, niente ACCEDI, niente punti', await p.evaluate(() => document.body.classList.contains('senza-conto') && [...document.querySelectorAll('.solo-conto')].every((e) => getComputedStyle(e).display === 'none')));
+  check('senza ?conto=prova nell’indirizzo gli account non si vedono: niente PLAYER 1, niente ACCEDI, niente Coin', await p.evaluate(() => document.body.classList.contains('senza-conto') && [...document.querySelectorAll('.solo-conto')].every((e) => getComputedStyle(e).display === 'none')));
   check('la libreria degli account non viene nemmeno scaricata', await p.evaluate(() => !window.supabase && ![...document.scripts].some((s) => /supabase/.test(s.src))));
   // i tocchi principali
   await p.evaluate(() => document.querySelector('#mondi [data-mondo="roma"]').click()); await p.waitForTimeout(300);

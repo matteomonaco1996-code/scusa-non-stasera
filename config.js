@@ -9,9 +9,11 @@ window.SNS_CONFIG = {
   supabaseUrl: "https://swjaorxphkfigqwgonqq.supabase.co",
   supabaseKey: "sb_publishable_3EsKTwbvVzq_pFRbQ6WFdg_l8wpWMd9",
   // Con il database acceso si possono tenere separati i due usi:
-  //   conto: false       → niente account, punti e recensioni (restano solo i contatori)
+  //   conto: false       → niente account, Coin e recensioni (restano solo i contatori)
+  //   conto: "prova"     → account accesi solo per chi apre il sito con ?conto=prova in fondo all'indirizzo
+  //   conto: true        → account accesi per tutti (prima leggi LEGALE_E_SICUREZZA.md: email, contratto dati, avvocato)
   //   statistiche: false → niente contatori anonimi delle visite (vedi statistiche.html)
-  conto: false,   // per ora solo i contatori: account, punti e recensioni restano spenti
+  conto: false,   // per ora solo i contatori: account, Coin e recensioni restano spenti
   statistiche: true,
   // Donazione facoltativa ("Offri un caffè"): incolla qui il link della tua pagina per ricevere denaro
   // (per esempio PayPal.me, Ko-fi, Satispay). Deve iniziare con https://

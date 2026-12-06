@@ -2,7 +2,8 @@
 
 **~~Scusa, non stasera.~~ ANZI SÌ!** Un sito in stile videogioco retrò per uscire
 senza programmare. I posti sono i 673 della lista Google Maps **“RistoMat”** di
-Matteo. Chi si registra fa punti con check-in e recensioni.
+Matteo. Chi si registra guadagna **Coin** (i punti del gioco) con check-in e recensioni: funzione in prova dal
+6 dicembre 2026, visibile solo aprendo `https://ristomat.click/?conto=prova`.
 
 > Prima di andare online leggi **[LEGALE_E_SICUREZZA.md](LEGALE_E_SICUREZZA.md)**:
 > elenca cosa è già fatto per sicurezza e GDPR e i passi che restano a te.
@@ -100,14 +101,17 @@ Matteo. Chi si registra fa punti con check-in e recensioni.
   I nomi delle vie (CARTO) sono un’aggiunta facoltativa.
 - **PLAYER 1** (con account): accesso con codice via email, check-in entro 150 m dal posto,
   missioni, livelli con titolo, classifica facoltativa, esportazione e cancellazione dei dati.
-- **Il percorso**: check-in → schermata premio con il dettaglio dei punti, missioni compiute e
+- **Il percorso**: check-in → schermata premio con il dettaglio dei Coin, missioni compiute e
   “LEVEL UP!” → ogni tanto (al primo check-in, poi ogni 3 posti nuovi) l’invito a recensire.
 - **Recensioni stile nota**, come quella di Matteo sul Goccetto: voto, *com’è* in poche parole,
   *la dritta* pratica e fino a 3 etichette (aperitivo, in piedi, da prenotare…).
 
-## Punti
+## Coin
 
-| Azione | Punti |
+I Coin sono i punti del gioco (nel database e nel codice si chiamano ancora `punti`). Non sono denaro né una
+criptovaluta: non si comprano, non si spendono, non si convertono e non danno premi (termini, punto 4).
+
+| Azione | Coin |
 | --- | --- |
 | Primo check-in in un posto | +10 |
 | Check-in ripetuto in un altro giorno (max 5 per posto) | +2 |
@@ -115,16 +119,17 @@ Matteo. Chi si registra fa punti con check-in e recensioni.
 | Recensione | +5, +10 se com’è + dritta arrivano a 80 caratteri |
 | Missioni: Primo passo, Dimmi com’è (+15) · Esploratore, Habitué (+30) · Critico, Giro completo (+50) · Re di Roma (+100) | bonus una tantum |
 
-Un livello ogni 100 punti, con un titolo (Turista per caso, Passante, Buongustaio, Habitué,
-Oste ad honorem, Guida del quartiere, Leggenda di Roma). I punti sono calcolati solo dal
-database, non dal browser, e non danno premi. Test del database: `strumenti/test_database.mjs`.
+Un livello ogni 100 Coin, con un titolo (Turista per caso, Passante, Buongustaio, Habitué,
+Oste ad honorem, Guida del quartiere, Leggenda di Roma). I Coin sono calcolati solo dal
+database, non dal browser, e non danno premi. Test del database: `strumenti/test_database.mjs`;
+prova del giro completo nel sito (accesso, registrazione, check-in, recensione, eliminazione): `node prove/tutte.js coin`.
 
 ## File
 
 | File | Contenuto |
 | --- | --- |
 | `index.html` | La pagina (solo HTML: niente script inline, per la Content Security Policy) |
-| `css/stile.css`, `js/app.js`, `js/conto.js` | Stile, gioco, account e punti |
+| `css/stile.css`, `js/app.js`, `js/conto.js` | Stile, gioco, account e Coin |
 | `js/comitiva.js`, `supabase/comitive.sql`, `img/facce/` | Comitive: tavoli di amici senza account (spente finché in `config.js` c’è `comitive: false`) |
 | `config.js` | Indirizzo e chiave pubblica di Supabase (vuoti = account disattivati), link per la moneta, inviti accesi o spenti (`inviti`) |
 | `privacy.html`, `termini.html` | Informativa privacy e termini d’uso (da completare con i tuoi dati) |
@@ -160,7 +165,8 @@ Questa cartella è pensata per essere la radice di un repository a sé (`scusa-n
 Il workflow `.github/workflows/pubblica.yml` pubblica su GitHub Pages a ogni push su `main`
 e ogni lunedì riscarica la lista da Google Maps: se è cambiata aggiorna `locali.js` e
 `supabase/luoghi.sql` e ripubblica. Con i segreti `SUPABASE_URL` e `SUPABASE_SERVICE_KEY`
-aggiorna anche i posti nel database. Serve *Settings → Pages → Source: GitHub Actions*.
+aggiorna anche i posti nel database. I segreti non sono impostati: i posti nuovi si aggiungono al database
+con `python3 strumenti/luoghi_db.py` (stampa l'SQL da eseguire; lo fa il giro del lunedì). Serve *Settings → Pages → Source: GitHub Actions*.
 
 **Pagina non trovata** (`404.html`, dal 19 novembre 2026): a un indirizzo sbagliato il sito mostra una sua pagina con
 il modo di tornare al gioco. I suoi collegamenti partono dalla radice (`/css/stile.css`, `/`) perché compare a
@@ -215,9 +221,13 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   un'app (Instagram, Facebook, TikTok…), riconosciuto dal nome del browser, che non viene salvato. La distinzione
   tra «rifiutata» e «bloccata» è una stima fatta sul tempo di risposta, non una certezza.
 - **Acceso dal 17 novembre 2026** (solo i contatori: `conto: false`). Stato e passi rimasti in `supabase/COLLEGARE.md`.
+- **Account e Coin in prova dal 6 dicembre 2026** (`conto: "prova"`): si vedono solo con `?conto=prova` in fondo
+  all'indirizzo; per tutti gli altri il sito è quello di prima. Nel database ci sono `schema.sql` e i posti di
+  `luoghi.sql`. Può registrarsi solo chi è in `amministratori` (regola `solo_amministratori`), cioè Matteo.
+  Per aprire a tutti: l'elenco è in `LEGALE_E_SICUREZZA.md`, sezione «Account e Coin in prova»; solo alla fine `conto: true`.
 - **Per accenderlo**: progetto Supabase → SQL Editor → `schema.sql`, poi `statistiche.sql`, poi una riga con la
   propria email in `amministratori`; infine URL e chiave pubblica in `config.js`. `conto: false` tiene spenti
-  account e punti lasciando accesi i contatori; `statistiche: false` fa il contrario.
+  account e Coin lasciando accesi i contatori (`conto: "prova"` li mostra solo con `?conto=prova`); `statistiche: false` fa il contrario.
 - **Prove**: `node strumenti/test_statistiche.mjs supabase/schema.sql supabase/statistiche.sql supabase/livelli.sql` e
   `node strumenti/test_accesso.mjs supabase/statistiche.sql supabase/accesso_monitoraggio.sql`.
 

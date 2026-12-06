@@ -268,12 +268,19 @@ begin
 end $$;
 
 -- Cancellazione (art. 17): elimina l'account e, a cascata, profilo, visite e recensioni.
+-- Chi gestisce il sito entra nella pagina di monitoraggio con lo stesso accesso (statistiche.sql): a lui si cancellano
+-- profilo, visite e recensioni ma l'accesso resta, altrimenti provando il pulsante si chiuderebbe fuori dal monitoraggio.
 create or replace function public.elimina_account()
 returns void language plpgsql volatile security definer set search_path = public, auth as $$
-declare u uuid := auth.uid();
+declare u uuid := auth.uid(); gestore boolean := false;
 begin
   if u is null then raise exception 'Accesso richiesto'; end if;
-  delete from auth.users where id = u;
+  if to_regclass('public.amministratori') is not null then   -- la tabella nasce con statistiche.sql: senza, nessuno è gestore
+    execute 'select exists (select 1 from auth.users x join public.amministratori a on a.email = lower(x.email) where x.id = $1)'
+      into gestore using u;
+  end if;
+  if gestore then delete from public.profili where id = u;
+  else delete from auth.users where id = u; end if;
 end $$;
 
 -- Le funzioni non sono eseguibili da chiunque per default: si apre solo il necessario.

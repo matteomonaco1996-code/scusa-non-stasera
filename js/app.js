@@ -122,8 +122,12 @@
   }
   // Comitive: accese solo se c'è il database e in config.js c'è  comitive: true
   const COMITIVE = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.comitive === true);
+  // Account (accesso, Coin, check-in, recensioni). In config.js:  conto: true = accesi per tutti · false = spenti ·
+  // "prova" = accesi solo per chi apre il sito con ?conto=prova in fondo all'indirizzo (per provarli prima di aprirli a tutti).
+  const CONTO = !!(CFG.supabaseUrl && CFG.supabaseKey) &&
+    (CFG.conto === "prova" ? /[?&]conto=prova(&|$)/.test(location.search) : CFG.conto !== false);
   // Account accesi: esiste il check-in. Serve ai testi: lì la posizione parte verso il sito, altrove no.
-  const CON_CHECKIN = !!(CFG.supabaseUrl && CFG.supabaseKey && CFG.conto !== false);
+  const CON_CHECKIN = CONTO;
   if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.";
   // Da dove arriva la visita: solo una categoria tra poche, mai l'indirizzo della pagina di provenienza.
   // Con ?da=instagram (o qr, volantino, amici…) in fondo al link che condividi la decidi tu.
@@ -1347,6 +1351,7 @@
   // ---------- Interfaccia per js/conto.js ----------
   const SNS = window.SNS = {
     DATA, perId, PW, esc, svg, luogo, toast, memoria, rpc, conta, nota, condividi, proponi,
+    conto: CONTO,
     zona: () => ({ mondo: stato.mondo, livello: stato.livello }),
     pulsanteComitiva: null, comitivaAggiungi: null, arrivoComitiva: null, comitivaInAttesa: null,
     visitati: new Set(),

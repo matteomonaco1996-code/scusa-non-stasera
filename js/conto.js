@@ -1,13 +1,15 @@
-// Scusa, non stasera — account, punti, missioni, check-in e recensioni (Supabase).
-// Si attiva solo se config.js contiene URL e chiave pubblica del progetto Supabase.
-// I punti li calcola il database: qui si mostrano e si racconta il percorso.
+// Scusa, non stasera — account, Coin (i punti del gioco), missioni, check-in e recensioni (Supabase).
+// Si attiva solo se config.js contiene URL e chiave pubblica del progetto Supabase e gli account sono accesi
+// (conto: true, oppure conto: "prova" con ?conto=prova nell'indirizzo: lo decide js/app.js, in SNS.conto).
+// I Coin li calcola il database (dove si chiamano ancora "punti"): qui si mostrano e si racconta il percorso.
+// Sono punti di gioco: non valgono denaro, non si comprano, non si spendono, non danno premi.
 // La libreria di Supabase (pesante) si scarica solo se gli account sono accesi: altrimenti non serve a nessuno.
 (function avvia() {
   "use strict";
   const C = window.SNS_CONFIG || {};
   const SNS = window.SNS;
   if (!SNS) return;
-  if (!C.supabaseUrl || !C.supabaseKey || C.conto === false) {
+  if (!SNS.conto) {
     document.body.classList.add("senza-conto");
     return;
   }
@@ -49,7 +51,9 @@
   const fmtData = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
   function errore(e) {
     const codice = (e && (e.code || e.error_code)) || "", testo = (e && (e.message || e.error_description)) || "";
-    if (codice === "email_address_not_authorized" || /not authorized/i.test(testo)) return "Le iscrizioni non sono ancora aperte a tutti: riprova tra qualche giorno.";
+    // Due casi, stessa risposta: il servizio email di prova scrive solo a chi gestisce il sito, e finché le iscrizioni
+    // sono chiuse il database rifiuta ogni nuovo utente (supabase/accesso_monitoraggio.sql).
+    if (codice === "email_address_not_authorized" || /not authorized|database error saving new user/i.test(testo)) return "Le iscrizioni non sono ancora aperte a tutti: riprova tra qualche giorno.";
     if (codice === "over_email_send_rate_limit" || codice === "over_request_rate_limit" || (e && e.status === 429)) return "Troppe richieste in poco tempo: riprova tra qualche minuto.";
     if (/failed to fetch|networkerror|load failed/i.test(testo)) return "Connessione assente o servizio non raggiungibile: riprova.";
     return testo || "Qualcosa è andato storto: riprova.";
@@ -119,7 +123,7 @@
     const v = io.valutazioni.get(x.id);
     const voto = v ? `<button class="link stelle" type="button" data-leggi="${esc(x.id)}" aria-expanded="false">★ ${String(v.media).replace(".", ",")} <span>· ${v.n} ${v.n === 1 ? "recensione" : "recensioni"}</span></button>` : "";
     let azioni;
-    if (!io.profilo) azioni = `<button class="btn mini alt" type="button" data-accedi>Accedi per fare punti</button>`;
+    if (!io.profilo) azioni = `<button class="btn mini alt" type="button" data-accedi>Accedi e guadagna Coin</button>`;
     else {
       const visto = SNS.visitati.has(x.id), fatto = io.oggi.has(x.id);
       azioni = `<button class="btn mini" type="button" data-checkin="${esc(x.id)}" ${fatto ? "disabled" : ""}>${fatto ? "Check-in fatto oggi" : visto ? "Check-in +2" : "Check-in +10"}</button>` +
@@ -137,7 +141,7 @@
       <p class="premio-titolo" id="premio-t">${esc(tit)}</p>
       ${sotto ? `<p class="premio-sotto">${esc(sotto)}</p>` : ""}
       <ul class="premio-righe">${righe.map(([pt, t, cls]) => `<li class="${cls || ""}"><b>+${pt}</b><span>${esc(t)}</span></li>`).join("")}</ul>
-      <p class="premio-totale"><span>Totale</span><b class="num">+${totale}</b><span class="num">${p ? p.punti : 0} punti</span></p>
+      <p class="premio-totale"><span>Totale</span><b class="num">+${totale}</b><span class="num">${p ? p.punti : 0} Coin</span></p>
       ${levelUp ? `<div class="level-up"><b>LEVEL UP!</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></div>` : ""}
       ${prossima ? `<p class="premio-next"><span>Prossima missione</span><b>${esc(prossima.t)}</b> ${esc(prossima.d)} <span class="num">(${prossima.ora}/${prossima.n}) · +${bonus(prossima.c)}</span></p>` : `<p class="premio-next"><b>Tutte le missioni completate.</b> Sei una leggenda.</p>`}
       <div class="conto-acts">${(poi || []).map((a, i) => `<button class="btn ${i ? "alt" : ""}" type="button" data-poi="${i}">${esc(a[0])}</button>`).join("")}</div>`;
@@ -222,7 +226,7 @@
     }
     const e = esistente || { voto: 0, carattere: "", dritta: "", etichette: [] };
     $("#rec-corpo").innerHTML = `<p><b>${esc(x.n)}</b> · ${esc(luogo(x))}</p>
-      <div class="esempio"><span>Come la nota di Matteo sul Goccetto</span>«Un po’ radical (apprezzato a volte), aperitivo tipico del centro in piedi. Puoi prendere bottiglie, lasciargliele e farti refillare ogni volta.»</div>
+      <div class="esempio"><span>Come la dritta sul Goccetto</span>«Un po’ radical (apprezzato a volte), aperitivo tipico del centro in piedi. Puoi prendere bottiglie, lasciargliele e farti refillare ogni volta.»</div>
       <form class="form" id="f-rec">
         <fieldset class="voto-stelle"><legend>Voto</legend>
           ${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="voto" value="${n}" ${e.voto === n ? "checked" : ""} required><span aria-hidden="true">★</span><span class="sr">${n} su 5</span></label>`).join("")}
@@ -312,7 +316,8 @@
     $("#f-email").addEventListener("submit", async (e) => {
       e.preventDefault();
       const em = $("#a-email").value.trim();
-      const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: location.href.split("#")[0].split("?")[0] } });
+      const qui = location.href.split("#")[0].split("?")[0];   // il link nell'email riporta qui; in prova si tiene ?conto=prova, altrimenti il sito si aprirebbe senza account
+      const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: C.conto === "prova" ? qui + "?conto=prova" : qui } });
       if (error) { const p = $("#a-err"); p.textContent = errore(error); p.hidden = false; return; }
       disegnaCodice(corpo, em);
     });
@@ -337,7 +342,7 @@
         <label class="riga">Nickname<input type="text" id="g-nick" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_.\\-]{3,20}" autocomplete="nickname"><small>3–20 caratteri: lettere, numeri, punto, trattino. Non usare il tuo nome e cognome.</small></label>
         <label class="spunta"><input type="checkbox" id="g-eta" required><span>Ho almeno 14 anni.</span></label>
         <label class="spunta"><input type="checkbox" id="g-termini" required><span>Accetto i <a href="termini.html" target="_blank" rel="noopener">termini d’uso</a> e ho letto l’<a href="privacy.html" target="_blank" rel="noopener">informativa privacy</a>.</span></label>
-        <label class="spunta"><input type="checkbox" id="g-classifica"><span>Mostra il mio nickname e i miei punti nella classifica pubblica (facoltativo, puoi cambiarlo quando vuoi).</span></label>
+        <label class="spunta"><input type="checkbox" id="g-classifica"><span>Mostra il mio nickname e i miei Coin nella classifica pubblica (facoltativo, puoi cambiarlo quando vuoi).</span></label>
         <p class="errore" id="g-err" hidden></p>
         <div class="conto-acts"><button class="btn" type="submit">Inizia a giocare</button><button class="btn alt" type="button" id="g-esci">Annulla ed esci</button></div>
       </form>`;
@@ -363,29 +368,29 @@
     const nelLivello = p.punti % 100, st = statistiche(p), f = fatte(p), prossima = prossimaMissione();
     corpo.innerHTML = `
       <p class="titolo-liv"><span>Livello ${p.livello}</span><b>${esc(titolo(p.livello))}</b></p>
-      <div class="punteggio"><div><b class="num">${p.punti}</b><span>punti</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
-      <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} punti</small><div class="barra-liv"><i id="barra"></i></div></div>
+      <div class="punteggio"><div><b class="num">${p.punti}</b><span>Coin</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
+      <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} Coin</small><div class="barra-liv"><i id="barra"></i></div></div>
       ${prossima ? `<div class="missione-next"><span>Prossima missione · +${bonus(prossima.c)}</span><b>${esc(prossima.t)}</b><small>${esc(prossima.d)} (${prossima.ora}/${prossima.n})</small>
         ${prossima.c === "primo_passo" || prossima.c === "esploratore" || prossima.c === "re_di_roma" ? `<button class="btn mini" type="button" id="p-start">Vicino a me</button>` : ""}</div>` : ""}
       <details open><summary>Missioni (${f.size}/${MISSIONI.length})</summary><ul class="missioni">${MISSIONI.map((m) => {
         const ora = Math.min(m.v(st), m.n), ok = f.has(m.c);
         return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">+${bonus(m.c)}</span></div><small>${esc(m.d)}</small><div class="barra-mis"><i data-perc="${ok ? 100 : Math.round(ora / m.n * 100)}"></i></div></li>`;
       }).join("")}</ul></details>
-      <details><summary>Come si fanno punti</summary><ul class="regole">
+      <details><summary>Come si guadagnano i Coin</summary><ul class="regole">
         <li>+10 al primo check-in in un posto (devi essere entro 150 m)</li>
         <li>+2 per ogni nuova visita in un altro giorno (fino a 5 volte per posto)</li>
         <li>+20 per il primo posto in un quartiere o località nuovi</li>
         <li>+5 per una recensione, +10 se com’è e dritta arrivano a 80 caratteri</li>
         <li>+15 / +100 per ogni missione compiuta</li>
-        <li>Un livello ogni 100 punti. I punti non hanno valore e non danno premi.</li></ul></details>
+        <li>Un livello ogni 100 Coin. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</li></ul></details>
       <details id="d-classifica"><summary>Classifica</summary><div id="classifica"><small>Carico…</small></div>
-        <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e punti sono visibili a tutti)</span></label></details>
+        <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label></details>
       <details><summary>I miei posti (${st.posti})</summary><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></details>
       <details><summary>I miei dati</summary><div class="form">
         <small>Puoi scaricare tutto ciò che sappiamo di te (email, profilo, visite, recensioni, segnalazioni).</small>
         <div class="conto-acts"><button class="btn alt" type="button" id="p-esporta">Esporta i miei dati</button></div>
         <textarea class="esporta" id="p-json" readonly hidden></textarea><a id="p-scarica" hidden download="scusa-non-stasera-dati.json">Scarica il file</a>
-        <div class="pericolo"><b>Elimina l’account</b><small>Cancella subito email, profilo, punti, visite e recensioni. Non si può annullare. Scrivi ELIMINA per confermare.</small>
+        <div class="pericolo"><b>Elimina l’account</b><small>Cancella subito email, profilo, Coin, visite e recensioni. Non si può annullare. Scrivi ELIMINA per confermare.</small>
           <input type="text" id="p-conferma" autocomplete="off" aria-label="Scrivi ELIMINA per confermare">
           <div class="conto-acts"><button class="btn rosso" type="button" id="p-elimina" disabled>Elimina definitivamente</button></div></div>
       </div></details>
@@ -425,7 +430,7 @@
     if (!box) return;
     const { data, error } = await sb.rpc("classifica");
     if (error) { box.innerHTML = `<small class="errore">${esc(errore(error))}</small>`; return; }
-    box.innerHTML = data.length ? `<ol class="classifica">${data.map((r) => `<li><b>${esc(r.nickname)}</b><span class="num">${r.punti} pt · ${esc(titolo(r.livello))}</span></li>`).join("")}</ol>`
+    box.innerHTML = data.length ? `<ol class="classifica">${data.map((r) => `<li><b>${esc(r.nickname)}</b><span class="num">${r.punti} Coin · ${esc(titolo(r.livello))}</span></li>`).join("")}</ol>`
       : `<small>Ancora nessuno in classifica.</small>`;
   }
 

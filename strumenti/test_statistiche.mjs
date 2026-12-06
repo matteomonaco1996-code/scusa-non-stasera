@@ -112,4 +112,21 @@ r = (await q(`select public.statistiche(30) j`))[0].j;
 check(Array.isArray(r.livelli) && r.livelli.length === 4 && r.livelli.every((x) => x.g && x.l && x.n > 0) && r.livelli.find((x) => x.l === "Trastevere").n === 2,
   "chi gestisce il sito li legge insieme agli altri numeri", r.livelli);
 
+console.log("Elimina account: chi gestisce il sito non si chiude fuori");
+await as("", "postgres");
+await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione) values
+  ('${CAPO}', 'capo', true, '1.1', '1.5'), ('${ALTRO}', 'altro', true, '1.1', '1.5')`);
+await as(CAPO);
+await db.exec(`select public.elimina_account()`);
+await as("", "postgres");
+r = (await q(`select (select count(*) from auth.users where id = '${CAPO}')::int u, (select count(*) from public.profili where id = '${CAPO}')::int p`))[0];
+check(r.u === 1 && r.p === 0, "a chi gestisce il sito si cancella il profilo di gioco, ma l'accesso al monitoraggio resta", r);
+await as(CAPO);
+r = await q(`select public.sono_admin() a`); check(r[0].a === true, "…e resta amministratore", r);
+await as(ALTRO);
+await db.exec(`select public.elimina_account()`);
+await as("", "postgres");
+r = (await q(`select (select count(*) from auth.users where id = '${ALTRO}')::int u, (select count(*) from public.profili where id = '${ALTRO}')::int p`))[0];
+check(r.u === 0 && r.p === 0, "a tutti gli altri si cancella tutto: accesso e profilo", r);
+
 console.log(process.exitCode ? "\nQUALCOSA NON VA" : "\nTutto a posto");

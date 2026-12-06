@@ -33,8 +33,9 @@
 - DSA (Reg. UE 2022/2065): punto di contatto, regole chiare, pulsante “Segnala”, procedura con
   motivazione delle decisioni e possibilità di contestarle (`termini.html#segnalazioni`).
 - Recensioni (Direttiva Omnibus, D.lgs. 26/2023): spiegato come vengono verificate (check-in GPS).
-- Concorsi a premi (DPR 430/2001): **non applicabile** finché i punti non danno premi. Se un giorno
-  vuoi dare sconti, omaggi o buoni, serve prima una verifica con un consulente.
+- Concorsi a premi (DPR 430/2001): **non applicabile** finché i Coin (i punti del gioco, chiamati così dal
+  6 dicembre 2026) non danno premi. Se un giorno vuoi dare sconti, omaggi o buoni, o rendere i Coin spendibili
+  o convertibili, serve **prima** una verifica con un consulente: è il punto in cui un gioco diventa un’operazione a premi.
 - Licenze: dati © OpenStreetMap (ODbL) citati; licenze dei componenti in `vendor/LICENZE.md`.
 - Trasparenza sui contenuti: le descrizioni “IN BREVE” sono dichiarate nel sito come scritte con l’aiuto
   dell’intelligenza artificiale e sono distinte dalle note personali (etichetta LA DRITTA; fino al 21 novembre 2026 erano firmate MATTEO) e
@@ -172,6 +173,53 @@ Francoforte, piano gratuito), creato con il connettore Supabase di Claude. Nel d
 `comitive: false`. Da fare ancora a mano, da parte di Matteo: firmare il DPA di Supabase (punto 3 qui sopra) e
 creare il proprio accesso alla pagina di monitoraggio (email e password, vedi `supabase/COLLEGARE.md`).
 Nel database c'è quindi un solo dato personale: l'email e la password (cifrata) di chi gestisce il sito.
+(Vero fino al 6 dicembre 2026: da quel giorno ci sono anche le tabelle degli account, vedi qui sotto.)
+
+### Account e Coin in prova (dal 6 dicembre 2026)
+
+Matteo ha chiesto di creare l'accesso e i punti del gioco, chiamati **Coin**. Per non aprire a tutti una
+funzione che ha ancora passi da fare, è accesa **solo in prova**:
+
+- `config.js`: `conto: "prova"`. Account, check-in, recensioni e Coin compaiono solo a chi apre
+  `https://ristomat.click/?conto=prova`. Senza quel pezzo di indirizzo il sito è identico a prima e la libreria
+  degli account non viene nemmeno scaricata. Non è una protezione (l'indirizzo si può indovinare): la protezione è la riga sotto.
+- **Può registrarsi solo chi gestisce il sito.** La regola `solo_amministratori` (`supabase/accesso_monitoraggio.sql`)
+  resta attiva: il database rifiuta ogni utente nuovo che non sia in `amministratori`. A chi ci prova il sito
+  risponde «Le iscrizioni non sono ancora aperte a tutti». In più il servizio email incluso in Supabase scrive
+  solo ai membri dell'organizzazione.
+- Nel database sono stati eseguiti `supabase/schema.sql` (tabelle `luoghi`, `profili`, `visite`, `recensioni`,
+  `segnalazioni`, le due viste pubbliche e le funzioni) e i 727 posti di `supabase/luoghi.sql`, con il connettore
+  Supabase di Claude. È stato verificato che funzioni, permessi e regole di accesso nel database siano identici al
+  file, e che il giro completo (check-in lontano rifiutato, check-in sul posto, recensione, esportazione,
+  eliminazione) funzioni con il ruolo di un utente vero. La prova non ha lasciato dati.
+- `elimina_account`: a chi gestisce il sito cancella profilo, visite e recensioni ma **non** l'accesso, che è lo
+  stesso della pagina di monitoraggio. A tutti gli altri cancella tutto, email compresa.
+- I Coin non valgono niente, ed è scritto: termini punto 4 e privacy (ritocchi del 6 dicembre 2026, senza cambio
+  di versione perché gli account non erano mai stati aperti al pubblico), profilo («Come si guadagnano i Coin») e fondo pagina.
+- Avvisi di sicurezza di Supabase dopo la modifica: due viste segnalate come «security definer»
+  (`recensioni_pubbliche`, `valutazioni`). È voluto: mostrano solo recensioni pubblicate, nickname e medie, mentre
+  le tabelle sotto restano chiuse. Gli altri avvisi riguardano funzioni che devono essere chiamabili dal sito.
+
+**Prima di aprire a tutti (`conto: true`), in quest'ordine:**
+
+1. DPA di Supabase firmato (punto 3 della sezione 2).
+2. Un servizio email con server in UE (SMTP) configurato in Supabase, con il suo DPA, e il suo nome scritto in
+   `privacy.html` (punti 1 e 6 della sezione 2). Senza, i codici di accesso non arrivano a nessuno tranne Matteo.
+3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
+   Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
+4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`
+5. Pulizia automatica degli account inattivi (punto 7 della sezione 2).
+6. Rimettere nella finestra delle donazioni la riga «non ricevi nulla in cambio, nemmeno Coin» (vedi «Donazioni», qui sopra).
+7. Una lettura di privacy e termini da parte di un legale: da quel momento si trattano dati di persone vere
+   (email, posti visitati, recensioni).
+8. Solo allora `conto: true`, e una nuova versione di privacy e termini con la data di apertura.
+
+Da tenere d'occhio: in alto il sito mostra «COIN» accanto al pulsante «GETTONE» (la pesca a caso, gratuita).
+Se chi prova pensa che il gettone costi Coin, va cambiata una delle due parole.
+
+Quando la lista dei posti cambia, i posti nuovi vanno aggiunti anche al database, altrimenti lì il check-in
+risponde «Posto sconosciuto»: `python3 strumenti/luoghi_db.py` stampa l'SQL (non cancella mai un posto: porterebbe
+via visite e recensioni).
 
 Da ricordare:
 - i contatori contano le aperture, non le persone; chiunque potrebbe farli salire a mano: sono indicativi;
@@ -228,5 +276,5 @@ pubblicità o analisi dei comportamenti, rifai questa valutazione.
 - GitHub Pages non permette di impostare header HTTP (es. `frame-ancestors` contro il clickjacking,
   `Permissions-Policy`). La CSP è nel meta tag. Per header completi pubblica tramite
   Cloudflare Pages o Netlify, o metti Cloudflare davanti al dominio.
-- La posizione GPS si può falsificare: i punti sono un gioco, non una prova di presenza.
+- La posizione GPS si può falsificare: i Coin sono un gioco, non una prova di presenza.
 - Le recensioni sono verificate dal check-in, non dall’acquisto.

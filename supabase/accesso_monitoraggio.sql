@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Scusa, non stasera — chi può crearsi un accesso alla pagina di monitoraggio
--- Come usarlo: dopo statistiche.sql. Vale FINCHÉ GLI ACCOUNT DEL SITO SONO SPENTI (config.js: conto: false).
+-- Come usarlo: dopo statistiche.sql. Vale FINCHÉ GLI ACCOUNT DEL SITO NON SONO APERTI A TUTTI
+-- (config.js: conto: false, oppure conto: "prova" — in prova si registra solo chi gestisce il sito, ed è voluto).
 --
 -- La pagina di monitoraggio si apre con email e password. Qui si decide chi può registrarsi:
 --  * finché l'elenco "amministratori" è vuoto, la prima persona che conferma la propria email diventa
@@ -8,7 +9,7 @@
 --  * da quel momento può registrarsi soltanto chi è già in elenco: per chiunque altro la registrazione fallisce.
 -- Per aggiungere un secondo amministratore:  insert into public.amministratori (email) values ('altra@email.it');
 --
--- IMPORTANTE: il giorno in cui si accendono gli account del sito (schema.sql, conto: true) la prima regola va
+-- IMPORTANTE: il giorno in cui gli account del sito si aprono a tutti (conto: true) la prima regola va
 -- tolta, altrimenti nessun utente potrà iscriversi:
 --     drop trigger solo_amministratori on auth.users;
 -- =====================================================================

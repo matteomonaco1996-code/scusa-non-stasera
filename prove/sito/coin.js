@@ -1,0 +1,248 @@
+// Account e Coin dall'inizio alla fine: accesso con il codice, registrazione, check-in, Coin, recensione, classifica,
+// esporta ed elimina. Al posto di Supabase c'è un Postgres in memoria (PGlite) con le regole vere di supabase/schema.sql,
+// e un finto servizio di accesso che accetta il codice 123456.   node coin.js [cartella foto]
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const REPO = require('path').resolve(__dirname, '..', '..'), BASE = 'http://localhost:8765/';
+const FOTO = process.argv[2] || process.env.PROVE_FOTO || require('os').tmpdir();
+const PG = '@electric-sql/pglite';
+let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
+const UID = '11111111-1111-4111-8111-111111111111', EMAIL = 'prova@example.com', CODICE = '123456';
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+(async () => {
+  // ---------- Il database, con le regole vere ----------
+  const { PGlite } = await import(PG);
+  const db = new PGlite();
+  await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth;
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, created_at timestamptz default now(), last_sign_in_at timestamptz);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    grant usage on schema public, auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;`);
+  for (const f of ['schema.sql', 'luoghi.sql']) await db.exec(fs.readFileSync(`${REPO}/supabase/${f}`, 'utf8'));
+  let coda = Promise.resolve();
+  // Una richiesta alla volta, nel ruolo giusto: chi ha fatto l'accesso è "authenticated", gli altri "anon"
+  const come = (uid, testo, valori = []) => (coda = coda.then(async () => {
+    await db.exec(`set role ${uid ? 'authenticated' : 'anon'}`); await db.query(`select set_config('test.uid', $1, false)`, [uid || '']);
+    try { return { ok: true, righe: (await db.query(testo, valori)).rows }; }
+    catch (e) { return { ok: false, code: e.code, message: e.message }; }
+    finally { await db.exec('reset role'); }
+  }));
+  const sql = (s, v) => (coda = coda.then(() => db.query(s, v))).then((r) => r.rows);
+
+  // ---------- Il finto Supabase ----------
+  const adesso = () => Math.floor(Date.now() / 1000);
+  const gettone = () => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, iat: adesso(), exp: adesso() + 3600 })}.firma`;
+  const utente = () => ({ id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, identities: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  const sessione = () => ({ access_token: gettone(), token_type: 'bearer', expires_in: 3600, expires_at: adesso() + 3600, refresh_token: 'rinnovo', user: utente() });
+  const eventi = [], chiamate = [], posta = [];
+  const finto = async (route) => {
+    const q = route.request(), u = new URL(q.url()), via = u.pathname.replace(/\/+/g, '/'), m = q.method();
+    let corpo = {}; try { corpo = JSON.parse(q.postData() || '{}'); } catch (e) { /* senza corpo */ }
+    const json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) });
+    const vuoto = (status = 204) => route.fulfill({ status, body: '' });
+    const errore = (r) => json({ code: r.code, message: r.message, details: null, hint: null }, r.code === '42501' ? 403 : r.code === '23505' ? 409 : 400);
+    const uid = /^Bearer ey/.test(q.headers().authorization || '') ? UID : '';   // il gettone dell'accesso comincia con "ey", la chiave pubblica no
+    const eq = (nome) => (u.searchParams.get(nome) || '').replace(/^eq\./, '');
+    // --- accesso ---
+    if (via === '/auth/v1/otp') {
+      // in prova il database vero rifiuta chi non gestisce il sito (regola solo_amministratori): qui si imita quella risposta
+      if (corpo.email !== EMAIL) return json({ code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' }, 500);
+      posta.push({ email: corpo.email, crea: corpo.create_user, torna: u.searchParams.get('redirect_to') }); return json({});
+    }
+    if (via === '/auth/v1/verify') {
+      if (corpo.token !== CODICE) return json({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
+      await sql(`insert into auth.users (id, email, email_confirmed_at, last_sign_in_at) values ($1, $2, now(), now()) on conflict (id) do update set last_sign_in_at = now()`, [UID, EMAIL]);
+      return json(sessione());
+    }
+    if (via === '/auth/v1/token') return json(sessione());
+    if (via === '/auth/v1/user') return json(utente());
+    if (via === '/auth/v1/logout') return vuoto();
+    // --- funzioni ---
+    if (via.startsWith('/rest/v1/rpc/')) {
+      const fn = via.split('/rpc/')[1].replace(/[^a-z_]/g, '');
+      if (fn === 'conta' || fn === 'conta_livello') { eventi.push(...(corpo.p_eventi || [])); return vuoto(); }
+      chiamate.push(fn);
+      const k = Object.keys(corpo), arg = k.map((n, i) => `${n.replace(/[^a-z_]/g, '')} => $${i + 1}`).join(', '), val = k.map((n) => corpo[n]);
+      const r = fn === 'classifica' ? await come(uid, `select * from public.classifica()`) : await come(uid, `select public.${fn}(${arg}) as r`, val);
+      if (!r.ok) return errore(r);
+      if (fn === 'classifica') return json(r.righe);
+      return r.righe[0].r === null || r.righe[0].r === '' ? vuoto() : json(r.righe[0].r);
+    }
+    // --- tabelle e viste ---
+    const tab = via.replace('/rest/v1/', '');
+    let r;
+    if (tab === 'valutazioni') r = await come(uid, `select luogo, n, media::float8 as media from public.valutazioni`);
+    else if (tab === 'recensioni_pubbliche') r = await come(uid, `select id, voto, carattere, dritta, etichette, creata, nickname from public.recensioni_pubbliche where luogo = $1 order by creata desc limit 30`, [eq('luogo')]);
+    else if (tab === 'profili' && m === 'GET') r = await come(uid, `select nickname, in_classifica, creato from public.profili where id = $1`, [eq('id')]);
+    else if (tab === 'profili' && m === 'POST') r = await come(uid, `insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione) values ($1, $2, $3, $4, $5, $6)`, [corpo.id, corpo.nickname, corpo.eta_confermata, corpo.in_classifica, corpo.termini_versione, corpo.privacy_versione]);
+    else if (tab === 'profili' && m === 'PATCH') r = await come(uid, `update public.profili set in_classifica = $2 where id = $1`, [eq('id'), corpo.in_classifica]);
+    else if (tab === 'recensioni' && m === 'GET') r = await come(uid, `select voto, carattere, dritta, etichette from public.recensioni where luogo = $1`, [eq('luogo')]);
+    else if (tab === 'recensioni' && m === 'DELETE') r = await come(uid, `delete from public.recensioni where luogo = $1`, [eq('luogo')]);
+    else if (tab === 'segnalazioni' && m === 'POST') r = await come(uid, `insert into public.segnalazioni (recensione, segnalante, motivo, dettagli) values ($1, $2, $3, $4)`, [corpo.recensione, corpo.segnalante, corpo.motivo, corpo.dettagli]);
+    else return json({ code: 'PGRST', message: 'non previsto dalla prova: ' + m + ' ' + via }, 404);
+    if (!r.ok) return errore(r);
+    return m === 'GET' ? json(r.righe) : vuoto(m === 'POST' ? 201 : 204);
+  };
+
+  const b = await chromium.launch();
+  const telefono = async (opz = devices['iPhone 13']) => {
+    const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce', permissions: ['geolocation'], geolocation: { latitude: 41.9, longitude: 12.5 } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); } catch (e) {} });
+    await ctx.route('https://finto.supabase.co/**', finto);
+    await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
+    const p = await ctx.newPage(); const err = [], file = [];
+    p.on('pageerror', (e) => err.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 200)); });
+    p.on('request', (r) => { if (/\/(js|vendor)\//.test(r.url())) file.push(r.url().split('/').pop()); });
+    await p.route('**/config.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"') }); });
+    return { ctx, p, err, file };
+  };
+  const vai = async (p, url) => { await p.goto(url); await p.waitForTimeout(1100); };
+  const hud = (p) => p.evaluate(() => ({ senza: document.body.classList.contains('senza-conto'), visibili: [...document.querySelectorAll('.hud .solo-conto, #m-player')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), nick: document.querySelector('#nick').textContent, coin: document.querySelector('#punti').textContent }));
+  const finestra = (p, id) => p.evaluate((id) => { const d = document.querySelector(id); return { aperta: d.open, testo: d.innerText.replace(/\s+/g, ' ').trim() }; }, id);
+  const quartiere = async (p, nome) => { await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())); await p.click('#m-livelli'); await p.waitForTimeout(500); await p.evaluate((n) => document.querySelector(`button[data-livello="${n}"]`).click(), nome); await p.waitForTimeout(700); };
+  const scheda = (p, nome) => p.locator('.card', { has: p.locator('h4', { hasText: new RegExp('^' + nome + '$') }) }).first();
+
+  // ---------- 1) Chi non ha l'indirizzo di prova non vede niente ----------
+  console.log('In prova: per gli altri il sito resta com’era');
+  let T = await telefono(), p = T.p;
+  await vai(p, BASE);
+  let h = await hud(p);
+  dico('senza ?conto=prova: niente ACCEDI, niente COIN, niente PLAYER 1, e la libreria degli account non viene nemmeno scaricata', h.senza && h.visibili.length === 0 && !T.file.includes('supabase.js'), { h, file: T.file });
+  dico('…e la riga sulla posizione non parla di check-in', await p.evaluate(() => !/check-in/i.test(document.querySelector('#privacy-pos').textContent)));
+  await T.ctx.close();
+
+  // ---------- 2) Con l'indirizzo di prova: accesso con il codice ----------
+  console.log('Con ?conto=prova: accesso e registrazione');
+  T = await telefono(); p = T.p;
+  await vai(p, BASE + '?conto=prova');
+  h = await hud(p);
+  dico('in alto compaiono COIN 000000 e ACCEDI; nel menu PLAYER 1 «Accedi, guadagna Coin…»', !h.senza && h.visibili.some((t) => /^COIN 000000$/.test(t)) && h.visibili.includes('ACCEDI') && h.visibili.some((t) => /PLAYER 1.*guadagna Coin/.test(t)) && h.nick === 'OSPITE', h);
+  dico('la riga sulla posizione dice che parte solo al check-in', await p.evaluate(() => /solo quando fai un check-in/.test(document.querySelector('#privacy-pos').textContent)));
+  await p.click('#apri-player'); await p.waitForTimeout(300);
+  let f = await finestra(p, '#player');
+  dico('ACCEDI apre la finestra: «Entra con la tua email: ti mandiamo un codice, niente password»', f.aperta && /ti mandiamo un codice, niente password/.test(f.testo), f);
+  await p.fill('#a-email', 'altro@example.com'); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
+  dico('un’email che non è di chi gestisce il sito: «Le iscrizioni non sono ancora aperte a tutti», e non parte nessuna email', await p.evaluate(() => { const e = document.querySelector('#a-err'); return !!e && !e.hidden && /non sono ancora aperte a tutti/.test(e.textContent); }) && posta.length === 0, posta);
+  { const i = T.err.findIndex((e) => /status of 500/.test(e)); if (i >= 0) T.err.splice(i, 1); }   // il «500» in console è quel rifiuto: atteso
+  await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
+  f = await finestra(p, '#player');
+  dico('chiesto il codice: parte una sola email, e il link al suo interno riporta alla pagina di prova', posta.length === 1 && posta[0].email === EMAIL && /\?conto=prova$/.test(posta[0].torna || '') && /Inserisci il codice/.test(f.testo), { posta, f });
+  await p.fill('#a-codice', '000000'); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(500);
+  dico('un codice sbagliato: «Codice non valido o scaduto», e si resta lì', await p.evaluate(() => { const e = document.querySelector('#c-err'); return !!e && !e.hidden && /non valido o scaduto/.test(e.textContent); }));
+  // il «403» che il browser scrive in console per il codice sbagliato è atteso: è la risposta giusta del servizio di accesso
+  { const i = T.err.findIndex((e) => /status of 403/.test(e)); dico('il codice sbagliato è stato rifiutato dal servizio (403), una volta sola', i >= 0 && T.err.filter((e) => /status of 403/.test(e)).length === 1, T.err); if (i >= 0) T.err.splice(i, 1); }
+  await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
+  f = await finestra(p, '#player');
+  dico('codice giusto: si passa alla scelta del nickname', f.aperta && /scegli come ti vedranno/.test(f.testo) && /Ho almeno 14 anni/.test(f.testo), f);
+  await p.screenshot({ path: FOTO + '/coin-1-registrazione.png' });
+  // senza le due caselle non si entra
+  await p.fill('#g-nick', 'matteo_prova'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(400);
+  dico('senza «Ho almeno 14 anni» e i termini non si va avanti', (await sql(`select count(*)::int n from public.profili`))[0].n === 0);
+  await p.check('#g-eta'); await p.check('#g-termini'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
+  f = await finestra(p, '#dlg-premio');
+  const profilo = (await sql(`select nickname, in_classifica, eta_confermata, termini_versione, privacy_versione from public.profili`))[0];
+  dico('registrato: «PLAYER 1 PRONTO», e nel database ci sono solo nickname, età confermata e versioni dei documenti', f.aperta && /PLAYER 1 PRONTO/.test(f.testo) && profilo && profilo.nickname === 'matteo_prova' && profilo.in_classifica === false && profilo.eta_confermata === true && profilo.termini_versione === '1.1' && profilo.privacy_versione === '1.5', { f, profilo });
+  await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
+  h = await hud(p);
+  dico('in alto ora c’è il nickname con il livello, e il pulsante dice PLAYER', /^MATTEO_PROVA · LIV 1$/.test(h.nick) && h.visibili.includes('PLAYER') && h.coin === '000000', h);
+
+  // ---------- 3) Check-in e Coin ----------
+  console.log('Check-in e Coin');
+  await quartiere(p, 'Pantheon');
+  const corsi = await p.evaluate(() => { const x = window.RISTOMAT.find((x) => x.n === 'Enoteca Corsi'); return { id: x.id, la: x.la, lo: x.lo }; });
+  let k = scheda(p, 'Enoteca Corsi');
+  dico('sulle schede compare «Check-in +10»', /Check-in \+10/.test(await k.innerText()), await k.innerText());
+  // lontano: niente Coin
+  await T.ctx.setGeolocation({ latitude: corsi.la + 0.01, longitude: corsi.lo });
+  await k.locator('[data-checkin]').click(); await p.waitForTimeout(900);
+  let toast = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
+  dico('da lontano il check-in non vale: «' + toast + '»', /Sei a \d+ m da qui: per il check-in serve essere entro 150 m/.test(toast) && (await sql(`select count(*)::int n from public.visite`))[0].n === 0, toast);
+  // sul posto
+  await T.ctx.setGeolocation({ latitude: corsi.la, longitude: corsi.lo });
+  await k.locator('[data-checkin]').click(); await p.waitForTimeout(1100);
+  f = await finestra(p, '#dlg-premio');
+  dico('sul posto: «CHECK-IN!» con +10 posto nuovo, +20 quartiere nuovo, +15 prima missione, totale +45 e «45 Coin»', f.aperta && /CHECK-IN!/.test(f.testo) && /\+10 ?Posto nuovo/.test(f.testo) && /\+20 ?Quartiere nuovo: Pantheon/.test(f.testo) && /\+15 ?Missione compiuta: Primo passo/.test(f.testo) && /Totale ?\+45 ?45 Coin/.test(f.testo), f);
+  await p.screenshot({ path: FOTO + '/coin-2-checkin.png' });
+  const visite = await sql(`select luogo, giorno::text from public.visite`);
+  dico('nel database resta solo quale posto e che giorno: nessuna coordinata, nessuna ora', visite.length === 1 && visite[0].luogo === corsi.id && /^\d{4}-\d\d-\d\d$/.test(visite[0].giorno) && Object.keys(visite[0]).length === 2, visite);
+  h = await hud(p);
+  dico('in alto: COIN 000045', h.coin === '000045', h);
+
+  // ---------- 4) Recensione ----------
+  console.log('Recensione');
+  await p.evaluate(() => document.querySelector('#dlg-premio [data-poi="0"]').click()); await p.waitForTimeout(600);
+  f = await finestra(p, '#dlg-recensione');
+  dico('dopo il primo check-in propone di raccontare com’è', f.aperta && /Enoteca Corsi/.test(f.testo) && /Come la dritta sul Goccetto/.test(f.testo), f);
+  await p.evaluate(() => { document.querySelector('#f-rec input[name=voto][value="5"]').click(); });
+  await p.fill('#r-carattere', 'Osteria di una volta, rumorosa il giusto');
+  await p.fill('#r-dritta', 'A pranzo si mangia tra le bottiglie: arriva presto, i tavoli finiscono.');
+  await p.click('#f-rec [type=submit]'); await p.waitForTimeout(1100);
+  f = await finestra(p, '#dlg-premio');
+  dico('pubblicata: «RECENSIONE!» con +5, +10 per com’è e dritta, +15 missione, e «75 Coin»', f.aperta && /RECENSIONE!/.test(f.testo) && /\+5 ?Recensione/.test(f.testo) && /\+10 ?Com’è \+ dritta/.test(f.testo) && /Missione compiuta: Dimmi com’è/.test(f.testo) && /75 Coin/.test(f.testo), f);
+  await p.evaluate(() => document.querySelector('#dlg-premio [data-poi="0"]').click()); await p.waitForTimeout(400);
+  k = scheda(p, 'Enoteca Corsi');
+  const dopo = await k.innerText();
+  dico('sulla scheda: voto, «Check-in fatto oggi» e «Modifica recensione»', /★ 5/.test(dopo) && /1 recensione/.test(dopo) && /Check-in fatto oggi/.test(dopo) && /Modifica recensione/.test(dopo), dopo);
+  await k.locator('[data-leggi]').click(); await p.waitForTimeout(600);
+  const letta = await k.locator('.recensioni').innerText();
+  dico('la recensione si legge con il nickname, mai con l’email', /matteo_prova/.test(letta) && /rumorosa il giusto/.test(letta) && !letta.includes(EMAIL) && /Solo recensioni di chi ha fatto check-in qui/.test(letta), letta);
+
+  // ---------- 5) Il profilo ----------
+  console.log('Il profilo');
+  await p.click('#apri-player'); await p.waitForTimeout(500);
+  f = await finestra(p, '#player');
+  dico('PLAYER: livello, «75 Coin», missioni 2 su 7, «Come si guadagnano i Coin»', f.aperta && /Livello 1/.test(f.testo) && /75 ?Coin/.test(f.testo) && /Missioni \(2\/7\)/.test(f.testo) && /Come si guadagnano i Coin/.test(f.testo), f);
+  dico('è scritto chiaro che i Coin non valgono denaro', /non sono denaro, non si comprano, non si spendono e non danno premi/.test(await p.evaluate(() => document.querySelector('#player-corpo').textContent)));
+  const parole = await p.evaluate(() => [...document.querySelectorAll('.hud, nav.menu, #player-corpo, footer')].map((e) => e.textContent).join(' ').match(/[^.]{0,30}\bpunti\b[^.]{0,20}/gi) || []);
+  dico('la parola «punti» resta solo dove spiega che cosa sono i Coin', parole.every((t) => /i punti del gioco/i.test(t)), parole);
+  await p.screenshot({ path: FOTO + '/coin-3-profilo.png' });
+  // classifica: solo chi lo chiede
+  await p.evaluate(() => { document.querySelector('#d-classifica').open = true; }); await p.waitForTimeout(600);
+  let cl = await p.evaluate(() => document.querySelector('#classifica').textContent);
+  dico('in classifica non si compare se non lo si chiede: «' + cl + '»', /Ancora nessuno in classifica/.test(cl), cl);
+  await p.check('#p-classifica'); await p.waitForTimeout(900);
+  cl = await p.evaluate(() => document.querySelector('#classifica').textContent);
+  dico('spuntata la casella si compare con nickname e Coin: «' + cl + '»', /matteo_prova\s*75 Coin/.test(cl), cl);
+  // esporta
+  await p.evaluate(() => { [...document.querySelectorAll('#player-corpo details')].pop().open = true; });
+  await p.click('#p-esporta'); await p.waitForTimeout(600);
+  const esp = JSON.parse(await p.inputValue('#p-json'));
+  dico('«Esporta i miei dati» dà tutto: email, profilo, visite, recensioni, Coin', esp.account.email === EMAIL && esp.profilo.nickname === 'matteo_prova' && esp.visite.length === 1 && esp.recensioni.length === 1 && esp.punti === 75, esp);
+
+  // ---------- 6) Ricaricando si resta dentro; uscendo dall'indirizzo di prova gli account spariscono ----------
+  console.log('Ricarica, e fuori dalla prova');
+  await p.reload(); await p.waitForTimeout(1300);
+  h = await hud(p);
+  dico('ricaricando la pagina di prova si è ancora dentro, con i Coin', /^MATTEO_PROVA/.test(h.nick) && h.coin === '000075', h);
+  const chiavi = await p.evaluate(() => Object.keys(localStorage).sort());
+  dico('sul telefono in più c’è solo la sessione dell’accesso', chiavi.every((c) => /^sns-(termini|sessione|invito-recensione)/.test(c)) && chiavi.some((c) => /^sns-sessione/.test(c)), chiavi);
+  await vai(p, BASE);
+  h = await hud(p);
+  dico('aprendo il sito senza ?conto=prova gli account non si vedono, anche se l’accesso è stato fatto', h.senza && h.visibili.length === 0, h);
+
+  // ---------- 7) Elimina l'account ----------
+  console.log('Elimina l’account');
+  await vai(p, BASE + '?conto=prova');
+  await p.click('#apri-player'); await p.waitForTimeout(500);
+  await p.evaluate(() => { [...document.querySelectorAll('#player-corpo details')].pop().open = true; });
+  dico('«Elimina definitivamente» è spento finché non scrivi ELIMINA', await p.evaluate(() => document.querySelector('#p-elimina').disabled));
+  await p.fill('#p-conferma', 'ELIMINA'); await p.click('#p-elimina'); await p.waitForTimeout(1100);
+  const resto = (await sql(`select (select count(*) from auth.users)::int u, (select count(*) from public.profili)::int p, (select count(*) from public.visite)::int v, (select count(*) from public.recensioni)::int r`))[0];
+  h = await hud(p);
+  dico('account eliminato: nel database non resta niente (utente, profilo, visite, recensioni), e in alto torna OSPITE', resto.u === 0 && resto.p === 0 && resto.v === 0 && resto.r === 0 && h.nick === 'OSPITE' && h.coin === '000000', { resto, h });
+
+  dico('le funzioni chiamate sono quelle previste', chiamate.every((c) => ['mio_punteggio', 'fai_checkin', 'scrivi_recensione', 'classifica', 'esporta_dati', 'elimina_account'].includes(c)) && chiamate.includes('fai_checkin') && chiamate.includes('elimina_account'), [...new Set(chiamate)]);
+  dico('nessun errore', T.err.length === 0, T.err);
+  await T.ctx.close();
+
+  // ---------- 8) Telefono stretto: niente esce dallo schermo ----------
+  T = await telefono({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }); p = T.p;
+  await vai(p, BASE + '?conto=prova');
+  const stretto = await p.evaluate(() => ({ largo: document.documentElement.scrollWidth <= innerWidth + 1, hud: [...document.querySelectorAll('.hud .wrap > *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }) }));
+  dico('a 320 px la riga in alto (nome, COIN, ACCEDI) sta nello schermo', stretto.largo && stretto.hud, stretto);
+  await p.screenshot({ path: FOTO + '/coin-4-stretto.png' });
+  dico('nessun errore (telefono stretto)', T.err.length === 0, T.err);
+  await T.ctx.close();
+
+  await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;
+})();
