@@ -449,7 +449,7 @@ Supabase. La nota di `COLLEGARE.md` sulla password dimenticata non dice più di 
   della distanza; queste regole rendono barare in serie più lento e più visibile, non impossibile. È uno dei
   motivi per cui i Coin non valgono niente.
 
-**Foto dei giocatori: chieste da Matteo il 7 dicembre 2026, non fatte. Progetto a parte, tempi da decidere.**
+**Foto dei giocatori: chieste da Matteo il 7 dicembre 2026, non fatte. Progetto a parte, da fare dopo l'apertura degli account.**
 
 - Che cosa ha chiesto: foto **del cibo o del posto**, facoltative, oppure al posto della posizione quando il
   telefono non la dà.
@@ -461,7 +461,8 @@ Supabase. La nota di `COLLEGARE.md` sulla password dimenticata non dice più di 
   immagini altrui); togliere i dati nascosti nel file (luogo e ora dello scatto); termini (che cosa si può
   caricare, licenza al sito, rimozione) e privacy (dato nuovo, conservazione, versione nuova); cancellazione
   insieme all'account; segnalazione anche per le foto.
-- Proposta: dopo l'apertura degli account, non prima. Matteo non ha ancora detto quando.
+- **Deciso da Matteo il 7 dicembre 2026: dopo l'apertura degli account**, non prima. Non rientrano quindi tra le
+  cose da fare per aprire; quando si comincia, i punti qui sopra vanno decisi con lui uno per uno.
 
 **Da controllare nella dashboard di Supabase** (da qui non si vede): Authentication → «Confirm email» acceso,
 accessi anonimi spenti, nessun altro fornitore acceso, Site URL e indirizzi di ritorno esatti, lunghezza e
