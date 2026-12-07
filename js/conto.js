@@ -51,6 +51,8 @@
   const oggiISO = () => new Date().toISOString().slice(0, 10);
   const pad = (n) => String(n).padStart(6, "0");
   const fmtData = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
+  // Delle recensioni degli altri il database dà solo il giorno (la mezzanotte, ora di Roma): si legge con quell'orario
+  const fmtGiorno = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Rome" });
   function errore(e) {
     const codice = (e && (e.code || e.error_code)) || "", testo = (e && (e.message || e.error_description)) || "";
     // Due casi, stessa risposta: il servizio email di prova scrive solo a chi gestisce il sito, e finché le iscrizioni
@@ -110,7 +112,7 @@
       if (io.profilo) await caricaPunteggio();
     }
     aggiornaHud();
-    if (SNS.accesso) SNS.accesso(!!io.profilo || io.guasto);   // elenco completo e mappa: solo a registrazione finita (se il profilo non si legge non si chiude fuori chi è entrato)
+    if (SNS.accesso) SNS.accesso(!!io.profilo || io.guasto, !!io.profilo);   // elenco completo e mappa: solo a registrazione finita (se il profilo non si legge non si chiude fuori chi è entrato)
     SNS.ridisegna();
     if (io.utente && !io.profilo && !io.guasto) apriPlayer();
   }
@@ -208,7 +210,7 @@
   // ---------- Recensioni pubbliche ----------
   function recensioneHtml(r) {
     return `<article class="rec say">
-      <header><b>${esc(r.nickname)}</b><span>${stelle(r.voto)} · ${fmtData.format(new Date(r.creata))}</span></header>
+      <header><b>${esc(r.nickname)}</b><span>${stelle(r.voto)} · ${fmtGiorno.format(new Date(r.creata))}</span></header>
       ${r.carattere ? `<p>${esc(r.carattere)}</p>` : ""}
       ${r.dritta ? `<p><span class="dritta">La dritta</span> ${esc(r.dritta)}</p>` : ""}
       ${r.etichette && r.etichette.length ? `<p class="etichette">${r.etichette.map((e) => `<span>${esc(e)}</span>`).join("")}</p>` : ""}
@@ -221,7 +223,7 @@
     if (!box.hidden) { box.hidden = true; bottone.setAttribute("aria-expanded", "false"); return; }
     box.hidden = false; bottone.setAttribute("aria-expanded", "true");
     box.innerHTML = `<small>Carico…</small>`;
-    const { data, error } = await sb.from("recensioni_pubbliche").select("id,voto,carattere,dritta,etichette,creata,nickname").eq("luogo", id).order("creata", { ascending: false }).limit(30);
+    const { data, error } = await sb.from("recensioni_pubbliche").select("id,voto,carattere,dritta,etichette,creata,nickname").eq("luogo", id).order("creata", { ascending: false }).order("id", { ascending: false }).limit(30);
     if (error) { box.innerHTML = `<small class="errore">${esc(errore(error))}</small>`; return; }
     box.innerHTML = `<small class="nota-verifica">Solo recensioni di chi ha fatto check-in qui.</small>` + data.map(recensioneHtml).join("");
   }

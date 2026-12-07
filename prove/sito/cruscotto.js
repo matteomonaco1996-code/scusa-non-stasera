@@ -35,6 +35,7 @@ const U = 'http://localhost:8765/statistiche.html';
     periodo: document.querySelector('#periodo').textContent, righeTab: document.querySelectorAll('#tab-visite tbody tr').length,
     comitive: { visibile: !document.querySelector('#s-comitive').hidden, numeri: [...document.querySelectorAll('#c-totali dd')].map((x) => x.textContent), nomi: [...document.querySelectorAll('#c-elenco li b')].map((x) => x.textContent), barre: document.querySelectorAll('#b-comitive .mon-barra').length, cancella: document.querySelectorAll('#c-elenco button').length },
     inviti: [...document.querySelectorAll('#b-inviti .mon-barra')].map((r) => [r.querySelector('.nome').textContent, r.querySelector('.val').textContent]),
+    muro: { visibile: !document.querySelector('#s-muro').hidden, barre: [...document.querySelectorAll('#b-muro .mon-barra')].map((r) => [r.querySelector('.nome').textContent, r.querySelector('.val').textContent]), quota: document.querySelector('#muro-quota').textContent },
     azioni: [...document.querySelectorAll('#b-azioni .mon-barra')].map((r) => [r.querySelector('.nome').textContent, r.querySelector('.val').textContent, r.querySelector('.pieno').style.width]),
     posizione: [...document.querySelectorAll('#b-posizione .mon-barra')].map((r) => [r.querySelector('.nome').textContent, r.querySelector('.val').textContent]),
     app: [...document.querySelectorAll('#b-app .mon-barra')].map((r) => [r.querySelector('.nome').textContent, r.querySelector('.val').textContent]),
@@ -54,10 +55,18 @@ const U = 'http://localhost:8765/statistiche.html';
   check('dentro un’app: aperture e com’è andata la posizione', s.app.length === 3 && s.app[0][0] === 'Aperture' && s.app.every((a) => /\d/.test(a[1])), s.app);
   check('comitive (esempio): 4 numeri, 6 barre, 3 nomi ognuno con «Cancella»', s.comitive.visibile && s.comitive.numeri.join() === '7,3,4,2' && s.comitive.barre === 6 && s.comitive.nomi.length === 3 && s.comitive.cancella === 3 && s.comitive.nomi[0] === 'I Supplì Volanti', s.comitive);
   check('inviti: 7 barre con i numeri (' + s.inviti.map((a) => a[0]).slice(0, 3).join(', ') + '…)', s.inviti.length === 7 && s.inviti[0][0] === '“Proponilo” aperto' && s.inviti.every((a) => /\d/.test(a[1])), s.inviti);
+  check('muro dell’accesso: due barre (visto, entrati) e la proporzione scritta in parole', s.muro.visibile && s.muro.barre.length === 2 && s.muro.barre[0][0] === 'Muro visto' && s.muro.barre[1][0] === 'Entrati dopo averlo visto' && s.muro.barre.every((a) => /\d/.test(a[1])) && /^Ogni 100 volte che il muro è stato visto, \d+ sono finite con un accesso\./.test(s.muro.quota), s.muro);
   check('fonti in ordine dal più grande, con la quota', s.fonti.length >= 3 && s.fonti.every((f) => /%/.test(f[1])), s.fonti);
   check('monete, mesi ed elenco donazioni', s.monete === 5 && s.mesi === 6 && s.elenco > 0, [s.monete, s.mesi, s.elenco]);
   check('telefono: niente scorrimento orizzontale, grafico largo quanto la scheda', !s.scorreOrizz && Math.abs(s.svgW - s.boxW) < 2, [s.scorreOrizz, s.svgW, s.boxW]);
   await p.screenshot({ path: out + '/mon-1-telefono.png', fullPage: true });
+  // senza muro (config.js senza «ospiti»), il riquadro del muro non compare e il resto resta
+  {
+    const senzaMuro = async (pp, cc) => { await cc.route('**/config.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/ospiti: \d+,/, 'ospiti: null,') }); }); };
+    const x = await apri({ ...devices['iPhone 13'] }, U + '?esempio', senzaMuro);
+    check('senza muro nel sito, il riquadro «Muro dell’accesso» non compare', await x.p.evaluate(() => !document.querySelector('#cruscotto').hidden && document.querySelector('#s-muro').hidden && !document.querySelector('#s-inviti, #b-inviti').closest('section').hidden) && x.err.length === 0, x.err);
+    await x.ctx.close();
+  }
   // periodo 7 e 90
   await p.click('[data-giorni="7"]'); await p.waitForTimeout(200);
   check('7 giorni: tutto si aggiorna insieme', await p.evaluate(() => document.querySelectorAll('#tab-visite tbody tr').length === 7 && document.querySelector('[data-giorni="7"]').getAttribute('aria-pressed') === 'true' && /7 giorni prima/.test(document.querySelector('.mon-numero .delta').textContent)));

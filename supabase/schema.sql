@@ -122,7 +122,8 @@ grant select on public.profili to authenticated;
 -- Alla registrazione il browser scrive solo questi campi: date, sospensione e prove del consenso le mette il database
 grant insert (id, nickname, in_classifica, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_testo)
   on public.profili to authenticated;
-grant update (nickname, in_classifica, ultimo_accesso, newsletter, newsletter_testo) on public.profili to authenticated;
+-- ultimo_accesso non è tra questi: lo aggiorna il database (mio_punteggio e fai_checkin), non il browser
+grant update (nickname, in_classifica, newsletter, newsletter_testo) on public.profili to authenticated;
 grant select on public.visite to authenticated;
 grant select on public.recensioni to authenticated;   -- si scrive e si cancella solo dalle funzioni qui sotto
 grant insert (recensione, segnalante, motivo, dettagli) on public.segnalazioni to authenticated;
@@ -151,8 +152,10 @@ create policy "segnalazioni: invio" on public.segnalazioni for insert to authent
 
 -- ---------- Viste pubbliche (solo ciò che è pensato per essere pubblico) ----------
 
+-- Della data si mostra solo il giorno (la mezzanotte di quel giorno, ora di Roma): a che ora è stata scritta una
+-- recensione non serve a chi legge, e direbbe a tutti quando l'autore era in quel posto.
 create or replace view public.recensioni_pubbliche as
-  select r.id, r.luogo, r.voto, r.carattere, r.dritta, r.etichette, r.creata, p.nickname
+  select r.id, r.luogo, r.voto, r.carattere, r.dritta, r.etichette, date_trunc('day', r.creata, 'Europe/Rome') as creata, p.nickname
   from public.recensioni r join public.profili p on p.id = r.utente
   where r.stato = 'pubblicata' and p.sospeso_dal is null;
 
@@ -198,10 +201,13 @@ returns integer language sql stable security definer set search_path = public as
 $$;
 
 create or replace function public.mio_punteggio()
-returns json language plpgsql stable security definer set search_path = public as $$
+returns json language plpgsql volatile security definer set search_path = public as $$
 declare u uuid := auth.uid(); p int;
 begin
   if u is null then raise exception 'Accesso richiesto'; end if;
+  -- Il sito chiama questa funzione ogni volta che si apre con l'accesso fatto: è il segno che l'account è usato,
+  -- anche senza check-in (serve alla pulizia degli account inattivi, in fondo a questo file).
+  update public.profili set ultimo_accesso = current_date where id = u and ultimo_accesso < current_date;
   p := public.calcola_punti(u);
   return json_build_object(
     'punti', p,
@@ -399,6 +405,7 @@ grant execute on function public.classifica() to anon, authenticated;
 
 -- ---------- Conservazione (attiva pg_cron in Database → Extensions, poi togli i commenti) ----------
 -- Account inattivi da 24 mesi e iscrizioni mai completate da 30 giorni vengono eliminati.
+-- «Inattivo» = da 24 mesi non apre il sito con l'accesso fatto e non fa check-in (profili.ultimo_accesso).
 -- select cron.schedule('pulizia-account', '17 4 * * 1', $$
 --   delete from auth.users u where
 --     exists (select 1 from public.profili p where p.id = u.id and p.ultimo_accesso < current_date - interval '24 months')

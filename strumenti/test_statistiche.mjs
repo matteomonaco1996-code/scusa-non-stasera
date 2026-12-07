@@ -55,6 +55,11 @@ check(r[0].n === 3, "la tabella dei contatori ha solo giorno, evento e numero: n
 console.log("Utente qualunque (con accesso, non amministratore)");
 await as(ALTRO);
 await db.exec(`select public.conta(array['gettone'])`); ok("può contare come tutti");
+// Il muro dell'accesso: quante volte è stato visto e quante volte, dopo, qualcuno è entrato
+await db.exec(`select public.conta(array['muro_visto'])`); await db.exec(`select public.conta(array['muro_visto'])`); await db.exec(`select public.conta(array['muro_entrato'])`);
+r = await totale();
+check(r.find((x) => x.evento === "muro_visto")?.n === 2 && r.find((x) => x.evento === "muro_entrato")?.n === 1, "i due contatori del muro dell'accesso sono ammessi", r);
+await as(ALTRO);
 r = await q(`select public.sono_admin() a`); check(r[0].a === false, "non è amministratore", r);
 await expectFail(`select public.statistiche(30)`, "non legge le statistiche");
 await expectFail(`select public.registra_donazione(current_date, 5)`, "non registra donazioni");
@@ -70,7 +75,7 @@ console.log("Chi gestisce il sito");
 await as(CAPO);
 r = await q(`select public.sono_admin() a`); check(r[0].a === true, "riconosciuto (anche se l'email ha maiuscole diverse)", r);
 r = (await q(`select public.statistiche(30) j`))[0].j;
-check(r.contatori.length === 3 && r.contatori.every((c) => c.g && c.e && c.n > 0) && Array.isArray(r.donazioni) && r.donazioni.length === 0 && /^\d{4}-\d\d-\d\d$/.test(r.oggi),
+check(r.contatori.length === 5 && r.contatori.every((c) => c.g && c.e && c.n > 0) && Array.isArray(r.donazioni) && r.donazioni.length === 0 && /^\d{4}-\d\d-\d\d$/.test(r.oggi),
   "legge i contatori: " + JSON.stringify(r.contatori), r);
 const id = (await q(`select public.registra_donazione(current_date, 5.005) id`))[0].id;
 await db.exec(`select public.registra_donazione(current_date - 1, 2)`);

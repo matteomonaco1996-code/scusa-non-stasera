@@ -237,8 +237,19 @@ Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso
   necessaria per la funzione principale del sito: è un punto da far leggere al legale (punto 7).
 - **Rischio da misurare**: elenco e mappa sono il cuore del sito. Dal 17 novembre al 6 dicembre i contatori
   segnano 617 aperture e 261 accettazioni dei termini: un altro passaggio obbligato (email, codice, nickname)
-  farà perdere altre persone, quante non si sa. Prima di aprirlo a tutti conviene aggiungere due contatori
-  («muro visto», «ACCEDI dal muro») e decidere guardando i numeri; `ospiti` si può anche alzare.
+  farà perdere altre persone, quante non si sa. Dal 7 dicembre 2026 ci sono due contatori per misurarlo, nel
+  riquadro «Muro dell'accesso» della pagina di monitoraggio: `muro_visto` (il riquadro del muro è arrivato
+  davvero sullo schermo: conta una volta per apertura del sito, e non quando la pagina viene ricaricata) e
+  `muro_entrato` (dopo averlo visto, in quella stessa apertura, l'accesso è andato a buon fine). Limiti da
+  tenere a mente prima di decidere sui numeri:
+  - contano aperture, non persone: chi vede il muro, chiude e torna un altro giorno a registrarsi fa due
+    «visto» e un «entrato»;
+  - non dicono *perché* uno non entra: se il muro respinge o se è la registrazione (email, codice, nickname)
+    a essere faticosa. Per distinguerli servirebbe un terzo contatore sul tasto ACCEDI: non c'è, si può aggiungere;
+  - finché gli account sono in prova (`?conto=prova`) i numeri sono quasi solo le prove di Matteo: diventano
+    utili da quando il muro lo vedono persone vere;
+  - sotto i 30 «visto» la pagina stessa avverte che la proporzione dice poco.
+  `ospiti` si può anche alzare.
 
 #### Novità per email (newsletter): la casella c'è, gli invii no (dal 6 dicembre 2026)
 
@@ -274,7 +285,9 @@ Se chi prova pensa che il gettone costi Coin, va cambiata una delle due parole.
 
 Quando la lista dei posti cambia, i posti nuovi vanno aggiunti anche al database, altrimenti lì il check-in
 risponde «Posto sconosciuto»: `python3 strumenti/luoghi_db.py` stampa l'SQL (non cancella mai un posto: porterebbe
-via visite e recensioni).
+via visite e recensioni). Dal 7 dicembre 2026 lo fa il giro del lunedì (l'attività programmata delle
+descrizioni), come ultimo passo, attraverso il collegamento a Supabase: se quel collegamento non risponde il
+passo viene saltato e lo scrive nel resoconto, e si recupera il lunedì dopo o a mano.
 
 Da ricordare:
 - i contatori contano le aperture, non le persone; chiunque potrebbe farli salire a mano: sono indicativi;
@@ -333,10 +346,17 @@ scadenza del codice, rotazione dei token.
 la CSP e la privacy); regole sui nickname (maiuscole e minuscole uguali, nomi riservati, pausa tra un cambio e
 l'altro); recensioni «verificate» finte fatte in serie con posizione falsa e indirizzi email usa e getta.
 
-**Piccolezze:** `ultimo_accesso` si aggiorna solo al check-in (la pulizia a 24 mesi cancellerebbe chi entra ma
-non fa check-in); `recensioni_pubbliche.creata` mostra anche l'ora, mentre la promessa è «solo il giorno»; nella
-CSP `https://*.supabase.co` può diventare l'indirizzo esatto del progetto; la protezione dalle password già
-rubate è spenta (forse serve un piano a pagamento: da verificare).
+**Piccolezze sistemate il 7 dicembre 2026:**
+- `ultimo_accesso` si aggiorna ogni volta che il sito si apre con l'accesso fatto, non più solo al check-in: lo
+  fa `mio_punteggio()` nel database; il browser non può più scriverlo. Così la pulizia a 24 mesi non cancellerà
+  chi entra senza fare check-in.
+- `recensioni_pubbliche.creata` mostra solo il giorno (la mezzanotte di quel giorno, ora di Roma), non l'ora.
+- Nella CSP di `index.html` e `statistiche.html` il sito può collegarsi solo all'indirizzo esatto del progetto
+  Supabase, lo stesso scritto in `config.js`. Se un giorno il progetto cambia vanno cambiati tutti e tre: la
+  prova `rete` si accorge se non coincidono.
+
+**Piccolezza rimasta:** la protezione dalle password già rubate è spenta (forse serve un piano a pagamento: da
+verificare).
 
 **Controllato, a posto:** regole e permessi su tutte le tabelle; Coin e recensioni non falsificabili chiamando
 il database a mano; funzioni con `search_path` fisso; nessuna SQL injection; le viste pubbliche non mostrano

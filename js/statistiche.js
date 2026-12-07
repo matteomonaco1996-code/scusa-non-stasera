@@ -41,6 +41,8 @@
   // Comitive: i tavoli di amici (solo se in config.js c'è  comitive: true)
   const COMITIVE_EV = [["comitiva_crea", "Comitive create"], ["comitiva_entra", "Persone che si sono sedute"], ["comitiva_invita", "Invito: invio toccato"],
     ["comitiva_aggiungi", "Posti messi in lista"], ["comitiva_voto", "Voti"], ["comitiva_fatto", "“Fatto!”"]];
+  // Il muro dell'accesso (solo con gli account accesi e  ospiti  in config.js): visto, e accesso fatto dopo averlo visto
+  const MURO = [["muro_visto", "Muro visto"], ["muro_entrato", "Entrati dopo averlo visto"]];
   const MONETE = [["dona_apri", "“Offri un caffè” aperto"], ["dona_1", "1 €"], ["dona_2", "2 €"], ["dona_5", "5 €"], ["dona_altro", "Altro"]];
 
   let sb = null, esempio = false, giorni = 30;
@@ -75,6 +77,7 @@
         gettone: parte(0.45), portami: parte(0.3), vai: parte(0.27), maps: parte(0.12),
         invito_apri: parte(0.08), invito_manda: parte(0.05), invito_arriva: parte(0.04), invito_si: parte(0.02), invito_altro: parte(0.008), invito_no: parte(0.004), invito_risposta: parte(0.022),
         comitiva_crea: parte(0.006), comitiva_entra: parte(0.012), comitiva_invita: parte(0.01), comitiva_aggiungi: parte(0.03), comitiva_voto: parte(0.025), comitiva_fatto: parte(0.008), dona_apri: parte(0.02), dona_1: parte(0.012), dona_2: parte(0.008), dona_5: parte(0.004), dona_altro: parte(0.003) };
+      r.muro_visto = parte(0.35); r.muro_entrato = Math.min(r.muro_visto, parte(0.05));
       r.posizione_rifiutata = parte(0.04); r.posizione_bloccata = parte(0.05); r.posizione_persa = parte(0.01);
       r.posizione_no = r.posizione_rifiutata + r.posizione_bloccata + r.posizione_persa;
       r.app_visita = parte(0.3); r.app_posizione_si = Math.min(r.posizione_si, parte(0.04)); r.app_posizione_no = Math.min(r.posizione_no, parte(0.06));
@@ -221,6 +224,17 @@
       li.append(el("span", "", fmtLungo.format(data(d.g))), el("b", "", fmtEuro.format(d.euro)), togli);
       elenco.append(li);
     }
+  }
+  // Il muro dell'accesso fa entrare o fa scappare? Due numeri e la loro proporzione, con l'avviso quando i casi sono pochi
+  function disegnaMuro(dal, al) {
+    const acceso = !!C.conto && Number.isInteger(C.ospiti);
+    $("#s-muro").hidden = !acceso;
+    if (!acceso) return;
+    const visti = somma(["muro_visto"], dal, al), entrati = somma(["muro_entrato"], dal, al);
+    disegnaBarre($("#b-muro"), MURO.map(([e, nome]) => ({ nome, n: somma([e], dal, al) })), { fmt: (n) => fmtN.format(n), di: "" }, 0);
+    $("#muro-quota").textContent = !visti ? ""
+      : `Ogni 100 volte che il muro è stato visto, ${fmtN.format(Math.round(entrati / visti * 100))} sono finite con un accesso.`
+        + (visti < 30 ? " I casi sono ancora pochi: questa proporzione dice poco." : "");
   }
   // Comitive: i numeri che dicono se servono, e l'elenco dei nomi (testo libero) con il tasto per cancellarne una
   let comitive = null;
@@ -463,6 +477,7 @@
     const zone = [...perZona].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome, "it"));
     disegnaBarre($("#b-zone"), zone.slice(0, 25), { fmt: (n) => fmtN.format(n), di: "delle scelte", quotaInRiga: true }, zone.reduce((s, r) => s + r.n, 0));
     disegnaBarre($("#b-inviti"), INVITI.map(([e, nome]) => ({ nome, n: somma([e], dal, al) })), { fmt: (n) => fmtN.format(n), di: "" }, 0);
+    disegnaMuro(dal, al);
     disegnaComitive(dal, al);
     disegnaBarre($("#b-monete"), MONETE.map(([e, nome]) => ({ nome, n: somma([e], dal, al) })), { fmt: (n) => fmtN.format(n), di: "" }, 0);
     disegnaDonazioni(p);

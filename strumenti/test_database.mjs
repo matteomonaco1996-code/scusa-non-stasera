@@ -66,6 +66,14 @@ r = (await q(`select public.mio_punteggio() j`))[0].j.missioni;
 ok("missioni via mio_punteggio: " + r.filter(m => m.fatta).map(m => m.codice + "+" + m.bonus).join(", ") + " · da fare: " + r.filter(m => !m.fatta).length);
 r = await q(`select public.mio_punteggio() j`); ok("mio_punteggio: " + JSON.stringify(r[0].j).slice(0, 120));
 r = await q(`select * from public.recensioni_pubbliche`); r.length === 1 && r[0].nickname === "matteo" && !("utente" in r[0]) && r[0].dritta.startsWith("Carbonara") ? ok("recensione pubblica senza id utente, con com'è/dritta/etichette") : ko(JSON.stringify(r));
+r = await q(`select to_char(creata at time zone 'Europe/Rome', 'HH24:MI:SS') as ora, (creata at time zone 'Europe/Rome')::date = (now() at time zone 'Europe/Rome')::date as oggi from public.recensioni_pubbliche`);
+r[0].ora === "00:00:00" && r[0].oggi ? ok("recensione pubblica: della data si vede il giorno, non l'ora") : ko("la data pubblica di una recensione mostra anche l'ora → " + JSON.stringify(r));
+// «Attivo» è anche chi apre il sito con l'accesso fatto e non fa check-in: lo segna il database, non il browser
+await as("", "postgres"); await db.exec(`update public.profili set ultimo_accesso = current_date - 400 where id = '${A}'`); await as(A);
+await q(`select public.mio_punteggio()`);
+r = await q(`select ultimo_accesso = current_date as oggi from public.profili where id = '${A}'`);
+r[0].oggi ? ok("aprire il sito con l'accesso fatto segna l'account come usato oggi") : ko("mio_punteggio non aggiorna ultimo_accesso → " + JSON.stringify(r));
+await expectFail(`update public.profili set ultimo_accesso = current_date + 3650 where id = '${A}'`, "la data dell'ultimo uso non si scrive dal browser");
 r = await q(`select public.fai_checkin('17842119051975066523', 41.86491, 12.47174) j`);
 ok("secondo posto (altro quartiere) → punti " + r[0].j.punti);
 

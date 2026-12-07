@@ -36,6 +36,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const utente = () => ({ id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, email_confirmed_at: new Date().toISOString(), app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, identities: [], created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
   const sessione = () => ({ access_token: gettone(), token_type: 'bearer', expires_in: 3600, expires_at: adesso() + 3600, refresh_token: 'rinnovo', user: utente() });
   const eventi = [], chiamate = [], posta = [], rotto = { profili: false };
+  const quante = (e) => eventi.filter((x) => x === e).length;   // quante volte è stato contato un evento
   const finto = async (route) => {
     const q = route.request(), u = new URL(q.url()), via = u.pathname.replace(/\/+/g, '/'), m = q.method();
     let corpo = {}; try { corpo = JSON.parse(q.postData() || '{}'); } catch (e) { /* senza corpo */ }
@@ -136,6 +137,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   v = await vista(p);
   dico('…e la mappa è aperta, con i segnaposti', v.vistaMappa && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot, v);
   dico('nessun errore (senza ?conto=prova)', T.err.length === 0, T.err);
+  dico('…e il muro, che lì non esiste, non viene contato', !eventi.some((e) => /^muro_/.test(e)), eventi);
   await T.ctx.close();
 
   // ---------- 2) Con l'indirizzo di prova: accesso con il codice ----------
@@ -327,12 +329,15 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
   // ---------- 8) Il muro: elenco completo e mappa solo con l'accesso ----------
   console.log('Il muro: elenco completo e mappa solo con l’accesso');
-  T = await telefono(); p = T.p;
+  T = await telefono(); p = T.p; eventi.length = 0;
   await vai(p, BASE + '?conto=prova');
   await quartiere(p, 'Pantheon');
   v = await vista(p);
   dico(`senza accesso: 3 posti su ${v.tot}, poi «ALTRI ${v.tot - 3} POSTI DA SBLOCCARE … ACCEDI O REGISTRATI», e niente «Carica altri»`, v.ospite && v.schede === 3 && v.tot > 3 && new RegExp(`^ALTRI ${v.tot - 3} POSTI DA SBLOCCARE Entra con la tua email per vedere l’elenco completo e la mappa\\. È gratis e non serve una password\\. ACCEDI O REGISTRATI Senza account restano i primi 3 posti di ogni elenco e il gettone, che pesca in tutto l’elenco\\.$`).test(v.muro) && !v.altri, v);
-  await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
+  await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+  dico('il muro, quando arriva sullo schermo, viene contato come «visto»: una volta', quante('muro_visto') === 1 && quante('muro_entrato') === 0, eventi);
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+  dico('…e rivederlo nella stessa visita non lo conta di nuovo', quante('muro_visto') === 1, eventi);
   await p.screenshot({ path: FOTO + '/muro-1-elenco.png' });
   await p.click('#muro [data-accedi]'); await p.waitForTimeout(300);
   f = await finestra(p, '#player');
@@ -364,6 +369,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
   v = await vista(p); f = await finestra(p, '#player');
   dico('codice giusto ma registrazione non finita: il muro resta', f.aperta && /Ho almeno 14 anni/.test(f.testo) && v.ospite && v.schede === 3 && !!v.muro, { v, f });
+  dico('…e finché la registrazione non è finita non conta come «entrato»', quante('muro_entrato') === 0, eventi);
   await p.fill('#g-nick', 'ospite_prova'); await p.check('#g-eta'); await p.check('#g-termini'); await p.check('#g-news'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
   { const n = (await sql(`select newsletter, newsletter_testo, now() - newsletter_dal < interval '1 minute' as ora from public.profili where nickname = 'ospite_prova'`))[0];
     dico('registrandosi con la casella delle novità spuntata, il sì è nel database con data e frase', !!n && n.newsletter === true && n.ora === true && /^Voglio ricevere per email le novità di Ristomat/.test(n.newsletter_testo), n); }
@@ -371,6 +377,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   v = await vista(p);
   const attese = Math.min(v.tot, 30);
   dico(`registrato: il muro sparisce e l’elenco si apre (${attese} posti su ${v.tot})`, !v.ospite && v.schede === attese && !v.muro && v.altri === (v.tot > 30), v);
+  dico('registrato dopo aver visto il muro: contato come «entrato», una volta', quante('muro_visto') === 1 && quante('muro_entrato') === 1, eventi);
   await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(700);
   v = await vista(p);
   dico('…e la mappa si apre, con i segnaposti', v.vistaMappa && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot, v);
@@ -406,15 +413,19 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(500);
   v = await vista(p);
   dico('…e la mappa si richiude, senza segnaposti', v.muroMappa && v.ferma && v.segnaposti === 0, v);
+  await p.waitForTimeout(400);
+  dico('ricaricare, rientrare e uscire non gonfia i due contatori del muro: restano a uno', quante('muro_visto') === 1 && quante('muro_entrato') === 1, eventi);
   dico('nessun errore (muro)', T.err.length === 0, T.err);
   await T.ctx.close();
   await sql(`delete from public.profili`); await sql(`delete from auth.users`);
 
   // sul computer la mappa sta accanto all'elenco
-  T = await telefono({ viewport: { width: 1280, height: 800 } }); p = T.p;
+  T = await telefono({ viewport: { width: 1280, height: 800 } }); p = T.p; eventi.length = 0;
   await vai(p, BASE + '?conto=prova');
   await quartiere(p, 'Pantheon');
   v = await vista(p);
+  await p.waitForTimeout(400);
+  dico('sul computer il muro della mappa è subito sullo schermo: contato come «visto», una volta', quante('muro_visto') === 1 && quante('muro_entrato') === 0, eventi);
   dico('sul computer: 3 posti e il muro nell’elenco, «MAPPA CHIUSA» sopra la mappa lì accanto', v.ospite && v.schede === 3 && !!v.muro && v.muroMappa && v.copre === true && v.ferma && v.segnaposti === 0 && v.largo, v);
   dico('…e lo sfondo della mappa (600 KB) non viene scaricato per niente', !T.file.includes('roma.js'), T.file);
   await p.click('#cards .card h4 button'); await p.waitForTimeout(150);
@@ -429,12 +440,13 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   v = await vista(p);
   dico('entrando dal computer il muro cade e la mappa accanto si riempie da sola: segnaposti e sfondo', !v.ospite && !v.muro && v.schede === Math.min(v.tot, 30) && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot && T.file.includes('roma.js'), { v, file: T.file });
   await p.screenshot({ path: FOTO + '/muro-6-computer-aperta.png' });
+  dico('…e l’accesso dal computer è contato come «entrato», una volta', quante('muro_visto') === 1 && quante('muro_entrato') === 1, eventi);
   dico('nessun errore (computer)', T.err.length === 0, T.err);
   await T.ctx.close();
   await sql(`delete from public.profili`); await sql(`delete from auth.users`);
 
   // la libreria degli account non si scarica: nessuno potrebbe entrare, quindi niente muro
-  T = await telefono(); p = T.p;
+  T = await telefono(); p = T.p; eventi.length = 0;
   await p.route('**/vendor/supabase/supabase.js', (r) => r.abort());
   await vai(p, BASE + '?conto=prova');
   await quartiere(p, 'Pantheon');
@@ -442,6 +454,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('se la libreria degli account non si scarica il sito torna com’era: niente ACCEDI e niente muro', h.senza && h.visibili.length === 0 && !v.ospite && v.schede === Math.min(v.tot, 30) && !v.muro, { v, h });
   { const i = T.err.findIndex((e) => /Failed to load resource/.test(e)); if (i >= 0) T.err.splice(i, 1); }   // è la libreria bloccata apposta
   dico('nessun errore (senza libreria)', T.err.length === 0, T.err);
+  dico('…e il muro che sparisce per un guasto non viene contato come «entrato»', quante('muro_entrato') === 0, eventi);
   await T.ctx.close();
 
   // ---------- 9) Telefono stretto: niente esce dallo schermo ----------

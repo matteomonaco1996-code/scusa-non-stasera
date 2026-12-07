@@ -95,6 +95,9 @@
     try { fetch(indirizzo, { method: "POST", keepalive: true, headers: testa, body: JSON.stringify(corpo) }).catch(() => {}); } catch (e) { /* contare non deve mai rompere il gioco */ }
   }
   const conta = (...eventi) => mandaConteggio(CONTA_URL, { p_eventi: eventi });
+  // Una visita = un'apertura del sito. Ricaricare la pagina o tornare indietro non conta di nuovo.
+  const ARRIVO = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).type;
+  const VISITA_NUOVA = ARRIVO !== "reload" && ARRIVO !== "back_forward";
   // Quale quartiere o località viene scelto: un numero per giorno e per zona, niente su chi l'ha scelto
   // Il sito è aperto dentro il browser interno di un'app (Instagram, Facebook, TikTok…)? Lì la posizione spesso
   // non arriva. Serve solo ai contatori: quante aperture, e com'è andata la posizione. Non viene salvato quale app.
@@ -568,6 +571,24 @@
   // Mappa chiusa o aperta secondo l'accesso. Restituisce true se lo stato è appena cambiato.
   // Il riquadro «MAPPA DA SBLOCCARE» nasce qui la prima volta che serve, non in index.html: così non dipende da quale
   // copia della pagina il browser ha in memoria.
+  // Due numeri al giorno, come gli altri contatori: quante volte il muro è stato VISTO (almeno un terzo dentro lo
+  // schermo, senza finestre aperte sopra) e quante volte, dopo averlo visto, qualcuno è entrato. Niente su chi.
+  // Per ogni apertura del sito contano una volta sola; nel browser non si salva niente.
+  let muroVisto = false, muroEntrato = false, occhio = null;
+  const guardati = new Set();
+  function guardaMuro(el) {
+    if (muroVisto || !el || !("IntersectionObserver" in window)) return;
+    if (!occhio) occhio = new IntersectionObserver((voci) => {
+      if (muroVisto || !ospite() || !voci.some((v) => v.isIntersecting && v.intersectionRatio >= 0.3)) return;
+      if (document.querySelector("dialog[open]")) return;   // sotto una finestra (termini, invito…) non è «visto»: si riguarda quando si chiude
+      muroVisto = true; occhio.disconnect(); guardati.clear();
+      if (VISITA_NUOVA) conta("muro_visto");
+    }, { threshold: 0.3 });
+    for (const g of guardati) if (!g.isConnected) { occhio.unobserve(g); guardati.delete(g); }   // l'elenco viene ridisegnato: il muro di prima non c'è più
+    if (!guardati.has(el)) { guardati.add(el); occhio.observe(el); }
+  }
+  // Si chiude una finestra: se sotto c'era il muro, adesso si vede
+  document.addEventListener("close", () => { if (muroVisto || !occhio) return; for (const g of guardati) { occhio.unobserve(g); occhio.observe(g); } }, true);
   let muroSu = null, muroMappa = null;
   function applicaMuro() {
     const su = ospite();
@@ -583,6 +604,7 @@
       $(".map-col").appendChild(muroMappa);
     }
     if (muroMappa) muroMappa.hidden = !su;
+    if (su) guardaMuro(muroMappa);
     $("#mappa").inert = su;   // sotto il muro la mappa non si tocca e non prende il fuoco della tastiera
     return true;
   }
@@ -605,6 +627,7 @@
     if (chiusi > 0) h += muro(chiusi, vis.length);
     $("#cards").innerHTML = n ? h : `<div class="empty"><strong>Nessun posto</strong>${stato.voglia || stato.q ? "Con questi filtri qui non c’è niente." : "Cambia zona, oppure ricomincia da capo."}<div class="azioni">${stato.voglia || stato.q ? `<button class="btn" type="button" data-togli-filtri>TOGLI I FILTRI</button>` : ""}<button class="btn${stato.voglia || stato.q ? " alt" : ""}" type="button" data-restart>${svg("restart")}RESTART</button></div></div>`;
     intestazione(n, conta);
+    if (chiusi > 0) guardaMuro($("#muro"));
     // Sotto il campo di ricerca della pagina: i posti trovati stanno parecchio più giù, quindi lo si dice lì e si offre di andarci
     $("#q-esito").hidden = !stato.q;
     if (stato.q) { const parole = $("#q").value.trim(); $("#q-quanti").textContent = n ? `${n === 1 ? "1 posto" : n + " posti"} con «${parole}»` : `Nessun posto con «${parole}»: prova un’altra parola.`; $("#q-vai").hidden = !n; }
@@ -1406,8 +1429,12 @@
     visitati: new Set(),
     extraScheda: null,
     accedi: null,   // la mette conto.js: apre la finestra dell'accesso
-    // conto.js dice se chi guarda è entrato (accesso fatto e registrazione finita): da lì dipende il muro
-    accesso(si) { dentro = OSPITI === null || !!si; },
+    // conto.js dice se chi guarda è entrato (accesso fatto e registrazione finita): da lì dipende il muro.
+    // «vero» = è entrato davvero, con il suo profilo (non: account spenti o profilo che non si legge)
+    accesso(si, vero) {
+      dentro = OSPITI === null || !!si;
+      if (vero && muroVisto && !muroEntrato) { muroEntrato = true; conta("muro_entrato"); }
+    },
     ridisegna() {
       const m = stato.mostrati; disegnaLista(); if (m > PAGINA) { stato.mostrati = m; disegnaLista(); } disegnaOverworld();
       if (applicaMuro()) { mappa.aggiorna(perMappa(), true); if (!ospite() && (!mobile() || stato.vista === "mappa")) mappa.mostra(); } else mappa.ridisegna();
@@ -1607,10 +1634,8 @@
   aggiorna();
   if (COMITIVE) { const sc = document.createElement("script"); sc.src = "js/comitiva.js"; document.body.appendChild(sc); }
   if (!percorso.avvio()) accogli();   // se si riprende da dove si era, niente finestra in mezzo
-  // Una visita = un'apertura del sito. Ricaricare la pagina o tornare indietro non conta di nuovo.
-  const arrivo = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).type;
   // I due tasti d'apertura si fanno notare appena non c'è niente sopra: subito, o quando si chiude l'ultima finestra
   document.querySelectorAll("dialog").forEach((d) => d.addEventListener("close", () => setTimeout(() => invitaPartenza(true), 350)));
   setTimeout(invitaPartenza, 400);
-  if (arrivo !== "reload" && arrivo !== "back_forward") conta("visita", "da_" + provenienza(), ...(IN_APP ? ["app_visita"] : []));
+  if (VISITA_NUOVA) conta("visita", "da_" + provenienza(), ...(IN_APP ? ["app_visita"] : []));
 })();

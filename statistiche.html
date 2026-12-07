@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monitoraggio · Ristomat</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://swjaorxphkfigqwgonqq.supabase.co wss://swjaorxphkfigqwgonqq.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#691421">
@@ -124,6 +124,12 @@
     <section class="mon-scheda" aria-labelledby="t-inviti">
       <header><h2 id="t-inviti">Inviti</h2><p>“Proponilo”: posti proposti e risposte di chi riceve il link.</p></header>
       <div class="mon-barre" id="b-inviti"></div>
+    </section>
+
+    <section class="mon-scheda" id="s-muro" aria-labelledby="t-muro" hidden>
+      <header><h2 id="t-muro">Muro dell’accesso</h2><p>Chi non è entrato vede pochi posti e non la mappa. Qui: quante volte il riquadro «ACCEDI O REGISTRATI» è stato visto e quante volte, dopo averlo visto, qualcuno è entrato.</p></header>
+      <div class="mon-barre" id="b-muro"></div>
+      <p class="mon-nota" id="muro-quota"></p>
     </section>
 
     <section class="mon-scheda" id="s-comitive" aria-labelledby="t-comitive" hidden>

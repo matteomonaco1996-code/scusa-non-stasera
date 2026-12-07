@@ -57,6 +57,14 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
     dico(f + ': regola di sicurezza completa, niente codice dentro la pagina, niente file presi da altri siti', /default-src 'self'/.test(csp1) && /script-src '(self|none)'(;|$)/.test(csp1) && /object-src 'none'/.test(csp1) && /base-uri 'self'/.test(csp1) && !/unsafe-inline|unsafe-eval|\*\s|\s\*;/.test(csp1.replace(/https:\/\/\*\.[a-z.]+/g, '')) && inriga === 0 && risorse.length === 0 && /name="referrer" content="no-referrer"/.test(h), { csp1: csp1.slice(0, 200), inriga, risorse });
     dico(f + ': i link verso altri siti si aprono senza dare accesso alla pagina (' + [...h.matchAll(/<a\s[^>]*href="https?:/g)].length + ' link)', esterni.length === 0, esterni);
   }
+  // Le due pagine che parlano con il database possono collegarsi solo a QUEL database: l'indirizzo scritto in config.js
+  const db = new URL((fs.readFileSync(R + 'config.js', 'utf8').match(/supabaseUrl:\s*"([^"]+)"/) || [])[1] || 'https://manca.example').host;
+  for (const f of ['index.html', 'statistiche.html']) {
+    const c = ((fs.readFileSync(R + f, 'utf8').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '').match(/connect-src ([^;]+)/);
+    const ammessi = c ? c[1].trim().split(/\s+/).sort() : [];
+    dico(f + ': può collegarsi solo al sito stesso e al database di config.js (' + db + '), non a qualunque indirizzo supabase.co',
+      ammessi.join(' ') === ["'self'", 'https://' + db, 'wss://' + db].sort().join(' '), ammessi);
+  }
   const js = ['js/app.js', 'js/conto.js', 'js/comitiva.js', 'js/statistiche.js'].map((f) => [f, fs.readFileSync(R + f, 'utf8')]);
   const pericoli = js.flatMap(([f, t]) => [...t.matchAll(/\beval\(|new Function\(|document\.write\(|\.outerHTML\s*=|insertAdjacentHTML|setTimeout\(\s*["'`]|srcdoc|\.innerHTML\s*\+=/g)].map((m) => f + ': ' + t.slice(Math.max(0, m.index - 30), m.index + 40).replace(/\s+/g, ' ')));
   dico('nel codice non ci sono le costruzioni più rischiose (eval e simili)', pericoli.filter((x) => !/s\.outerHTML = svg\(/.test(x)).length === 0, pericoli);

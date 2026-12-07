@@ -133,7 +133,7 @@ prova del giro completo nel sito (accesso, registrazione, check-in, recensione, 
 | `index.html` | La pagina (solo HTML: niente script inline, per la Content Security Policy) |
 | `css/stile.css`, `js/app.js`, `js/conto.js` | Stile, gioco, account e Coin |
 | `js/comitiva.js`, `supabase/comitive.sql`, `img/facce/` | Comitive: tavoli di amici senza account (spente finché in `config.js` c’è `comitive: false`) |
-| `config.js` | Indirizzo e chiave pubblica di Supabase (vuoti = account disattivati), link per la moneta, inviti accesi o spenti (`inviti`) |
+| `config.js` | Indirizzo e chiave pubblica di Supabase (vuoti = account disattivati), link per la moneta, inviti accesi o spenti (`inviti`). L'indirizzo di Supabase è scritto anche nella riga `Content-Security-Policy` di `index.html` e `statistiche.html`: se cambia va cambiato in tutti e tre (lo controlla la prova `rete`) |
 | `privacy.html`, `termini.html` | Informativa privacy e termini d’uso (da completare con i tuoi dati) |
 | `supabase/schema.sql` | Tabelle, regole di sicurezza e funzioni del database |
 | `supabase/luoghi.sql` | Posti da caricare nel database (generato) |
@@ -169,7 +169,8 @@ Il workflow `.github/workflows/pubblica.yml` pubblica su GitHub Pages a ogni pus
 e ogni lunedì riscarica la lista da Google Maps: se è cambiata aggiorna `locali.js` e
 `supabase/luoghi.sql` e ripubblica. Con i segreti `SUPABASE_URL` e `SUPABASE_SERVICE_KEY`
 aggiorna anche i posti nel database. I segreti non sono impostati: i posti nuovi si aggiungono al database
-con `python3 strumenti/luoghi_db.py` (stampa l'SQL da eseguire; lo fa il giro del lunedì). Serve *Settings → Pages → Source: GitHub Actions*.
+con `python3 strumenti/luoghi_db.py` (stampa l'SQL da eseguire; dal 7 dicembre 2026 lo fa il giro del lunedì, come
+ultimo passo, e se il collegamento al database non risponde lo scrive nel resoconto). Serve *Settings → Pages → Source: GitHub Actions*.
 
 **Pagina non trovata** (`404.html`, dal 19 novembre 2026): a un indirizzo sbagliato il sito mostra una sua pagina con
 il modo di tornare al gioco. I suoi collegamenti partono dalla radice (`/css/stile.css`, `/`) perché compare a
@@ -236,6 +237,8 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   3 posti di ogni elenco e «MAPPA DA SBLOCCARE» al posto della mappa; gettone e inviti restano liberi. Senza la riga
   `ospiti` non c'è muro. Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
   Il codice è in `js/app.js` (cerca `OSPITI`); `js/conto.js` dice ad `app.js` chi è entrato con `SNS.accesso()`.
+  Due contatori anonimi dicono quanto pesa: `muro_visto` e `muro_entrato`, nel riquadro «Muro dell'accesso» della
+  pagina di monitoraggio (contano aperture, non persone: i limiti sono scritti in `LEGALE_E_SICUREZZA.md`).
 - **Per accenderlo**: progetto Supabase → SQL Editor → `schema.sql`, poi `statistiche.sql`, poi una riga con la
   propria email in `amministratori`; infine URL e chiave pubblica in `config.js`. `conto: false` tiene spenti
   account e Coin lasciando accesi i contatori (`conto: "prova"` li mostra solo con `?conto=prova`); `statistiche: false` fa il contrario.

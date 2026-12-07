@@ -70,7 +70,19 @@ ramo `main`: ogni push pubblica il sito).
   `elimina_donazione`, con la conferma di Matteo). È identica a quella di `statistiche.sql`; la chiama solo chi
   ha fatto l'accesso, e dentro c'è il controllo che sia un amministratore. Le donazioni già segnate non sono
   state toccate.
-- Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori.
+- **7 dicembre 2026: contatori del muro, giorno senza ora, «usato oggi», indirizzo esatto** (con il sì di Matteo).
+  Migrazione `contatori_muro`: `eventi_ammessi()` accetta `muro_visto` e `muro_entrato`. Migrazione
+  `giorno_recensioni_e_ultimo_uso`: `recensioni_pubbliche.creata` mostra solo il giorno (ora di Roma);
+  `mio_punteggio()` segna `ultimo_accesso` a ogni apertura con l'accesso fatto; tolto al browser il permesso di
+  scrivere `ultimo_accesso`. Dopo, il database vero coincideva con i file in tutti e dieci i gruppi di controllo.
+  Nel sito la CSP lascia collegare solo `swjaorxphkfigqwgonqq.supabase.co` (prima: qualunque `*.supabase.co`).
+- **7 dicembre 2026: i posti nel database li aggiorna il giro del lunedì.** L'attività programmata «Ristomat:
+  descrizioni del lunedì» ha un passo in più, l'ultimo: legge il commit dal commento di `public.luoghi`, lancia
+  `strumenti/luoghi_db.py` ed esegue l'SQL stampato (solo aggiunte e correzioni, mai cancellazioni). Quel giorno
+  la tabella era già allineata (727 posti).
+- Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
+  usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
+  lo aggiunge alla CSP solo nella copia locale usata dalle prove.
 
 ## Che cosa vuole Matteo, adesso
 
@@ -137,5 +149,7 @@ Un numero per giorno e per tipo di azione, senza cookie e senza dati personali: 
 apertura dei filtri (dal 19 novembre 2026), posizione concessa o negata (dal 19 novembre anche il perché:
 `posizione_rifiutata`, `posizione_bloccata`, `posizione_persa`), aperture dal browser interno di un'app
 (`app_visita`, `app_posizione_si`, `app_posizione_no`),
-«Portami lì», indicazioni aperte, «Apri su Maps», monete, inviti («Proponilo» e risposte). L'elenco completo è in
+«Portami lì», indicazioni aperte, «Apri su Maps», monete, inviti («Proponilo» e risposte), e dal 7 dicembre 2026
+il muro dell'accesso (`muro_visto`: il riquadro è arrivato sullo schermo; `muro_entrato`: dopo averlo visto,
+l'accesso è riuscito). L'elenco completo è in
 `eventi_ammessi()` dentro `supabase/statistiche.sql`. Chi ha acceso «non tracciare» nel browser non viene contato.
