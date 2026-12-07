@@ -143,6 +143,33 @@ cambiare. Senza questo passo nessun giocatore può registrarsi: il servizio emai
 agli indirizzi del gruppo di lavoro del progetto, circa due email all'ora, e Supabase stessa dice di non usarlo
 per un sito vero.
 
+**Fatto nella notte del 7 dicembre 2026 (da Matteo, guidato passo passo; orari UTC presi dai registri di Supabase):**
+
+- Fornitore: **Brevo**. Nell'informativa di Brevo la società è Sendinblue SAS, 17 rue Salneuve, 75017 Parigi;
+  l'accordo sul trattamento dei dati è l'Appendice 3 dei suoi termini d'uso (letto solo per estratti).
+- Dominio `ristomat.click` **autenticato** in Brevo. In Hostinger sono state aggiunte tre righe: TXT `@` con il
+  codice Brevo, CNAME `brevo1._domainkey` e CNAME `brevo2._domainkey`. La riga `_dmarc` c'era già e non è stata
+  toccata. Il «sottodominio personalizzato» proposto da Brevo non è stato configurato: è facoltativo.
+- Mittente `accesso@ristomat.click` creato; Brevo non ha chiesto di confermarlo, quindi quella casella non esiste
+  e non serve. Non è stata necessaria nessuna richiesta di attivazione degli invii (punto 3-bis).
+- In Brevo il «blocco degli indirizzi IP non autorizzati» per le chiavi SMTP è rimasto **spento di proposito**:
+  gli indirizzi dei server di Supabase non sono noti, e acceso fermerebbe i codici.
+- Supabase: servizio SMTP personalizzato salvato alle 02:17 (nei registri il limite passa da 2 email l'ora a 30);
+  modelli delle email salvati alle 02:36.
+- Prove: alle 02:20 la prima email è arrivata in posta in arrivo (ancora con il modello standard, cioè con un
+  link, che non serve al sito); alle 02:37–02:38 codice chiesto, ricevuto e accettato, con l'account di Matteo.
+- **Non ancora provato**: la prima iscrizione di una persona nuova (modello *Confirm signup*). Finché c'è la
+  regola `solo_amministratori` non si può: si prova il giorno dell'apertura (punto 8).
+- **Ancora da sistemare in Supabase**: Site URL e Redirect URLs (alla prova delle 02:20 il Site URL era ancora
+  quello di fabbrica, `http://localhost:3000`) e la scadenza del codice a 600 secondi (il testo dell'email dice
+  10 minuti). Alle 02:38 i registri mostrano un altro salvataggio di impostazioni, non si sa di che cosa.
+- **Limite noto**: Brevo aggiunge da sola a ogni email il tasto «Annulla iscrizione» (intestazione
+  List-Unsubscribe). Un utente del forum di Brevo riferisce che chi lo tocca smette di ricevere anche le email
+  di servizio; non è confermato da Brevo. Se un giocatore dice che il codice non gli arriva più, guardare per
+  primo l'elenco dei contatti bloccati in Brevo.
+
+La guida qui sotto resta per chi dovesse rifarlo.
+
 Fornitore proposto: **Brevo** (francese; dichiara dati conservati nell'Unione europea; piano gratuito da 300
 email al giorno; ha una guida ufficiale per Supabase). Il suo accordo sul trattamento dei dati va letto e
 accettato da Matteo: non è stato verificato. Le chiavi non si scrivono mai in chat né nel repository: le

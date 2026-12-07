@@ -205,8 +205,14 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 1. DPA di Supabase firmato (punto 3 della sezione 2).
 2. Un servizio email con server in UE (SMTP) configurato in Supabase, con il suo DPA, e il suo nome scritto in
    `privacy.html` (punti 1 e 6 della sezione 2). Senza, i codici di accesso non arrivano a nessuno tranne Matteo.
+   **Dal 7 dicembre 2026 il servizio c'è ed è Brevo**: dominio autenticato, invio configurato in Supabase, codice
+   ricevuto e accettato con l'account di Matteo (dettagli in `supabase/COLLEGARE.md`). Restano: il nome di Brevo
+   in `privacy.html` (si pubblica con la versione 1.6, il giorno dell'apertura) e la lettura del suo accordo sul
+   trattamento dei dati, compreso dove tiene i server: finora si è letto solo per estratti.
 3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
    Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
+   I modelli sono stati salvati il 7 dicembre 2026 e «Magic Link» è provato; «Confirm signup» si prova con la
+   prima iscrizione vera. Site URL e scadenza del codice non risultano ancora sistemati.
 4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`
 5. Pulizia automatica degli account inattivi (punto 7 della sezione 2). **Oggi nel database non è accesa**
    (`pg_cron` è disponibile ma spento, controllato il 7 dicembre 2026), mentre `privacy.html` la promette: va
@@ -260,7 +266,9 @@ automatico sui contenuti; nessuna etichetta «verificata» sulle recensioni; dat
 senza nulla nel browser e rispettosi di «non tracciare»; conservazione delle segnalazioni a 12 mesi.
 
 Restano aperti, in ordine di peso:
-1. **Fornitore email non ancora scelto**: va nominato nella privacy prima dell'apertura (punto 2 qui sopra).
+1. **Fornitore email scelto il 7 dicembre 2026: Brevo** (nella sua informativa: Sendinblue SAS, 17 rue Salneuve,
+   75017 Parigi). Va nominato nella privacy prima dell'apertura (punto 2 qui sopra). Brevo aggiunge da sola alle
+   email il tasto «Annulla iscrizione»: chi lo tocca potrebbe non ricevere più i codici (non confermato).
 2. **DPA di Supabase**: le fonti trovate non concordano su come si conclude (accettando i termini, oppure
    chiedendolo dalla dashboard). Matteo deve guardare nella dashboard, tra i documenti legali dell'organizzazione.
 3. **Chi è il gestore** (d.lgs. 70/2003 art. 7): i termini danno nome ed email, non un indirizzo. Per un sito
