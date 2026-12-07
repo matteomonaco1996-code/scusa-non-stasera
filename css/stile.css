@@ -554,9 +554,9 @@ dialog.premio { width: min(460px, calc(100vw - 32px)); text-align: center; }
 .premio-next span:first-child { display: block; font: 400 15px/1.2 var(--f-title); color: var(--pompei-txt); letter-spacing: .03em; }
 .premio-next b { font: 400 20px/1.2 var(--f-title); color: var(--ink); }
 .premio .conto-acts { justify-content: center; }
-.titolo-liv { display: grid; gap: 0; }
-.titolo-liv span { font: 400 16px/1.2 var(--f-title); color: var(--pompei-txt); letter-spacing: .03em; }
-.titolo-liv b { font: 400 34px/1.05 var(--f-title); color: var(--ocra); }
+.titolo-liv { display: grid; gap: 4px; }
+.titolo-liv span { font: 400 20px/1.2 var(--f-title); color: var(--pompei-txt); letter-spacing: .03em; }
+.titolo-liv b { font: 400 34px/1.05 var(--f-title); color: var(--ocra); overflow-wrap: anywhere; }
 .missione-next { background: var(--pozzo); padding: 10px 12px; display: grid; gap: 4px; box-shadow: inset 4px 0 0 var(--ocra); }
 .missione-next span { font: 400 15px/1.2 var(--f-title); color: var(--pompei-txt); }
 .missione-next b { font: 400 22px/1.1 var(--f-title); }

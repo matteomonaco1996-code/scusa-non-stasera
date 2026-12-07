@@ -403,7 +403,7 @@
         <ul>${nascoste.map((r) => `<li><button class="link" type="button" data-correggi="${esc(r.luogo)}">${esc(perId.get(r.luogo).n)}</button>: «${esc(r.motivo || "motivo non indicato")}»</li>`).join("")}</ul>
         <small>${nascoste.length === 1 ? "Gli altri non la vedono e non ti vale Coin. Tocca il nome per correggerla" : "Gli altri non le vedono e non ti valgono Coin. Tocca un nome per correggerla"}; se pensi che sia un errore, <a href="termini.html#segnalazioni">ecco come contestare</a>.</small></div>` : "");
     corpo.innerHTML = `${moderazione}
-      <p class="titolo-liv"><span>Livello ${p.livello}</span><b>${esc(titolo(p.livello))}</b></p>
+      <p class="titolo-liv"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
       <div class="punteggio"><div><b class="num">${p.punti}</b><span>Coin</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
       <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} Coin</small><div class="barra-liv"><i id="barra"></i></div></div>
       ${prossima ? `<div class="missione-next"><span>Prossima missione · +${bonus(prossima.c)}</span><b>${esc(prossima.t)}</b><small>${esc(prossima.d)} (${prossima.ora}/${prossima.n})</small>
