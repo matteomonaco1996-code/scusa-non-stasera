@@ -86,10 +86,13 @@ ramo `main`: ogni push pubblica il sito).
   e `profili.ultimo_checkin_luogo`; `fai_checkin` accetta entro 100 m (prima 150), chiede 10 minuti tra due posti
   diversi e rifiuta gli spostamenti sopra i 200 km/h in linea d'aria. In `moderazione.sql`: `moderazione()`
   restituisce anche `anomalie` (chi ha fatto 8 o più check-in in un giorno, o in 4 o più zone, negli ultimi 30
-  giorni). Migrazioni previste: `checkin_piu_stretto` (colonne e `fai_checkin`) e `moderazione_checkin_insoliti`.
-  **Stato: il sito e i file sono aggiornati, il database vero non ancora** (la migrazione chiede a Matteo una
-  conferma a schermo, che la notte del 7 non è arrivata). Finché non è applicata il database usa le regole di
-  prima (150 m, nessuna pausa) e l'elenco «Check-in insoliti» del pannello resta vuoto.
+  giorni). Applicate al database vero lo stesso giorno alle 13:28, ora di Roma, dopo la pubblicazione del sito:
+  migrazioni `checkin_piu_stretto` (colonne e `fai_checkin`) e `moderazione_checkin_insoliti`. Controllato dopo:
+  il database coincide con i file in tutti e dieci i gruppi di controllo, e c'è il legame nuovo
+  `profili_ultimo_checkin_luogo_fkey` (quel gruppo di controllo non guarda `profili`: verificato a parte).
+  Provato dal vivo con il profilo di Matteo, dentro un blocco che alla fine annulla tutto: a 122 m rifiutato;
+  sul posto accettato; secondo posto subito dopo «riprova tra 10 minuti»; dopo 11 minuti accettato; un posto di
+  Milano dopo 11 minuti «riprova tra 133 minuti». La prova non ha lasciato dati (1 visita prima e dopo).
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.
