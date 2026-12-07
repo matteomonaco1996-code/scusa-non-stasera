@@ -154,7 +154,12 @@ inserisce Matteo, a mano, nella dashboard di Supabase.
    dove è registrato il dominio. Non toccare le righe che ci sono già: servono al sito. La verifica può
    richiedere da pochi minuti a 48 ore.
 3. **Mittente.** Creare in Brevo un mittente sul dominio, per esempio `accesso@ristomat.click`, nome
-   «Ristomat». L'indirizzo scritto in Supabase deve essere identico a questo.
+   «Ristomat». L'indirizzo scritto in Supabase deve essere identico a questo. Non è stato possibile verificare
+   se Brevo, a dominio autenticato, chieda comunque di confermare il mittente con un'email mandata a
+   quell'indirizzo: se lo chiede, serve prima una casella o un inoltro su `ristomat.click` (da Hostinger).
+3-bis. **Attivazione degli invii.** Brevo dice che l'invio di email «transazionali» (i codici lo sono) va
+   attivato a parte: chi non ne ha mai mandate apre una richiesta all'assistenza dal proprio account. Può
+   volerci qualche giorno: conviene chiederla appena il dominio è autenticato.
 4. **Chiave.** In Brevo, Settings → SMTP & API → scheda SMTP → «Generate a new SMTP key». Si vede intera una
    volta sola. Serve la chiave SMTP, non la chiave API. Nella stessa scheda c'è il «Login» SMTP.
 5. **Supabase.** Dashboard → Authentication → Emails → SMTP Settings: attivare il servizio personalizzato e
@@ -163,8 +168,9 @@ inserisce Matteo, a mano, nella dashboard di Supabase.
    rompere i link di conferma.
 6. **Modelli.** Authentication → Emails → modelli *Magic Link* e *Confirm signup*: devono contenere il codice
    `{{ .Token }}` (testo proposto al punto 4 dei «Passi», qui sopra). Scadenza del codice: 10 minuti.
-7. **Limite di invii.** Con un servizio personalizzato Supabase parte da un limite basso di email all'ora
-   (Authentication → Rate Limits): va alzato a un numero adatto al giorno dell'apertura.
+7. **Limite di invii.** Con un servizio personalizzato Supabase parte da 30 email all'ora
+   (Authentication → Rate Limits): va alzato a un numero adatto al giorno dell'apertura, restando sotto le
+   300 al giorno del piano gratuito di Brevo.
 8. **Prova.** Con un'email che non è di Matteo e non è nel gruppo di lavoro: da `https://ristomat.click/?conto=prova`
    chiedere il codice, riceverlo, entrare. Prima va tolta la regola `solo_amministratori`, che oggi blocca ogni
    iscrizione che non sia di Matteo (Supabase chiede una conferma a Matteo). Da quel momento può iscriversi
