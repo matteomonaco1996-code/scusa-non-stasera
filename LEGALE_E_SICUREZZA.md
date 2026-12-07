@@ -208,16 +208,96 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
    Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
 4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`
-5. Pulizia automatica degli account inattivi (punto 7 della sezione 2).
+5. Pulizia automatica degli account inattivi (punto 7 della sezione 2). **Oggi nel database non è accesa**
+   (`pg_cron` è disponibile ma spento, controllato il 7 dicembre 2026), mentre `privacy.html` la promette: va
+   accesa il giorno dell'apertura. Il blocco in fondo a `schema.sql` è provato così com'è da
+   `strumenti/test_moderazione.mjs`; contiene cancellazioni, quindi Supabase chiederà una conferma a Matteo.
 6. Rimettere nella finestra delle donazioni la riga «non ricevi nulla in cambio, nemmeno Coin» (vedi «Donazioni», qui sopra).
 7. Una lettura di privacy e termini da parte di un legale: da quel momento si trattano dati di persone vere
-   (email, posti visitati, recensioni).
-8. Solo allora `conto: true`, e una nuova versione di privacy e termini con la data di apertura.
-9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): scriverlo in termini e privacy
-   prima di aprire, e ricordare che senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
+   (email, posti visitati, recensioni). **Il 7 dicembre 2026 Matteo ha scelto di procedere senza aspettarla**,
+   dopo la rilettura fatta con l'assistente («Revisione dei testi», qui sotto). Quella rilettura confronta i
+   testi con quello che il sito fa e con le norme note: non è un parere legale e non lo sostituisce. I punti
+   che solo un legale o un commercialista può chiudere sono elencati lì.
+8. Solo allora `conto: true`, e una nuova versione di privacy (1.6) e termini (1.2) con la data di apertura:
+   i testi sono già scritti in «Testi pronti per l'apertura», qui sotto. Cambiare versione vuol dire anche
+   `versioneTermini` e `versionePrivacy` in `config.js` e `'sns-termini', '1.1'` nelle prove (`prove/sito/*.js`).
+9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): va scritto in termini e privacy
+   (sono i testi del punto 8), e senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
    tutti davanti a tre posti e a una mappa chiusa.
 10. Dalla revisione di sicurezza del 6 dicembre 2026 (più sotto): provare l'iscrizione vera di un giocatore (un'email che non è di Matteo): deve arrivare il codice, deve
     entrare, e con una password inventata non deve entrare.
+
+#### Revisione dei testi (7 dicembre 2026)
+
+Rilettura di `termini.html` e `privacy.html` chiesta da Matteo prima dell'apertura, fatta dall'assistente
+confrontando riga per riga i testi con il codice e con il database vero. **Non è un parere legale.** Le norme
+sono citate per quello che si è potuto verificare in rete quel giorno o a memoria.
+
+Corretto subito (ritocchi, senza cambio di versione: per chi usa il sito oggi non cambia nulla):
+- **GitHub non è un «responsabile» con contratto.** La privacy lo metteva tra i fornitori «per nostro conto
+  (art. 28), con contratti». Per un account gratuito GitHub tratta i log dei visitatori come titolare, secondo la
+  propria informativa, e quei log Matteo non li vede. Ora è scritto così. (Supabase resta responsabile: vedi il DPA.)
+- **Memoria del browser.** Durante l'accesso la libreria degli account scrive, accanto a `sns-sessione`, tre
+  note tecniche (`sns-sessione-code-verifier` e simili) che l'informativa non elencava. Ora sono dichiarate.
+  Con «Esci» spariscono tutte (provato).
+- **Dati necessari e facoltativi** (art. 13.2.e GDPR): mancava la frase che dice quali dati servono per
+  l'account e quali no.
+- **Recensioni**: i termini ora dicono che la posizione la comunica il telefono e che il check-in è un controllo
+  ragionevole, non una garanzia (art. 22 c. 5-bis e art. 23 lett. bb-ter del Codice del consumo: non si può far
+  credere che le recensioni siano «verificate» più di quanto lo sono). La privacy dice che agli altri si mostra
+  il giorno, non l'ora.
+- **Segnalazioni** (art. 16 DSA): tra le cose da scrivere in una segnalazione via email c'è ora la dichiarazione
+  di buona fede. **Moderazione** (art. 14 DSA): scritti i soli limiti automatici che esistono (una recensione per
+  posto, 10 al giorno, lunghezza massima).
+- **Modifiche ai termini**: indicate le ragioni per cui possono cambiare (art. 33 c. 2 lett. m del Codice del consumo).
+- **Pulizia automatica**: corretta perché a chi gestisce il sito tolga, se inattivo, solo il profilo di gioco e
+  non l'accesso alla pagina di monitoraggio. Resta da accendere (punto 5 qui sopra).
+
+Controllato, coincide con quello che il sito fa: consensi separati alla registrazione (età e termini obbligatori,
+classifica e novità facoltativi e non spuntati); posizione del check-in non salvata; «Elimina account» cancella
+davvero tutto (e nel database vero chi esegue ha il permesso di farlo); esportazione dei dati; nessun filtro
+automatico sui contenuti; nessuna etichetta «verificata» sulle recensioni; database a Francoforte; contatori
+senza nulla nel browser e rispettosi di «non tracciare»; conservazione delle segnalazioni a 12 mesi.
+
+Restano aperti, in ordine di peso:
+1. **Fornitore email non ancora scelto**: va nominato nella privacy prima dell'apertura (punto 2 qui sopra).
+2. **DPA di Supabase**: le fonti trovate non concordano su come si conclude (accettando i termini, oppure
+   chiedendolo dalla dashboard). Matteo deve guardare nella dashboard, tra i documenti legali dell'organizzazione.
+3. **Chi è il gestore** (d.lgs. 70/2003 art. 7): i termini danno nome ed email, non un indirizzo. Per un sito
+   personale senza attività economica può bastare; con le donazioni è una zona grigia. Lo decide un legale.
+4. **Donazioni e fisco**: se diventano frequenti o di importo non modesto, serve un commercialista.
+5. **Età**: 14 anni dichiarati con una casella, senza verifica. È la prassi per un servizio così, non una garanzia.
+6. **«È gratis»**: regge finché i dati non vengono sfruttati commercialmente (niente pubblicità, niente
+   profilazione, niente cessione). Se un giorno cambia, cambia anche questa frase.
+7. Facoltativo, da decidere: un impegno di preavviso se il sito o gli account chiudono (per esempio 30 giorni,
+   per scaricare i propri dati). Oggi i termini non lo promettono.
+
+#### Testi pronti per l'apertura (da pubblicare lo stesso giorno di `conto: true`)
+
+**Termini, versione 1.2** («in vigore dal» = giorno dell'apertura; in testa: «Che cosa cambia: l'elenco completo
+e la mappa richiedono un account gratuito, punto 2»). Al punto 2, un capoverso in più:
+
+> **Che cosa vedi senza account.** Senza account puoi usare il gettone (un posto a caso), proporre un posto a
+> qualcuno e vedere i primi posti di ogni elenco. L'elenco completo e la mappa sono riservati a chi ha un
+> account: è gratuito e basta un'email.
+
+**Privacy, versione 1.6** (stessa data).
+
+- «In breve», prima riga, al posto di «Puoi usare il sito senza account…»:
+
+> Senza account puoi usare il gettone, gli inviti e vedere i primi posti di ogni elenco: in quel caso non
+> raccogliamo dati su di te, salvo i log tecnici del servizio che ospita il sito. Per l'elenco completo e la
+> mappa serve un account gratuito.
+
+- «Quali dati servono davvero», in coda:
+
+> Senza account restano il gettone, gli inviti e i primi posti di ogni elenco; l'elenco completo e la mappa
+> richiedono l'account, e quindi l'email.
+
+- «A chi affidiamo i dati», al posto della riga «Fornitore di posta elettronica … non sono ancora attivi»:
+  nome, sede e ruolo del fornitore scelto (responsabile del trattamento, con il suo accordo), e dove sono i server.
+
+Lo stesso giorno: punti 3, 4, 5 e 6 dell'elenco qui sopra, poi la prova del punto 10, e solo alla fine `conto: true`.
 
 #### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
 
@@ -233,7 +313,8 @@ Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso
   meglio un elenco aperto che un sito inutilizzabile.
 - **Termini e privacy, prima di accenderlo per tutti**: oggi la privacy dice «Puoi usare il sito senza account»
   e i termini non dicono che cosa è riservato a chi si registra. Con il muro va scritto che senza account si
-  usano il gettone e l'anteprima, e che elenco completo e mappa richiedono un account gratuito. L'email diventa
+  usano il gettone e l'anteprima, e che elenco completo e mappa richiedono un account gratuito (i testi sono
+  pronti qui sopra, in «Testi pronti per l'apertura»). L'email diventa
   necessaria per la funzione principale del sito: è un punto da far leggere al legale (punto 7).
 - **Rischio da misurare**: elenco e mappa sono il cuore del sito. Dal 17 novembre al 6 dicembre i contatori
   segnano 617 aperture e 261 accettazioni dei termini: un altro passaggio obbligato (email, codice, nickname)

@@ -404,12 +404,17 @@ grant execute on function public.mio_punteggio(), public.fai_checkin(text, doubl
 grant execute on function public.classifica() to anon, authenticated;
 
 -- ---------- Conservazione (attiva pg_cron in Database → Extensions, poi togli i commenti) ----------
--- Account inattivi da 24 mesi e iscrizioni mai completate da 30 giorni vengono eliminati.
+-- Account inattivi da 24 mesi e iscrizioni mai completate da 30 giorni vengono eliminati: lo promette privacy.html.
 -- «Inattivo» = da 24 mesi non apre il sito con l'accesso fatto e non fa check-in (profili.ultimo_accesso).
+-- Chi gestisce il sito (tabella amministratori, vedi statistiche.sql) non perde mai l'accesso alla pagina di
+-- monitoraggio: se il suo profilo di gioco è inattivo se ne va solo quello, come fa elimina_account().
+-- Le segnalazioni decise da più di 12 mesi si cancellano (lo fa già moderazione(), ma solo quando si apre il pannello).
+-- Il blocco è provato così com'è da strumenti/test_moderazione.mjs: se lo cambi, rilancia quella prova.
 -- select cron.schedule('pulizia-account', '17 4 * * 1', $$
 --   delete from auth.users u where
---     exists (select 1 from public.profili p where p.id = u.id and p.ultimo_accesso < current_date - interval '24 months')
---     or (not exists (select 1 from public.profili p where p.id = u.id) and u.created_at < now() - interval '30 days'
---         and not exists (select 1 from public.amministratori a where a.email = lower(u.email)));  -- chi gestisce il sito può non avere un profilo di gioco (vedi statistiche.sql)
+--     not exists (select 1 from public.amministratori a where a.email = lower(u.email))
+--     and (exists (select 1 from public.profili p where p.id = u.id and p.ultimo_accesso < current_date - interval '24 months')
+--          or (not exists (select 1 from public.profili p where p.id = u.id) and u.created_at < now() - interval '30 days'));
+--   delete from public.profili where ultimo_accesso < current_date - interval '24 months';
 --   delete from public.segnalazioni where gestita < now() - interval '12 months';
 -- $$);

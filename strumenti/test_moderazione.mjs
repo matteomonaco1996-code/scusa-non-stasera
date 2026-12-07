@@ -202,5 +202,46 @@ await radice();
 r = (await q(`select (select count(*) from public.segnalazioni)::int s, (select count(*) from public.recensioni)::int r, (select count(*) from public.profili)::int p`))[0];
 check(r.s === 0 && r.r === 0 && r.p === 0, "se l'autore elimina l'account spariscono recensioni e segnalazioni che lo riguardano", r);
 
+console.log("Pulizia automatica: il blocco in fondo a schema.sql, così com'è scritto");
+{
+  const m = schema.match(/-- select cron\.schedule\('pulizia-account', '[^']+', \$\$\n([\s\S]*?)\n-- \$\$\);/);
+  check(!!m, "il blocco della pulizia è in fondo a schema.sql");
+  const pulizia = m ? m[1].split("\n").map((riga) => riga.replace(/^-- ?/, "")).join("\n") : "select 1";
+  const V = (n) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
+  await radice();
+  await db.exec(`insert into auth.users (id, email, email_confirmed_at, created_at) values
+      ('${V(1)}', 'vecchio@example.org', now(), now() - interval '30 months'),
+      ('${V(2)}', 'recente@example.org', now(), now() - interval '30 months'),
+      ('${V(3)}', 'ameta@example.org', null, now() - interval '31 days'),
+      ('${V(4)}', 'fresco@example.org', null, now() - interval '29 days');
+    update auth.users set created_at = now() - interval '400 days' where id = '${CAPO}';
+    insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, ultimo_accesso) values
+      ('${V(1)}', 'vecchio', true, '1.5', '1.5', (current_date - interval '25 months')::date),
+      ('${V(2)}', 'recente', true, '1.5', '1.5', (current_date - interval '23 months')::date);
+    insert into public.visite (utente, luogo, giorno) values ('${V(1)}', '${X}', current_date - 800), ('${V(2)}', '${X}', current_date - 700);
+    insert into public.recensioni (utente, luogo, voto, carattere, dritta) values ('${V(1)}', '${X}', 2, 'Così così', 'Niente'), ('${V(2)}', '${X}', 4, 'Buono', 'Vai presto');`);
+  const rec = (await q(`select id from public.recensioni where utente = '${V(2)}'`))[0].id;
+  // la data della decisione si mette dopo: alla nascita di una segnalazione il database la azzera sempre
+  await db.exec(`insert into public.segnalazioni (recensione, segnalante, motivo) values (${rec}, null, 'spam'), (${rec}, null, 'falsa'), (${rec}, null, 'altro');
+    update public.segnalazioni set gestita = now() - interval '13 months', esito = 'mantenuta' where motivo = 'spam';
+    update public.segnalazioni set gestita = now() - interval '11 months', esito = 'mantenuta' where motivo = 'falsa';`);
+  const stato = async () => (await q(`select
+      (select string_agg(split_part(email, '@', 1), ',' order by email) from auth.users) as utenti,
+      (select string_agg(nickname, ',' order by nickname) from public.profili) as profili,
+      (select count(*)::int from public.visite) as visite, (select count(*)::int from public.recensioni) as recensioni,
+      (select string_agg(motivo, ',' order by motivo) from public.segnalazioni) as segnalazioni`))[0];
+  await db.exec(pulizia);
+  let dopo = await stato();
+  check(dopo.utenti === "capo,fresco,recente", "via chi non usa l'account da 24 mesi e chi non ha finito l'iscrizione da 30 giorni; restano gli altri", dopo);
+  check(dopo.profili === "recente" && dopo.visite === 1 && dopo.recensioni === 1, "con l'account inattivo se ne vanno profilo, visite e recensioni; quelli di chi è attivo restano", dopo);
+  check(dopo.segnalazioni === "altro,falsa", "via le segnalazioni decise da più di 12 mesi; restano le recenti e quelle ancora da decidere", dopo);
+  // chi gestisce il sito: anche con un profilo di gioco inattivo non perde l'accesso
+  await db.exec(`insert into public.profili (id, nickname, eta_confermata, termini_versione, privacy_versione, ultimo_accesso)
+    values ('${CAPO}', 'capo', true, '1.5', '1.5', (current_date - interval '25 months')::date)`);
+  await db.exec(pulizia); await db.exec(pulizia);
+  dopo = await stato();
+  check(dopo.utenti === "capo,fresco,recente" && dopo.profili === "recente", "a chi gestisce il sito la pulizia toglie il profilo di gioco inattivo, non l'accesso (e rifarla non cambia nulla)", dopo);
+}
+
 console.log(falliti ? `\n${falliti} controlli falliti` : "\nTutto a posto");
 process.exitCode = falliti ? 1 : 0;
