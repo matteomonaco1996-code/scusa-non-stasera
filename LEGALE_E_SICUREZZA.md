@@ -318,15 +318,17 @@ Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso
   necessaria per la funzione principale del sito: è un punto da far leggere al legale (punto 7).
 - **Rischio da misurare**: elenco e mappa sono il cuore del sito. Dal 17 novembre al 6 dicembre i contatori
   segnano 617 aperture e 261 accettazioni dei termini: un altro passaggio obbligato (email, codice, nickname)
-  farà perdere altre persone, quante non si sa. Dal 7 dicembre 2026 ci sono due contatori per misurarlo, nel
+  farà perdere altre persone, quante non si sa. Dal 7 dicembre 2026 ci sono tre contatori per misurarlo, nel
   riquadro «Muro dell'accesso» della pagina di monitoraggio: `muro_visto` (il riquadro del muro è arrivato
-  davvero sullo schermo: conta una volta per apertura del sito, e non quando la pagina viene ricaricata) e
-  `muro_entrato` (dopo averlo visto, in quella stessa apertura, l'accesso è andato a buon fine). Limiti da
-  tenere a mente prima di decidere sui numeri:
+  davvero sullo schermo: conta una volta per apertura del sito, e non quando la pagina viene ricaricata),
+  `muro_accedi` (dopo averlo visto si è aperta la finestra per entrare, da qualunque tasto ACCEDI) e
+  `muro_entrato` (dopo averlo visto, in quella stessa apertura, l'accesso è andato a buon fine). Come leggerli:
+  se pochi aprono la finestra, è il muro che respinge; se molti la aprono e pochi entrano, è la registrazione
+  (email, codice, nickname) a essere faticosa. Limiti da tenere a mente prima di decidere sui numeri:
   - contano aperture, non persone: chi vede il muro, chiude e torna un altro giorno a registrarsi fa due
     «visto» e un «entrato»;
-  - non dicono *perché* uno non entra: se il muro respinge o se è la registrazione (email, codice, nickname)
-    a essere faticosa. Per distinguerli servirebbe un terzo contatore sul tasto ACCEDI: non c'è, si può aggiungere;
+  - chi va a prendere il codice nella posta e al ritorno trova la pagina ricaricata viene contato una volta
+    sola come «visto» e come «finestra aperta», ma l'accesso riuscito si conta lo stesso;
   - finché gli account sono in prova (`?conto=prova`) i numeri sono quasi solo le prove di Matteo: diventano
     utili da quando il muro lo vedono persone vere;
   - sotto i 30 «visto» la pagina stessa avverte che la proporzione dice poco.

@@ -237,7 +237,7 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   3 posti di ogni elenco e «MAPPA DA SBLOCCARE» al posto della mappa; gettone e inviti restano liberi. Senza la riga
   `ospiti` non c'è muro. Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
   Il codice è in `js/app.js` (cerca `OSPITI`); `js/conto.js` dice ad `app.js` chi è entrato con `SNS.accesso()`.
-  Due contatori anonimi dicono quanto pesa: `muro_visto` e `muro_entrato`, nel riquadro «Muro dell'accesso» della
+  Tre contatori anonimi dicono quanto pesa: `muro_visto`, `muro_accedi` e `muro_entrato`, nel riquadro «Muro dell'accesso» della
   pagina di monitoraggio (contano aperture, non persone: i limiti sono scritti in `LEGALE_E_SICUREZZA.md`).
 - **Per accenderlo**: progetto Supabase → SQL Editor → `schema.sql`, poi `statistiche.sql`, poi una riga con la
   propria email in `amministratori`; infine URL e chiave pubblica in `config.js`. `conto: false` tiene spenti

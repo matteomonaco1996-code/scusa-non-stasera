@@ -71,7 +71,8 @@ ramo `main`: ogni push pubblica il sito).
   ha fatto l'accesso, e dentro c'è il controllo che sia un amministratore. Le donazioni già segnate non sono
   state toccate.
 - **7 dicembre 2026: contatori del muro, giorno senza ora, «usato oggi», indirizzo esatto** (con il sì di Matteo).
-  Migrazione `contatori_muro`: `eventi_ammessi()` accetta `muro_visto` e `muro_entrato`. Migrazione
+  Migrazione `contatori_muro`: `eventi_ammessi()` accetta `muro_visto` e `muro_entrato` (poche ore dopo, con la
+  migrazione `contatore_muro_accedi`, anche `muro_accedi`: la finestra per entrare aperta dopo aver visto il muro). Migrazione
   `giorno_recensioni_e_ultimo_uso`: `recensioni_pubbliche.creata` mostra solo il giorno (ora di Roma);
   `mio_punteggio()` segna `ultimo_accesso` a ogni apertura con l'accesso fatto; tolto al browser il permesso di
   scrivere `ultimo_accesso`. Dopo, il database vero coincideva con i file in tutti e dieci i gruppi di controllo.
@@ -135,6 +136,42 @@ semplice, un passo alla volta.
    In `LEGALE_E_SICUREZZA.md` c'è anche l'elenco di ciò che Matteo deve fare lui (per esempio firmare il DPA di
    Supabase): ricordaglielo.
 
+## Servizio email per i codici di accesso (da fare prima di aprire gli account)
+
+Scritto il 7 dicembre 2026, con quello che si è potuto verificare in rete quel giorno: i nomi dei menu possono
+cambiare. Senza questo passo nessun giocatore può registrarsi: il servizio email incluso in Supabase manda solo
+agli indirizzi del gruppo di lavoro del progetto, circa due email all'ora, e Supabase stessa dice di non usarlo
+per un sito vero.
+
+Fornitore proposto: **Brevo** (francese; dichiara dati conservati nell'Unione europea; piano gratuito da 300
+email al giorno; ha una guida ufficiale per Supabase). Il suo accordo sul trattamento dei dati va letto e
+accettato da Matteo: non è stato verificato. Le chiavi non si scrivono mai in chat né nel repository: le
+inserisce Matteo, a mano, nella dashboard di Supabase.
+
+1. **Account.** Matteo crea un account su brevo.com.
+2. **Dominio.** In Brevo, impostazioni dei mittenti e dei domini: aggiungere `ristomat.click`. Brevo mostra
+   alcune righe DNS (un codice Brevo, la firma DKIM, la regola DMARC) da copiare nel pannello DNS di Hostinger,
+   dove è registrato il dominio. Non toccare le righe che ci sono già: servono al sito. La verifica può
+   richiedere da pochi minuti a 48 ore.
+3. **Mittente.** Creare in Brevo un mittente sul dominio, per esempio `accesso@ristomat.click`, nome
+   «Ristomat». L'indirizzo scritto in Supabase deve essere identico a questo.
+4. **Chiave.** In Brevo, Settings → SMTP & API → scheda SMTP → «Generate a new SMTP key». Si vede intera una
+   volta sola. Serve la chiave SMTP, non la chiave API. Nella stessa scheda c'è il «Login» SMTP.
+5. **Supabase.** Dashboard → Authentication → Emails → SMTP Settings: attivare il servizio personalizzato e
+   scrivere: host `smtp-relay.brevo.com`, porta `587`, utente = il Login SMTP di Brevo, password = la chiave
+   SMTP, mittente = quello del punto 3. In Brevo spegnere il tracciamento dei link per queste email: può
+   rompere i link di conferma.
+6. **Modelli.** Authentication → Emails → modelli *Magic Link* e *Confirm signup*: devono contenere il codice
+   `{{ .Token }}` (testo proposto al punto 4 dei «Passi», qui sopra). Scadenza del codice: 10 minuti.
+7. **Limite di invii.** Con un servizio personalizzato Supabase parte da un limite basso di email all'ora
+   (Authentication → Rate Limits): va alzato a un numero adatto al giorno dell'apertura.
+8. **Prova.** Con un'email che non è di Matteo e non è nel gruppo di lavoro: da `https://ristomat.click/?conto=prova`
+   chiedere il codice, riceverlo, entrare. Prima va tolta la regola `solo_amministratori`, che oggi blocca ogni
+   iscrizione che non sia di Matteo (Supabase chiede una conferma a Matteo). Da quel momento può iscriversi
+   chiunque conosca l'indirizzo di prova: per questo si fa lo stesso giorno dell'apertura, non prima.
+9. **Informativa.** Scrivere in `privacy.html` nome, sede e ruolo del fornitore (testi pronti in
+   `LEGALE_E_SICUREZZA.md`, «Testi pronti per l'apertura»).
+
 ## Che cosa NON fare
 
 - Non aprire a tutti gli account (`conto: true`) e non accendere le comitive (`comitive: true`): prima vanno fatti i
@@ -150,6 +187,6 @@ apertura dei filtri (dal 19 novembre 2026), posizione concessa o negata (dal 19 
 `posizione_rifiutata`, `posizione_bloccata`, `posizione_persa`), aperture dal browser interno di un'app
 (`app_visita`, `app_posizione_si`, `app_posizione_no`),
 «Portami lì», indicazioni aperte, «Apri su Maps», monete, inviti («Proponilo» e risposte), e dal 7 dicembre 2026
-il muro dell'accesso (`muro_visto`: il riquadro è arrivato sullo schermo; `muro_entrato`: dopo averlo visto,
-l'accesso è riuscito). L'elenco completo è in
+il muro dell'accesso (`muro_visto`: il riquadro è arrivato sullo schermo; `muro_accedi`: dopo averlo visto si è
+aperta la finestra per entrare; `muro_entrato`: dopo averlo visto, l'accesso è riuscito). L'elenco completo è in
 `eventi_ammessi()` dentro `supabase/statistiche.sql`. Chi ha acceso «non tracciare» nel browser non viene contato.

@@ -50,7 +50,7 @@ language sql immutable set search_path = '' as $$
     'start', 'posizione_si', 'posizione_no', 'posizione_bloccata', 'posizione_rifiutata', 'posizione_persa',
     'app_visita', 'app_posizione_si', 'app_posizione_no',
     'livello', 'powerup', 'filtri', 'gettone',
-    'muro_visto', 'muro_entrato',
+    'muro_visto', 'muro_accedi', 'muro_entrato',
     'portami', 'vai', 'maps',
     'dona_apri', 'dona_1', 'dona_2', 'dona_5', 'dona_altro',
     'invito_apri', 'invito_manda', 'invito_arriva', 'invito_si', 'invito_no', 'invito_altro', 'invito_risposta',

@@ -571,10 +571,11 @@
   // Mappa chiusa o aperta secondo l'accesso. Restituisce true se lo stato è appena cambiato.
   // Il riquadro «MAPPA DA SBLOCCARE» nasce qui la prima volta che serve, non in index.html: così non dipende da quale
   // copia della pagina il browser ha in memoria.
-  // Due numeri al giorno, come gli altri contatori: quante volte il muro è stato VISTO (almeno un terzo dentro lo
-  // schermo, senza finestre aperte sopra) e quante volte, dopo averlo visto, qualcuno è entrato. Niente su chi.
-  // Per ogni apertura del sito contano una volta sola; nel browser non si salva niente.
-  let muroVisto = false, muroEntrato = false, occhio = null;
+  // Tre numeri al giorno, come gli altri contatori: quante volte il muro è stato VISTO (almeno un terzo dentro lo
+  // schermo, senza finestre aperte sopra), quante volte dopo averlo visto si è aperta la finestra per entrare, e
+  // quante volte qualcuno è poi entrato. Niente su chi. Per ogni apertura del sito contano una volta sola; nel
+  // browser non si salva niente. Il secondo dice se chi non entra si ferma al muro o alla registrazione.
+  let muroVisto = false, muroAccedi = false, muroEntrato = false, occhio = null;
   const guardati = new Set();
   function guardaMuro(el) {
     if (muroVisto || !el || !("IntersectionObserver" in window)) return;
@@ -1435,6 +1436,8 @@
       dentro = OSPITI === null || !!si;
       if (vero && muroVisto && !muroEntrato) { muroEntrato = true; conta("muro_entrato"); }
     },
+    // conto.js avvisa quando si apre la finestra per entrare, da qualunque tasto ACCEDI: conta se prima si era visto il muro
+    accessoAperto() { if (muroVisto && !muroAccedi && ospite()) { muroAccedi = true; if (VISITA_NUOVA) conta("muro_accedi"); } },
     ridisegna() {
       const m = stato.mostrati; disegnaLista(); if (m > PAGINA) { stato.mostrati = m; disegnaLista(); } disegnaOverworld();
       if (applicaMuro()) { mappa.aggiorna(perMappa(), true); if (!ospite() && (!mobile() || stato.vista === "mappa")) mappa.mostra(); } else mappa.ridisegna();

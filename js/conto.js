@@ -315,7 +315,7 @@
   }
 
   // ---------- Player: accesso, registrazione, profilo ----------
-  function apriPlayer() { disegnaPlayer(); const d = $("#player"); if (!d.open) d.showModal(); }
+  function apriPlayer() { if (!io.utente && SNS.accessoAperto) SNS.accessoAperto(); disegnaPlayer(); const d = $("#player"); if (!d.open) d.showModal(); }
   SNS.accedi = apriPlayer;   // lo usa il muro di app.js («ACCEDI» in fondo all'elenco e sopra la mappa)
   function disegnaPlayer() {
     const corpo = $("#player-corpo");
