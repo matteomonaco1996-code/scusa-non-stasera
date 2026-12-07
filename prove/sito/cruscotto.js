@@ -99,7 +99,7 @@ const U = 'http://localhost:8765/statistiche.html';
     const testi = (sel) => [...document.querySelectorAll(sel + ' > li:not(.niente)')].map((li) => li.innerText.replace(/\s+/g, ' ').trim());
     const b = document.querySelector('#mod-fatto'), a = document.querySelector('#mod-avviso');
     return { visibile: !document.querySelector('#s-moderazione').hidden, avviso: a.hidden ? '' : a.textContent, titolo: document.querySelector('#mod-t-segnalazioni').textContent,
-      segnalazioni: testi('#mod-segnalazioni'), recenti: testi('#mod-recenti'), nascoste: testi('#mod-nascoste'), sospesi: testi('#mod-sospesi'),
+      segnalazioni: testi('#mod-segnalazioni'), recenti: testi('#mod-recenti'), nascoste: testi('#mod-nascoste'), sospesi: testi('#mod-sospesi'), anomalie: testi('#mod-anomalie'),
       vuoto: (document.querySelector('#mod-segnalazioni .niente') || {}).textContent || '',
       titoli: [...document.querySelectorAll('#s-moderazione summary')].map((x) => x.textContent),
       fatto: b.hidden ? '' : b.innerText.replace(/\s+/g, ' ').trim(), lettere: b.hidden ? [] : [...b.querySelectorAll('a')].map((x) => [x.textContent, decodeURIComponent(x.href)]),
@@ -109,9 +109,12 @@ const U = 'http://localhost:8765/statistiche.html';
   const chiusi = await p.evaluate(() => [...document.querySelectorAll('#s-moderazione details')].map((d) => d.open));
   await p.evaluate(() => { document.querySelectorAll('#s-moderazione details').forEach((d) => { d.open = true; }); });   // aperti, per leggerne il testo
   let m = await modera();
-  check('i tre elenchi sotto partono chiusi: in vista restano solo le segnalazioni da decidere', chiusi.length === 3 && chiusi.every((a) => !a), chiusi);
+  check('i quattro elenchi sotto partono chiusi: in vista restano solo le segnalazioni da decidere', chiusi.length === 4 && chiusi.every((a) => !a), chiusi);
   check('moderazione (esempio): avviso in cima «Ci sono 2 segnalazioni da decidere», e il riquadro con i quattro elenchi', m.visibile && /Ci sono 2 segnalazioni da decidere/.test(m.avviso) && /\(2\)/.test(m.titolo) && m.segnalazioni.length === 2
-    && m.titoli.join('|') === 'Ultime recensioni pubblicate (3)|Recensioni nascoste (1)|Account sospesi (1)', m);
+    && m.titoli.join('|') === 'Ultime recensioni pubblicate (3)|Recensioni nascoste (1)|Account sospesi (1)|Check-in insoliti (2)', m);
+  check('check-in insoliti: chi, quando e quanti; chi è già sospeso è segnato, gli altri si possono sospendere da lì', m.anomalie.length === 2 && /GiroVeloce/.test(m.anomalie[0]) && /11 check-in in 6 quartieri o località nello stesso giorno/.test(m.anomalie[0]) && /Sospendi l’account/.test(m.anomalie[0])
+    && /SpamBot99/.test(m.anomalie[1]) && /9 check-in in 2 quartieri o località/.test(m.anomalie[1]) && /Account sospeso/.test(m.anomalie[1]) && !/Sospendi l’account/.test(m.anomalie[1])
+    && /Non è una prova che abbia barato/.test(await p.evaluate(() => document.querySelector('#mod-d-anomalie').innerText)), m.anomalie);
   check('ogni segnalazione dice posto, autore, perché è stata segnalata e da chi, e che cosa c’è scritto', /Da Enzo al 29 di SorPolpetta/.test(m.segnalazioni[0]) && /come «offensiva o discriminatoria» da Gaia: Accusa una persona per nome/.test(m.segnalazioni[0])
     && /Il cameriere Mario è un truffatore/.test(m.segnalazioni[0]) && /Nascondi/.test(m.segnalazioni[0]) && /Lascia com’è/.test(m.segnalazioni[0]) && /Sospendi l’autore/.test(m.segnalazioni[0]) && /Cancellata e riscritta dopo la segnalazione/.test(m.segnalazioni[1]), m.segnalazioni);
   check('una recensione nascosta che l’autore ha cambiato dopo è segnata «da ricontrollare»; un account sospeso dice da quando e perché', /Roscioli di Fra/.test(m.nascoste[0]) && /L’autore l’ha cambiata dopo: da ricontrollare/.test(m.nascoste[0])
@@ -157,6 +160,14 @@ const U = 'http://localhost:8765/statistiche.html';
   await p.locator('#mod-nascoste > li', { hasText: 'Roscioli' }).locator('button', { hasText: 'Ripristina' }).click(); await p.waitForTimeout(250);
   m = await modera();
   check('«Ripristina»: la recensione torna tra le ultime pubblicate', m.titoli[1] === 'Recensioni nascoste (1)' && m.titoli[0] === 'Ultime recensioni pubblicate (2)' && /Roscioli/.test(m.recenti[0]) && /di nuovo visibile/.test(m.fatto), [m.titoli, m.fatto]);
+  // sospendere dall'elenco dei check-in insoliti: il motivo proposto è già quello giusto
+  const giro = p.locator('#mod-anomalie > li', { hasText: 'GiroVeloce' });
+  await giro.locator('button.link', { hasText: 'Sospendi l’account' }).click(); await p.waitForTimeout(150);
+  const proposto = await giro.locator('form:not([hidden]) select').inputValue();
+  await giro.locator('form:not([hidden]) button[type=submit]').click(); await p.waitForTimeout(250);
+  m = await modera();
+  check('check-in insoliti → «Sospendi l’account»: motivo già proposto, l’account entra tra i sospesi e l’elenco lo segna', /Posizione falsificata/.test(proposto) && m.titoli[2] === 'Account sospesi (2)' && /GiroVeloce/.test(m.sospesi[0]) && /Posizione falsificata/.test(m.sospesi[0])
+    && /l’account di GiroVeloce è sospeso/.test(m.fatto) && m.lettere.length === 1 && /^mailto:giro@example\.com/.test(m.lettere[0][1]) && /Account sospeso/.test(m.anomalie[0]) && /Sospendi l’account/.test(m.anomalie[1]), [proposto, m.titoli, m.fatto, m.anomalie]);
   check('telefono: la moderazione non fa scorrere la pagina di lato', m.largo, m.largo);
   await p.locator('#s-moderazione').scrollIntoViewIfNeeded();
   await p.screenshot({ path: out + '/mon-8-moderazione-dopo.png' });

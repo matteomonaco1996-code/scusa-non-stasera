@@ -23,7 +23,8 @@
 - `referrer` disattivato; link esterni con `noopener noreferrer`; tutto il testo degli utenti è “escaped”.
 - Database con Row Level Security su ogni tabella, permessi revocati e riaperti uno per uno:
   ognuno legge solo i propri dati; punti e visite si scrivono **solo** tramite funzioni del server,
-  che verificano distanza (≤ 150 m), limiti (15 check-in e 10 recensioni al giorno) e regole.
+  che verificano distanza (≤ 100 m), limiti (15 check-in e 10 recensioni al giorno, 10 minuti di pausa tra due
+  check-in in posti diversi, nessuno spostamento sopra i 200 km/h, in linea d'aria, tra un posto e il successivo) e regole.
 - Recensioni possibili solo dopo un check-in nel posto; lunghezza massima 600 caratteri.
 - Nickname validati (3–20 caratteri sicuri); niente password (accesso con codice monouso).
 - La chiave nel browser è quella pubblica (`anon`): senza le regole del database non apre nulla.
@@ -428,6 +429,39 @@ Supabase. La nota di `COLLEGARE.md` sulla password dimenticata non dice più di 
   c'è un elenco «le mie segnalazioni».
 - Le email di autore e segnalante compaiono solo nei link «Scrivi…» del pannello, mai in pagina.
 - Le segnalazioni decise da più di 12 mesi si cancellano ogni volta che si apre il pannello.
+
+**Come si verifica un check-in, e fin dove (regole strette il 7 dicembre 2026, su richiesta di Matteo):**
+
+- Il telefono dice dove si trova; la distanza dal posto la calcola il database, non il sito: vale entro **100 m**
+  (prima 150). La posizione non viene salvata. Restano i limiti di prima: 15 check-in al giorno, una visita per
+  posto al giorno.
+- **Pausa tra due posti diversi: 10 minuti.** In più deve essere passato il tempo che serve a coprire la distanza
+  tra i due posti a non più di **200 km/h in linea d'aria**. La soglia è alta apposta: nella lista ci sono città
+  collegate dall'alta velocità (Roma, Firenze, Bologna, Milano, Napoli), e a 90 km/h, la prima idea, sarebbe stato
+  respinto chi viaggia davvero in treno. Quindi la regola della velocità ferma solo i salti da una città
+  all'altra; dentro una città il freno è la pausa.
+- Per far rispettare la pausa `profili` tiene ora e posto dell'**ultimo** check-in (`ultimo_checkin`,
+  `ultimo_checkin_luogo`): li scrive solo `fai_checkin`, e ogni check-in sostituisce il precedente. È scritto
+  nella privacy (tabella dei dati).
+- Nel riquadro «Moderazione» c'è l'elenco **«Check-in insoliti»**: chi, negli ultimi 30 giorni, ha fatto 8 o più
+  check-in in un giorno, o in 4 o più quartieri o località lo stesso giorno. È un segnale da guardare, non una prova.
+- **Limite da sapere:** la posizione la dichiara il telefono. Chi usa un'app che la falsifica passa il controllo
+  della distanza; queste regole rendono barare in serie più lento e più visibile, non impossibile. È uno dei
+  motivi per cui i Coin non valgono niente.
+
+**Foto dei giocatori: chieste da Matteo il 7 dicembre 2026, non fatte. Progetto a parte, tempi da decidere.**
+
+- Che cosa ha chiesto: foto **del cibo o del posto**, facoltative, oppure al posto della posizione quando il
+  telefono non la dà.
+- Una foto non può sostituire la posizione da sola: un sito non può obbligare a scattare sul momento (si carica
+  qualunque immagine, anche presa in rete), e nessun programma qui controlla che cosa c'è nella foto. Una foto
+  può valere come check-in solo dopo che Matteo l'ha guardata e approvata, una per una.
+- Che cosa comporta, prima di accenderle: spazio per le immagini (Supabase Storage, con i limiti del piano
+  gratuito) e CSP da aprire; controllo prima che una foto diventi pubblica (volti, minori, contenuti illeciti,
+  immagini altrui); togliere i dati nascosti nel file (luogo e ora dello scatto); termini (che cosa si può
+  caricare, licenza al sito, rimozione) e privacy (dato nuovo, conservazione, versione nuova); cancellazione
+  insieme all'account; segnalazione anche per le foto.
+- Proposta: dopo l'apertura degli account, non prima. Matteo non ha ancora detto quando.
 
 **Da controllare nella dashboard di Supabase** (da qui non si vede): Authentication → «Confirm email» acceso,
 accessi anonimi spenti, nessun altro fornitore acceso, Site URL e indirizzi di ritorno esatti, lunghezza e

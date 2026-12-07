@@ -188,7 +188,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await T.ctx.setGeolocation({ latitude: corsi.la + 0.01, longitude: corsi.lo });
   await k.locator('[data-checkin]').click(); await p.waitForTimeout(900);
   let toast = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
-  dico('da lontano il check-in non vale: «' + toast + '»', /Sei a \d+ m da qui: per il check-in serve essere entro 150 m/.test(toast) && (await sql(`select count(*)::int n from public.visite`))[0].n === 0, toast);
+  dico('da lontano il check-in non vale: «' + toast + '»', /Sei a \d+ m da qui: per il check-in serve essere entro 100 m/.test(toast) && (await sql(`select count(*)::int n from public.visite`))[0].n === 0, toast);
   // sul posto
   await T.ctx.setGeolocation({ latitude: corsi.la, longitude: corsi.lo });
   await k.locator('[data-checkin]').click(); await p.waitForTimeout(1100);
@@ -218,6 +218,16 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await k.locator('[data-leggi]').click(); await p.waitForTimeout(600);
   const letta = await k.locator('.recensioni').innerText();
   dico('la recensione si legge con il nickname, mai con l’email', /matteo_prova/.test(letta) && /rumorosa il giusto/.test(letta) && !letta.includes(EMAIL) && /Solo recensioni di chi ha fatto check-in qui/.test(letta), letta);
+
+  // ---------- 4-bis) La pausa tra due posti diversi ----------
+  const altro = await p.evaluate(() => { const x = window.RISTOMAT.find((x) => x.q === 'Pantheon' && x.n !== 'Enoteca Corsi'); return { n: x.n, la: x.la, lo: x.lo }; });
+  await T.ctx.setGeolocation({ latitude: altro.la, longitude: altro.lo });
+  await scheda(p, altro.n).locator('[data-checkin]').click(); await p.waitForTimeout(1100);
+  toast = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
+  dico('un altro posto subito dopo, anche se ci sei davvero: «' + toast + '»', /^Hai fatto check-in da poco in un altro posto: riprova tra (\d+ minuti|un minuto)$/.test(toast) && (await sql(`select count(*)::int n from public.visite`))[0].n === 1, { altro, toast });
+  const ultimo = (await sql(`select ultimo_checkin_luogo as dove, ultimo_checkin is not null as quando from public.profili`))[0];
+  dico('del check-in più recente il database ricorda il posto e l’ora, non dove eri tu', ultimo.dove === corsi.id && ultimo.quando, ultimo);
+  await T.ctx.setGeolocation({ latitude: corsi.la, longitude: corsi.lo });
 
   // ---------- 5) Il profilo ----------
   console.log('Il profilo');
@@ -306,7 +316,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('#f-rec [type=submit]'); await p.waitForTimeout(900);
   const sosp = await p.evaluate(() => { const e = document.querySelector('#r-err'); return e.hidden ? '' : e.textContent; });
   dico('da sospeso non si scrive: «' + sosp + '»', /Il tuo account è sospeso: non puoi scrivere recensioni/.test(sosp) && (await finestra(p, '#dlg-recensione')).aperta, sosp);
-  { const n = T.err.length; for (let i = n - 1; i >= 0; i--) if (/status of 400/.test(T.err[i])) T.err.splice(i, 1); dico('il rifiuto del database (400) è atteso, una volta sola', n - T.err.length === 1, T.err); }
+  { const n = T.err.length; for (let i = n - 1; i >= 0; i--) if (/status of 400/.test(T.err[i])) T.err.splice(i, 1); dico('i rifiuti del database (400) sono i due attesi: la pausa tra due check-in e la recensione da sospeso', n - T.err.length === 2, T.err); }
   await p.evaluate(() => document.querySelector('#dlg-recensione').close());
   await sql(`update public.profili set sospeso_dal = null, sospeso_motivo = null`);
   await vai(p, BASE + '?conto=prova');

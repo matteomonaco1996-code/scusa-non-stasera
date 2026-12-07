@@ -80,7 +80,16 @@ ramo `main`: ogni push pubblica il sito).
 - **7 dicembre 2026: i posti nel database li aggiorna il giro del lunedì.** L'attività programmata «Ristomat:
   descrizioni del lunedì» ha un passo in più, l'ultimo: legge il commit dal commento di `public.luoghi`, lancia
   `strumenti/luoghi_db.py` ed esegue l'SQL stampato (solo aggiunte e correzioni, mai cancellazioni). Quel giorno
-  la tabella era già allineata (727 posti).
+  la tabella era già allineata (727 posti). Il primo giro vero, la mattina dello stesso giorno, ha aggiunto 6
+  posti e ne ha corretti 11 (733 posti; tre usciti dalla lista restano nel database).
+- **7 dicembre 2026: check-in più stretto** (chiesto da Matteo). In `schema.sql`: colonne `profili.ultimo_checkin`
+  e `profili.ultimo_checkin_luogo`; `fai_checkin` accetta entro 100 m (prima 150), chiede 10 minuti tra due posti
+  diversi e rifiuta gli spostamenti sopra i 200 km/h in linea d'aria. In `moderazione.sql`: `moderazione()`
+  restituisce anche `anomalie` (chi ha fatto 8 o più check-in in un giorno, o in 4 o più zone, negli ultimi 30
+  giorni). Migrazioni previste: `checkin_piu_stretto` (colonne e `fai_checkin`) e `moderazione_checkin_insoliti`.
+  **Stato: il sito e i file sono aggiornati, il database vero non ancora** (la migrazione chiede a Matteo una
+  conferma a schermo, che la notte del 7 non è arrivata). Finché non è applicata il database usa le regole di
+  prima (150 m, nessuna pausa) e l'elenco «Check-in insoliti» del pannello resta vuoto.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.

@@ -60,6 +60,12 @@ create table if not exists public.visite (
   giorno  date not null default current_date,      -- solo il giorno, niente ora né posizione
   unique (utente, luogo, giorno)
 );
+
+-- Pausa tra i check-in. Del check-in più recente si ricordano l'ora e il posto (il posto, non la posizione della
+-- persona): serve a rifiutare i check-in a raffica e gli spostamenti impossibili. Si sovrascrive a ogni check-in
+-- nuovo; le visite continuano a conservare solo posto e giorno. Li scrive solo fai_checkin: il browser non può.
+alter table public.profili add column if not exists ultimo_checkin       timestamptz;
+alter table public.profili add column if not exists ultimo_checkin_luogo text references public.luoghi (id) on delete set null;
 create index if not exists visite_utente on public.visite (utente);
 
 create table if not exists public.recensioni (
@@ -232,16 +238,27 @@ $$;
 
 -- Check-in: il browser manda la posizione del momento; il server controlla la distanza
 -- dal posto e la scarta subito. Si salvano solo posto e giorno.
+-- La posizione la dichiara il telefono: è un controllo ragionevole, non una prova. Per rendere più scomodo
+-- barare ci sono, uguali per tutti: raggio di 100 m, 15 check-in al giorno, 10 minuti di pausa tra due posti
+-- diversi e nessuno spostamento più veloce di 200 km/h, in linea d'aria, tra un posto e il successivo. La soglia
+-- è alta apposta: in lista ci sono città collegate dall'alta velocità (Roma–Napoli, Roma–Firenze, Roma–Milano),
+-- e chi prende il treno davvero viaggia, da locale a locale, intorno ai 150 km/h. Ferma solo i salti da una
+-- città all'altra; dentro la stessa città il freno è la pausa.
 create or replace function public.fai_checkin(p_luogo text, p_lat double precision, p_lon double precision)
 returns json language plpgsql volatile security definer set search_path = public as $$
 declare
   u uuid := auth.uid();
+  io public.profili%rowtype;
   l public.luoghi%rowtype;
+  prima public.luoghi%rowtype;
   metri double precision;
+  minuti double precision;
+  attesa int;
   nuovo boolean;
 begin
   if u is null then raise exception 'Accesso richiesto'; end if;
-  if not exists (select 1 from public.profili where id = u) then raise exception 'Completa il profilo'; end if;
+  select * into io from public.profili where id = u;
+  if not found then raise exception 'Completa il profilo'; end if;
   if p_lat is null or p_lon is null or abs(p_lat) > 90 or abs(p_lon) > 180 then raise exception 'Posizione non valida'; end if;
   if (select count(*) from public.visite where utente = u and giorno = current_date) >= 15 then
     raise exception 'Hai già fatto 15 check-in oggi: riprova domani';
@@ -251,13 +268,32 @@ begin
   metri := 2 * 6371000 * asin(sqrt(
     power(sin(radians(p_lat - l.lat) / 2), 2) +
     cos(radians(l.lat)) * cos(radians(p_lat)) * power(sin(radians(p_lon - l.lon) / 2), 2)));
-  if metri > 150 then
+  if metri > 100 then
     return json_build_object('ok', false, 'metri', round(metri));
+  end if;
+  -- Pausa e spostamenti impossibili: valgono solo per un check-in che conterebbe (posto diverso dall'ultimo,
+  -- non già fatto oggi). Si misura da locale a locale, non dalla posizione della persona.
+  if io.ultimo_checkin is not null and io.ultimo_checkin_luogo is distinct from p_luogo
+     and not exists (select 1 from public.visite where utente = u and luogo = p_luogo and giorno = current_date) then
+    minuti := extract(epoch from (now() - io.ultimo_checkin)) / 60;
+    attesa := ceil(10 - minuti);
+    select * into prima from public.luoghi where id = io.ultimo_checkin_luogo;
+    if found then
+      attesa := greatest(attesa, ceil(2 * 6371 * asin(sqrt(
+        power(sin(radians(l.lat - prima.lat) / 2), 2) +
+        cos(radians(prima.lat)) * cos(radians(l.lat)) * power(sin(radians(l.lon - prima.lon) / 2), 2))) / (200.0 / 60) - minuti));
+    end if;
+    if attesa > 0 then
+      raise exception 'Hai fatto check-in da poco in un altro posto: riprova tra %', case when attesa = 1 then 'un minuto' else attesa || ' minuti' end;
+    end if;
   end if;
   insert into public.visite (utente, luogo, giorno) values (u, p_luogo, current_date)
     on conflict do nothing;
   get diagnostics nuovo = row_count;
-  update public.profili set ultimo_accesso = current_date where id = u;
+  update public.profili set ultimo_accesso = current_date,
+    ultimo_checkin = case when nuovo then now() else ultimo_checkin end,
+    ultimo_checkin_luogo = case when nuovo then p_luogo else ultimo_checkin_luogo end
+    where id = u;
   return json_build_object('ok', true, 'nuovo', nuovo, 'punti', public.calcola_punti(u));
 end $$;
 

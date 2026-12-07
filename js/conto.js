@@ -189,7 +189,7 @@
         zone: new Set([...SNS.visitati].map((v) => perId.get(v)).filter(Boolean).map((x) => x.q || x.c)) };
       const { data, error } = await sb.rpc("fai_checkin", { p_luogo: id, p_lat: pos.coords.latitude, p_lon: pos.coords.longitude });
       if (error) throw error;
-      if (!data.ok) { toast(`Sei a ${data.metri} m da qui: per il check-in serve essere entro 150 m.`); bottone.disabled = false; return; }
+      if (!data.ok) { toast(`Sei a ${data.metri} m da qui: per il check-in serve essere entro 100 m.`); bottone.disabled = false; return; }
       await caricaPunteggio();
       aggiornaHud(); SNS.ridisegna();
       const x = perId.get(id), totale = io.p.punti - prima.punti;
@@ -413,7 +413,8 @@
         return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">+${bonus(m.c)}</span></div><small>${esc(m.d)}</small><div class="barra-mis"><i data-perc="${ok ? 100 : Math.round(ora / m.n * 100)}"></i></div></li>`;
       }).join("")}</ul></details>
       <details><summary>Come si guadagnano i Coin</summary><ul class="regole">
-        <li>+10 al primo check-in in un posto (devi essere entro 150 m)</li>
+        <li>+10 al primo check-in in un posto (devi essere entro 100 m)</li>
+        <li>Tra due check-in in posti diversi devono passare almeno 10 minuti</li>
         <li>+2 per ogni nuova visita in un altro giorno (fino a 5 volte per posto)</li>
         <li>+20 per il primo posto in un quartiere o località nuovi</li>
         <li>+5 per una recensione, +10 se com’è e dritta arrivano a 80 caratteri</li>

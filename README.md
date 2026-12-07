@@ -100,7 +100,7 @@ primi 3 posti di ogni elenco e la mappa è chiusa (`ospiti: 3` in `config.js`).
 - **MAPPA DEI RISULTATI**: strade, Tevere e Aniene di Roma con dati OpenStreetMap ospitati sul sito
   (`mappa/roma.js`, generato da `strumenti/mappa_osm.py`): si vede sempre, senza chiamare server esterni.
   I nomi delle vie (CARTO) sono un’aggiunta facoltativa.
-- **PLAYER 1** (con account): accesso con codice via email, check-in entro 150 m dal posto,
+- **PLAYER 1** (con account): accesso con codice via email, check-in entro 100 m dal posto (con 10 minuti di pausa tra due posti diversi),
   missioni, livelli con titolo, classifica facoltativa, esportazione e cancellazione dei dati.
 - **Il percorso**: check-in → schermata premio con il dettaglio dei Coin, missioni compiute e
   “LEVEL UP!” → ogni tanto (al primo check-in, poi ogni 3 posti nuovi) l’invito a recensire.

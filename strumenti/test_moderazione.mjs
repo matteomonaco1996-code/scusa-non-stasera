@@ -38,7 +38,9 @@ const profilo = (id, nick) => `insert into public.profili (id, nickname, eta_con
 console.log("Si parte: un autore con due recensioni, una lettrice");
 await come(A); await db.exec(profilo(A, "autore"));
 await db.exec(`update public.profili set in_classifica = true where id = '${A}'`);
-await db.exec(`select public.fai_checkin('${X}', 41.91110, 12.45670)`); await db.exec(`select public.fai_checkin('${Y}', 41.86491, 12.47174)`);
+await db.exec(`select public.fai_checkin('${X}', 41.91110, 12.45670)`);
+await radice(); await db.exec(`update public.profili set ultimo_checkin = now() - interval '1 hour' where id = '${A}'`); await come(A);   // tra due posti diversi c'è una pausa
+await db.exec(`select public.fai_checkin('${Y}', 41.86491, 12.47174)`);
 await db.exec(`select public.scrivi_recensione('${X}', 1, 'Un posto di ladri', 'Il cameriere Mario è un truffatore', '{}')`);
 await db.exec(`select public.scrivi_recensione('${Y}', 5, 'Ottimo', 'Prendi il supplì', '{}')`);
 const puntiPrima = (await q(`select public.mio_punteggio() j`))[0].j.punti;
@@ -170,6 +172,35 @@ p = await pannello();
 check(p.sospesi.length === 1 && p.sospesi[0].nickname === "autore" && p.sospesi[0].email === "autore@example.org" && p.sospesi[0].recensioni === 2 && p.recenti.length === 0, "il pannello elenca l'account sospeso", p.sospesi);
 await capo(); await db.exec(`select public.sospendi_utente('${A}', false)`);
 check((await pubbliche()).length === 2 && (await pannello()).sospesi.length === 0, "riattivato: le recensioni tornano visibili");
+
+console.log("Check-in insoliti");
+{
+  // Le visite le scrive il database: qui si mettono a mano per costruire i casi
+  const C = "33333333-3333-3333-3333-333333333333", D = "44444444-4444-4444-4444-444444444444", E = "55555555-5555-5555-5555-555555555555";
+  await radice();
+  await db.exec(`insert into auth.users (id, email, created_at) values ('${C}', 'tanti@example.org', now()), ('${D}', 'giro@example.org', now()), ('${E}', 'normale@example.org', now())`);
+  for (const [id, nick] of [[C, "tanti"], [D, "giro"], [E, "normale"]]) { await come(id); await db.exec(profilo(id, nick)); }
+  await radice();
+  // «tanti»: 8 posti dello stesso quartiere, ieri. «giro»: 4 posti in 4 quartieri diversi, oggi. «normale»: 7 posti in 3 quartieri, oggi.
+  const zona = (await q(`select coalesce(quartiere, citta) z from public.luoghi group by 1 having count(*) >= 8 order by count(*) desc, 1 limit 1`))[0].z;
+  await db.exec(`insert into public.visite (utente, luogo, giorno) select '${C}', id, current_date - 1 from public.luoghi where coalesce(quartiere, citta) = '${zona.replace(/'/g, "''")}' order by id limit 8`);
+  await db.exec(`insert into public.visite (utente, luogo, giorno) select '${D}', min(id), current_date from public.luoghi group by coalesce(quartiere, citta) order by coalesce(quartiere, citta) limit 4`);
+  await db.exec(`insert into public.visite (utente, luogo, giorno) select '${E}', id, current_date from (select id, row_number() over (partition by coalesce(quartiere, citta) order by id) n, dense_rank() over (order by coalesce(quartiere, citta)) z from public.luoghi) x where z <= 3 and n <= 3 order by z, n limit 7`);
+  // vecchio di 31 giorni: non si guarda più
+  await db.exec(`insert into public.visite (utente, luogo, giorno) select '${E}', id, current_date - 31 from public.luoghi order by id limit 12`);
+  let an = (await pannello()).anomalie;
+  const di = (n) => an.filter((a) => a.nickname === n);
+  check(an.length === 2 && di("giro").length === 1 && di("giro")[0].checkin === 4 && di("giro")[0].zone === 4 && di("tanti").length === 1 && di("tanti")[0].checkin === 8 && di("tanti")[0].zone === 1,
+    "nel pannello: chi ha fatto 8 check-in in un giorno e chi ha toccato 4 quartieri in un giorno", an);
+  check(an[0].nickname === "giro" && an[0].email === "giro@example.org" && an[0].sospeso === false && /^\d{4}-\d{2}-\d{2}$/.test(an[0].giorno), "il più recente per primo, con l'email per scrivergli e il giorno", an[0]);
+  check(di("normale").length === 0, "7 check-in in 3 quartieri non sono insoliti, e quelli di più di 30 giorni fa non si guardano", an);
+  await capo(); await db.exec(`select public.sospendi_utente('${D}', true, 'Posizione falsificata o più account per fare Coin')`);
+  an = (await pannello()).anomalie;
+  check(an.find((a) => a.nickname === "giro").sospeso === true, "sospeso l'account, l'elenco lo dice", an);
+  await come(E);
+  await deveFallire(`select public.moderazione()`, "chi non gestisce il sito non vede l'elenco", /riservato/);
+  await radice(); await db.exec(`delete from auth.users where id in ('${C}', '${D}', '${E}')`);
+}
 
 console.log("Limiti e pulizia");
 await radice();

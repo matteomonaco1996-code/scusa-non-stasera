@@ -54,7 +54,18 @@ begin
                r.voto, r.carattere, r.dritta, r.etichette, coalesce(r.modificata, r.creata) as quando
         from public.recensioni r join public.profili p on p.id = r.utente join public.luoghi l on l.id = r.luogo
         where r.stato = 'pubblicata' and p.sospeso_dal is null
-        order by coalesce(r.modificata, r.creata) desc limit 30) x), '[]'::json)
+        order by coalesce(r.modificata, r.creata) desc limit 30) x), '[]'::json),
+    -- Check-in insoliti negli ultimi 30 giorni: 8 o più in un giorno, oppure in 4 o più quartieri (o località)
+    -- diversi lo stesso giorno. Non è una prova che qualcuno bari: è l'elenco di chi conviene guardare.
+    'anomalie', coalesce((select json_agg(x order by x.giorno desc, x.checkin desc) from (
+        select v.utente, p.nickname, u.email, p.sospeso_dal is not null as sospeso, v.giorno,
+               count(*)::int as checkin, count(distinct coalesce(l.quartiere, l.citta))::int as zone
+        from public.visite v join public.profili p on p.id = v.utente join auth.users u on u.id = v.utente
+        join public.luoghi l on l.id = v.luogo
+        where v.giorno >= current_date - 30
+        group by v.utente, p.nickname, u.email, p.sospeso_dal, v.giorno
+        having count(*) >= 8 or count(distinct coalesce(l.quartiere, l.citta)) >= 4
+        order by v.giorno desc, count(*) desc limit 50) x), '[]'::json)
   );
 end $$;
 

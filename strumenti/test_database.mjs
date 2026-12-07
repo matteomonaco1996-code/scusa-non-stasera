@@ -74,8 +74,45 @@ await q(`select public.mio_punteggio()`);
 r = await q(`select ultimo_accesso = current_date as oggi from public.profili where id = '${A}'`);
 r[0].oggi ? ok("aprire il sito con l'accesso fatto segna l'account come usato oggi") : ko("mio_punteggio non aggiorna ultimo_accesso → " + JSON.stringify(r));
 await expectFail(`update public.profili set ultimo_accesso = current_date + 3650 where id = '${A}'`, "la data dell'ultimo uso non si scrive dal browser");
-r = await q(`select public.fai_checkin('17842119051975066523', 41.86491, 12.47174) j`);
-ok("secondo posto (altro quartiere) → punti " + r[0].j.punti);
+// Regole più strette (7 dicembre 2026): 100 m, 10 minuti di pausa tra due posti diversi, niente spostamenti impossibili
+const COSETTA = '1630696637701112352', SECONDO = '17842119051975066523';
+const indietro = async (min) => { await as("", "postgres"); await db.exec(`update public.profili set ultimo_checkin = now() - interval '${min} minutes' where id = '${A}'`); await as(A); };
+const perche = async (sql) => { try { await db.query(sql); return ""; } catch (e) { return e.message; } };
+r = await q(`select lat, lon from public.luoghi where id = '${COSETTA}'`);
+r = await q(`select public.fai_checkin('${COSETTA}', ${r[0].lat + 0.00108}, ${r[0].lon}) j`);   // 120 m più a nord: con 150 m valeva
+r[0].j.ok === false && r[0].j.metri > 100 && r[0].j.metri < 150 ? ok("a " + r[0].j.metri + " m il check-in non vale: il raggio è 100 m") : ko("check-in a 120 m → " + JSON.stringify(r[0].j));
+let no = await perche(`select public.fai_checkin('${SECONDO}', 41.86491, 12.47174)`);
+/riprova tra 10 minuti/.test(no) ? ok("un altro posto subito dopo: «" + no + "»") : ko("pausa non rispettata → «" + no + "»");
+await indietro(9);
+no = await perche(`select public.fai_checkin('${SECONDO}', 41.86491, 12.47174)`);
+/riprova tra un minuto/.test(no) ? ok("dopo 9 minuti: «" + no + "»") : ko("pausa a 9 minuti → «" + no + "»");
+r = await q(`select id, lat, lon, km from (select l.id, l.lat, l.lon, 2 * 6371 * asin(sqrt(power(sin(radians(l.lat - c.lat) / 2), 2) + cos(radians(c.lat)) * cos(radians(l.lat)) * power(sin(radians(l.lon - c.lon) / 2), 2))) as km
+  from public.luoghi l, public.luoghi c where c.id = '${COSETTA}') x order by km desc limit 1`);
+const lontano = r[0];
+await indietro(11);
+no = await perche(`select public.fai_checkin('${lontano.id}', ${lontano.lat}, ${lontano.lon})`);
+r = await q(`select count(*)::int n from public.visite where luogo = '${lontano.id}'`);
+lontano.km > 40 && /riprova tra \d+ minuti/.test(no) && r[0].n === 0 ? ok(`un posto a ${Math.round(lontano.km)} km dopo 11 minuti, spostamento impossibile: «${no}»`) : ko(`spostamento impossibile accettato (${lontano.km} km) → «${no}»`);
+// Chi prende l'alta velocità non deve essere respinto: un posto tra 150 e 195 km, un'ora dopo (in treno, da locale a locale, si sta sui 150 km/h)
+r = await q(`select id, lat, lon, km from (select l.id, l.lat, l.lon, 2 * 6371 * asin(sqrt(power(sin(radians(l.lat - c.lat) / 2), 2) + cos(radians(c.lat)) * cos(radians(l.lat)) * power(sin(radians(l.lon - c.lon) / 2), 2))) as km
+  from public.luoghi l, public.luoghi c where c.id = '${COSETTA}') x where km between 150 and 195 order by km desc limit 1`);
+const treno = r[0];
+await indietro(60);
+await db.exec("begin");
+r = await q(`select public.fai_checkin('${treno.id}', ${treno.lat}, ${treno.lon}) j`);
+await db.exec("rollback");
+r[0].j.ok && r[0].j.nuovo ? ok(`un posto a ${Math.round(treno.km)} km un'ora dopo vale: è un viaggio in treno, non un trucco`) : ko("viaggio in treno respinto → " + JSON.stringify(r[0].j));
+await indietro(40);
+no = await perche(`select public.fai_checkin('${treno.id}', ${treno.lat}, ${treno.lon})`);
+/riprova tra \d+ minuti/.test(no) ? ok(`lo stesso posto dopo 40 minuti no: «${no}»`) : ko("spostamento a più di 200 km/h accettato → «" + no + "»");
+await indietro(11);
+await expectFail(`update public.profili set ultimo_checkin = null where id = '${A}'`, "l'ora dell'ultimo check-in non si scrive dal browser");
+r = await q(`select public.fai_checkin('${SECONDO}', 41.86491, 12.47174) j`);   // 11 minuti dopo, a circa 5 km: vale
+r[0].j.ok && r[0].j.nuovo ? ok("secondo posto (altro quartiere), passata la pausa → punti " + r[0].j.punti) : ko("secondo posto dopo la pausa → " + JSON.stringify(r[0].j));
+r = await q(`select ultimo_checkin_luogo as dove, now() - ultimo_checkin < interval '1 minute' as ora from public.profili where id = '${A}'`);
+r[0].dove === SECONDO && r[0].ora ? ok("dell'ultimo check-in restano ora e posto (il posto, non la posizione)") : ko("ultimo check-in → " + JSON.stringify(r));
+r = await q(`select public.fai_checkin('${SECONDO}', 41.86491, 12.47174) j`);
+r[0].j.ok && !r[0].j.nuovo ? ok("ripetere il check-in nello stesso posto non fa scattare la pausa") : ko("ripetizione → " + JSON.stringify(r[0].j));
 
 console.log("Utente B");
 await as(B);

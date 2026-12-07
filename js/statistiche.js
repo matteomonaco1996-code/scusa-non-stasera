@@ -373,10 +373,12 @@
     mod.sospesi.unshift({ ...u, dal: new Date().toISOString(), motivo, recensioni: mod.recenti.filter((r) => r.autore === u.utente).length });
     mod.recenti = mod.recenti.filter((r) => r.autore !== u.utente);
     for (const s of [...mod.segnalazioni, ...mod.nascoste]) if (s.autore === u.utente) s.autore_sospeso = true;
+    for (const a of mod.anomalie) if (a.utente === u.utente) a.sospeso = true;
   }).then((ok) => { if (ok) modFatto(`Fatto: l’account di ${u.nickname} è sospeso.`, [lettere.sospeso(u, motivo)]); });
   const riattiva = (u) => confirm(`Riattivo l’account di ${u.nickname}? Le sue recensioni tornano visibili.`) && decidi("sospendi_utente", { p_utente: u.utente, p_sospendi: false }, () => {
     mod.sospesi = mod.sospesi.filter((s) => s !== u);
     for (const s of [...mod.segnalazioni, ...mod.nascoste]) if (s.autore === u.utente) s.autore_sospeso = false;
+    for (const a of mod.anomalie) if (a.utente === u.utente) a.sospeso = false;
   }).then((ok) => { if (ok) modFatto(`Fatto: l’account di ${u.nickname} è di nuovo attivo.`, [lettere.riattivato(u)]); });
 
   // Una riga dell'elenco: di chi è, che cosa dice, e i pulsanti per decidere
@@ -415,6 +417,18 @@
     li.append(capo, el("p", "perche", `Sospeso il ${quando(u.dal)}. Motivo: «${u.motivo}»`), acts);
     return li;
   }
+  // Un giorno di check-in insoliti: chi, quando, quanti. Non è una prova: da qui si può solo sospendere, con il motivo
+  function rigaAnomalia(a) {
+    const li = el("li"), capo = el("div", "capo"), acts = el("div", "acts");
+    capo.append(el("b", "", a.nickname), el("span", "", fmtCorto.format(data(a.giorno))));
+    li.append(capo, el("p", "perche", `${a.checkin} check-in in ${a.zone === 1 ? "un quartiere" : `${a.zone} quartieri o località`} nello stesso giorno`));
+    if (a.sospeso) { li.append(el("span", "segno", "Account sospeso")); return li; }
+    const f = moduloMotivo(PERCHE_ACCOUNT, "Sospendi l’account", (m) => sospendi({ utente: a.utente, nickname: a.nickname, email: a.email }, m));
+    f.querySelector("select").value = PERCHE_ACCOUNT[1];
+    acts.append(bottone("link", "Sospendi l’account", () => { f.hidden = !f.hidden; if (!f.hidden) f.querySelector("select").focus(); }));
+    li.append(acts, f);
+    return li;
+  }
   function disegnaModerazione() {
     $("#s-moderazione").hidden = !mod;
     const n = mod ? mod.segnalazioni.length : 0;
@@ -426,15 +440,16 @@
     riempi("#mod-recenti", mod.recenti.map((x) => rigaRecensione(x, "recente")), "Ancora nessuna recensione.");
     riempi("#mod-nascoste", mod.nascoste.map((x) => rigaRecensione(x, "nascosta")), "Nessuna recensione nascosta.");
     riempi("#mod-sospesi", mod.sospesi.map(rigaSospeso), "Nessun account sospeso.");
+    riempi("#mod-anomalie", mod.anomalie.map(rigaAnomalia), "Niente di insolito negli ultimi 30 giorni.");
     $("#mod-t-segnalazioni").textContent = `Segnalazioni da decidere${mod.segnalazioni.length ? ` (${mod.segnalazioni.length})` : ""}`;
-    for (const [sel, nome, n] of [["#mod-d-recenti", "Ultime recensioni pubblicate", mod.recenti.length], ["#mod-d-nascoste", "Recensioni nascoste", mod.nascoste.length], ["#mod-d-sospesi", "Account sospesi", mod.sospesi.length]])
+    for (const [sel, nome, n] of [["#mod-d-recenti", "Ultime recensioni pubblicate", mod.recenti.length], ["#mod-d-nascoste", "Recensioni nascoste", mod.nascoste.length], ["#mod-d-sospesi", "Account sospesi", mod.sospesi.length], ["#mod-d-anomalie", "Check-in insoliti", mod.anomalie.length]])
       $(sel + " summary").textContent = `${nome} (${n})`;
   }
   async function caricaModerazione() {
     if (!C.conto) { mod = null; return; }
     const { data: j, error } = await sb.rpc("moderazione");
     // se la moderazione non è installata nel database, il riquadro non compare
-    mod = error || !j ? null : { segnalazioni: j.segnalazioni || [], recenti: j.recenti || [], nascoste: j.nascoste || [], sospesi: j.sospesi || [] };
+    mod = error || !j ? null : { segnalazioni: j.segnalazioni || [], recenti: j.recenti || [], nascoste: j.nascoste || [], sospesi: j.sospesi || [], anomalie: j.anomalie || [] };
   }
 
   async function togliDonazione(d) {
@@ -624,6 +639,8 @@
       nascoste: [{ recensione: 14, posto: "Roscioli", autore: "u-4", autore_nick: "Fra", autore_email: "fra@example.com", autore_sospeso: false, voto: 2, carattere: "Chiamate lo 06 000000 e chiedete di Luca", dritta: "", etichette: [],
         nascosta_il: fa(6), motivo: "Contiene dati personali di altre persone", cambiata: true }],
       sospesi: [{ utente: "u-5", nickname: "SpamBot99", email: "spam@example.com", dal: fa(10), motivo: "Pubblicità o spam ripetuti", recensioni: 7 }],
+      anomalie: [{ utente: "u-6", nickname: "GiroVeloce", email: "giro@example.com", sospeso: false, giorno: fa(1).slice(0, 10), checkin: 11, zone: 6 },
+        { utente: "u-5", nickname: "SpamBot99", email: "spam@example.com", sospeso: true, giorno: fa(12).slice(0, 10), checkin: 9, zone: 2 }],
     };
     mostraCruscotto();
   }
