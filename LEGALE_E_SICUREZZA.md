@@ -213,7 +213,9 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
    Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
    I modelli sono stati salvati il 7 dicembre 2026 e «Magic Link» è provato; «Confirm signup» si prova con la
-   prima iscrizione vera. Site URL e scadenza del codice non risultano ancora sistemati.
+   prima iscrizione vera. Il Site URL non risulta ancora sistemato (non blocca l'accesso con il codice). La
+   scadenza del codice Matteo ha deciso di lasciarla com'è (7 dicembre 2026): vale al massimo un'ora, vedi
+   `supabase/COLLEGARE.md`.
 4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`
 5. Pulizia automatica degli account inattivi (punto 7 della sezione 2). **Oggi nel database non è accesa**
    (`pg_cron` è disponibile ma spento, controllato il 7 dicembre 2026), mentre `privacy.html` la promette: va

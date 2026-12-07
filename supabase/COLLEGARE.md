@@ -173,8 +173,13 @@ per un sito vero.
 - **Non ancora provato**: la prima iscrizione di una persona nuova (modello *Confirm signup*). Finché c'è la
   regola `solo_amministratori` non si può: si prova il giorno dell'apertura (punto 8).
 - **Ancora da sistemare in Supabase**: Site URL e Redirect URLs (alla prova delle 02:20 il Site URL era ancora
-  quello di fabbrica, `http://localhost:3000`) e la scadenza del codice a 600 secondi (il testo dell'email dice
-  10 minuti). Alle 02:38 i registri mostrano un altro salvataggio di impostazioni, non si sa di che cosa.
+  quello di fabbrica, `http://localhost:3000`). Non blocca l'accesso con il codice, che alle 02:37 ha funzionato
+  lo stesso: conta solo per le email che contengono un link. Alle 02:38 i registri mostrano un altro salvataggio
+  di impostazioni, non si sa di che cosa.
+- **Scadenza del codice: Matteo ha deciso di lasciarla com'è** (7 dicembre 2026). Il valore da qui non si vede.
+  Tra gli avvisi di sicurezza di Supabase non c'è quello sulle scadenze oltre un'ora, quindi il codice vale al
+  massimo un'ora. Se non è 600 secondi, l'email dice «10 minuti» ma il codice vale di più: è un'imprecisione
+  del testo, non un rischio. Per farli coincidere si cambia il numero o la frase nell'email.
 - **Limite noto**: Brevo aggiunge da sola a ogni email il tasto «Annulla iscrizione» (intestazione
   List-Unsubscribe). Un utente del forum di Brevo riferisce che chi lo tocca smette di ricevere anche le email
   di servizio; non è confermato da Brevo. Se un giocatore dice che il codice non gli arriva più, guardare per
