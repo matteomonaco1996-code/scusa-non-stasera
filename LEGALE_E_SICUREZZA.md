@@ -274,6 +274,11 @@ Restano aperti, in ordine di peso:
    email il tasto «Annulla iscrizione»: chi lo tocca potrebbe non ricevere più i codici (non confermato).
 2. **DPA di Supabase**: le fonti trovate non concordano su come si conclude (accettando i termini, oppure
    chiedendolo dalla dashboard). Matteo deve guardare nella dashboard, tra i documenti legali dell'organizzazione.
+   Aggiornamento dell'8 dicembre 2026: dalla pagina pubblica `supabase.com/legal/dpa` Matteo non ha trovato come
+   chiederlo. La pagina giusta risulta essere quella dei documenti dell'organizzazione, nella dashboard
+   (`supabase.com/dashboard/org/<organizzazione>/documents`, sezione «Data Processing Addendum (DPA)»): lì si
+   chiede la copia da firmare, che arriva per email tramite PandaDoc. Ricavato dalla ricerca in rete e dal codice
+   della dashboard, non visto sullo schermo di Matteo: da confermare quando la apre.
 3. **Chi è il gestore** (d.lgs. 70/2003 art. 7): i termini danno nome ed email, non un indirizzo. Per un sito
    personale senza attività economica può bastare; con le donazioni è una zona grigia. Lo decide un legale.
 4. **Donazioni e fisco**: se diventano frequenti o di importo non modesto, serve un commercialista.
