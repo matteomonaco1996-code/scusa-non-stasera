@@ -111,6 +111,24 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   // Il sito con gli account spenti: in prova basta l'indirizzo senza ?conto=prova; aperti a tutti, si spegne config.js
   let spenti = false;
   const vaiSpento = async (p) => { spenti = !PROVA; try { await vai(p, BASE); } finally { spenti = false; } };
+  // Accessibilità (axe-core, le stesse regole di accesso.js) sui soli pezzi indicati: quella prova gira con gli account spenti e questi non li vede
+  const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const axe = async (p, dove) => { await p.evaluate(AXE); return p.evaluate(async (dove) => (await window.axe.run({ include: dove }, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } })).violations.map((v) => v.id + ' → ' + v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' :: ' + (n.failureSummary || '').replace(/\s+/g, ' ').slice(0, 160)).join(' | ')), dove); };
+  // axe qui non misura i contrasti (il fondo della pagina è a righe, e si astiene): si misurano a mano, testo contro il primo fondo pieno che ha dietro
+  const contrasti = (p, quali) => p.evaluate((quali) => {
+    const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+    const lum = (c) => { const v = c.slice(0, 3).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    return quali.map(([s, minimo]) => {
+      const e = document.querySelector(s); if (!e || !e.getClientRects().length) return { s, manca: true };
+      let f = e, fondo = null; while (f && !fondo) { const c = rgb(getComputedStyle(f).backgroundColor); if (c.length === 3 || c[3] > 0.99) fondo = c; f = f.parentElement; }
+      if (!fondo) return { s, senzaFondo: true };
+      let c = rgb(getComputedStyle(e).color); const op = parseFloat(getComputedStyle(e).opacity);
+      if (op < 1) c = c.slice(0, 3).map((x, i) => x * op + fondo[i] * (1 - op));
+      const a = lum(c), b = lum(fondo), r = Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 10) / 10;
+      return { s, r, minimo, ok: r >= minimo };
+    });
+  }, quali);
+  const leggibili = (x) => x.every((e) => e.ok), detti = (x) => x.map((e) => e.s + ' ' + (e.r || '—')).join(', ');
   const hud = (p) => p.evaluate(() => ({ senza: document.body.classList.contains('senza-conto'), visibili: [...document.querySelectorAll('.hud .solo-conto, #m-player')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), nick: document.querySelector('#nick').textContent, coin: document.querySelector('#punti').textContent }));
   const finestra = (p, id) => p.evaluate((id) => { const d = document.querySelector(id); return { aperta: d.open, testo: d.innerText.replace(/\s+/g, ' ').trim() }; }, id);
   const quartiere = async (p, nome) => { await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())); await p.click('#m-livelli'); await p.waitForTimeout(500); await p.evaluate((n) => document.querySelector(`button[data-livello="${n}"]`).click(), nome); await p.waitForTimeout(700); };
@@ -191,6 +209,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const pronto = await p.evaluate(() => { const d = document.querySelector('#dlg-premio').getBoundingClientRect(), u = [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().getBoundingClientRect(); return { su: Math.round(d.top), giu: Math.round(u.bottom), schermo: innerHeight }; });
   dico('…e sul telefono sta tutta nello schermo, pulsanti compresi', pronto.su >= 0 && pronto.giu <= pronto.schermo, pronto);
   await p.screenshot({ path: FOTO + '/coin-1b-pronto.png' });
+  let difetti = await axe(p, ['#dlg-premio']);
+  dico('accessibilità della finestra di benvenuto (axe: nomi, ruoli, struttura): nessun difetto', difetti.length === 0, difetti);
+  let cr = await contrasti(p, [['#dlg-premio .premio-guida', 4.5], ['#dlg-premio .premio-come', 4.5], ['#dlg-premio .premio-come b', 4.5], ['#dlg-premio .premio-righe span', 4.5], ['#dlg-premio .premio-righe b', 4.5], ['#dlg-premio .premio-totale span', 4.5], ['#dlg-premio .premio-totale b', 4.5]]);
+  dico('…e i suoi testi si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
   await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
   h = await hud(p);
   dico('in alto ora c’è il nickname con il livello, e il pulsante dice PLAYER', /^MATTEO_PROVA · LIV 1$/.test(h.nick) && h.visibili.includes('PLAYER') && h.coin === '000000', h);
@@ -203,6 +225,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('i Coin in alto: un pulsante con «COIN 000000» e «COME FUNZIONA», numero più grande e di un altro colore rispetto al nome, su una riga sua nel telefono',
     conta.pulsante && /^COIN 000000 ?COME FUNZIONA ›$/.test(conta.testo) && conta.px >= conta.pxNick + 6 && conta.colore !== conta.coloreNick && conta.dentro && conta.alto >= 30 && conta.largo >= conta.schermo - 40, conta);
   await p.screenshot({ path: FOTO + '/coin-1c-cima.png' });
+  difetti = await axe(p, ['.hud']);
+  dico('accessibilità della riga in alto, con i Coin (axe): nessun difetto', difetti.length === 0, difetti);
+  cr = await contrasti(p, [['#apri-coin', 4.5], ['#punti', 4.5], ['#punti i', 3], ['#coin-come', 4.5]]);   // gli zeri davanti sono spenti apposta: grandi, 3 basta
+  dico('…e i Coin in alto si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
   await p.click('#apri-coin'); await p.waitForTimeout(600);
   const regole = await p.evaluate(() => {
     const d = document.querySelector('#d-regole'), w = document.querySelector('#player'); if (!d) return null;
@@ -216,6 +242,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const veri = (await sql(`select bonus from public.missioni('00000000-0000-0000-0000-000000000000') order by bonus`)).map((r) => r.bonus);
   dico('…e quei numeri sono quelli del database: missioni da ' + veri[0] + ' a ' + veri[veri.length - 1], veri[0] === 15 && veri[veri.length - 1] === 100, veri);
   await p.screenshot({ path: FOTO + '/coin-1d-regole.png' });
+  difetti = await axe(p, ['#d-regole']);
+  dico('accessibilità delle regole nel profilo (axe): nessun difetto', difetti.length === 0, difetti);
+  cr = await contrasti(p, [['#d-regole summary', 4.5], ['#d-regole li', 4.5], ['#d-regole li b', 4.5]]);
+  dico('…e le regole si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
   await p.evaluate(() => document.querySelector('#player').close());
 
   // ---------- 3) Check-in e Coin ----------
@@ -228,6 +258,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('scorrendo i posti i Coin restano sullo schermo: stanno anche nella barra fissa («COIN 0»)', nellaBarra.testo === 'COIN 0' && nellaBarra.dentro && nellaBarra.inBarra && nellaBarra.fissa === 'sticky', nellaBarra);
   await k.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); await p.waitForTimeout(300);
   await p.screenshot({ path: FOTO + '/coin-1e-scheda.png' });
+  difetti = await axe(p, ['.bar', '.conto-acts']);
+  dico('accessibilità della barra con i Coin e dei pulsanti del check-in sulle schede (axe): nessun difetto', difetti.length === 0, difetti);
+  cr = await contrasti(p, [['#coin-bar span', 4.5], ['#coin-bar b', 4.5], ['.card [data-checkin]', 4.5], ['.card .quando', 4.5]]);
+  dico('…e si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
   // lontano: niente Coin
   await T.ctx.setGeolocation({ latitude: corsi.la + 0.01, longitude: corsi.lo });
   await k.locator('[data-checkin]').click(); await p.waitForTimeout(900);
