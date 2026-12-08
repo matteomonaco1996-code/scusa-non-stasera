@@ -250,6 +250,8 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    **Pronto dall'8 dicembre 2026, non ancora lanciato:** `python3 strumenti/apertura_account.py . "<giorno>"` fa
    tutto insieme (le istruzioni sono in testa al file). Provato in locale quel giorno, senza pubblicare: 32 prove
    su 32 con il sito già «aperto». Aspetta solo la prova del punto 10.
+   **Lanciato e pubblicato il 9 dicembre 2026**: `conto: true`, termini 1.2 e privacy 1.6 in vigore da quel giorno.
+   Matteo ha deciso di aprire senza che la prova del punto 10 fosse passata: vedi lì.
 9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): va scritto in termini e privacy
    (sono i testi del punto 8), e senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
    tutti davanti a tre posti e a una mappa chiusa.
@@ -258,6 +260,13 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
     **8 dicembre 2026, primo tentativo: non passata.** Al nuovo iscritto è arrivata un'email con un link invece
     del codice (modello *Confirm signup* da correggere in Supabase). Si rifà dopo la correzione; fino ad allora
     `conto` resta `"prova"`.
+    **8 dicembre, secondo tentativo (15:38): di nuovo un link alla prima email**; i due indirizzi di prova sono
+    poi entrati con la seconda email (modello *Magic Link*), quindi è provato il resto: registrazione fino in
+    fondo, nessuna password nel database, posta che arriva a indirizzi diversi da quello di Matteo.
+    **9 dicembre 2026: aperto lo stesso, per decisione di Matteo** («Contiene codice confermo», poi «Vai
+    avanti»), dopo che l'assistente gli ha detto che nel database non risultava nessuna iscrizione nuova e che
+    cosa si rischia. Resta **non provato** che la prima email a un indirizzo nuovo contenga il codice: lo dirà la
+    prima iscrizione vera (come leggerla nei registri: `supabase/COLLEGARE.md`, 9 dicembre).
 
 #### Revisione dei testi (7 dicembre 2026)
 

@@ -9,7 +9,7 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
     ['grande', devices['iPhone 14 Pro Max']], ['tablet', { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2 }], ['computer', { viewport: { width: 1366, height: 800 } }]];
   for (const [nome, disp] of casi) {
     const ctx = await b.newContext({ ...disp, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 200)); });
     await p.goto(BASE); await p.waitForTimeout(900);

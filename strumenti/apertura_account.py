@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# USATO il 9 dicembre 2026: l'apertura è fatta. Resta come traccia di che cosa è cambiato quel giorno; rilanciarlo
+# non fa nulla (si ferma al primo controllo, perché i testi da sostituire non ci sono più).
+#
 # Apertura degli account a tutti: le modifiche al sito da pubblicare INSIEME, lo stesso giorno, e solo dopo che la
 # prova di iscrizione vera è passata (LEGALE_E_SICUREZZA.md, «Account e Coin in prova», punto 10).
 #

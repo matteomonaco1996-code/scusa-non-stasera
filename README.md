@@ -2,9 +2,9 @@
 
 **~~Scusa, non stasera.~~ ANZI SÌ!** Un sito in stile videogioco retrò per uscire
 senza programmare. I posti sono i 673 della lista Google Maps **“RistoMat”** di
-Matteo. Chi si registra guadagna **Coin** (i punti del gioco) con check-in e recensioni: funzione in prova dal
-6 dicembre 2026, visibile solo aprendo `https://ristomat.click/?conto=prova`. Lì, senza accesso, si vedono solo i
-primi 3 posti di ogni elenco e la mappa è chiusa (`ospiti: 3` in `config.js`).
+Matteo. Chi si registra guadagna **Coin** (i punti del gioco) con check-in e recensioni: funzione aperta a tutti
+dal 9 dicembre 2026 (prima, dal 6 dicembre, in prova). Senza accesso si vedono solo i primi 3 posti di ogni elenco
+e la mappa è chiusa (`ospiti: 3` in `config.js`); gettone e inviti restano liberi.
 
 > Prima di andare online leggi **[LEGALE_E_SICUREZZA.md](LEGALE_E_SICUREZZA.md)**:
 > elenca cosa è già fatto per sicurezza e GDPR e i passi che restano a te.
@@ -229,11 +229,12 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   un'app (Instagram, Facebook, TikTok…), riconosciuto dal nome del browser, che non viene salvato. La distinzione
   tra «rifiutata» e «bloccata» è una stima fatta sul tempo di risposta, non una certezza.
 - **Acceso dal 17 novembre 2026** (solo i contatori: `conto: false`). Stato e passi rimasti in `supabase/COLLEGARE.md`.
-- **Account e Coin in prova dal 6 dicembre 2026** (`conto: "prova"`): si vedono solo con `?conto=prova` in fondo
-  all'indirizzo; per tutti gli altri il sito è quello di prima. Nel database ci sono `schema.sql` e i posti di
-  `luoghi.sql`. Può registrarsi solo chi è in `amministratori` (regola `solo_amministratori`), cioè Matteo.
-  Per aprire a tutti: l'elenco è in `LEGALE_E_SICUREZZA.md`, sezione «Account e Coin in prova»; solo alla fine `conto: true`.
-- **Muro dell'accesso** (`ospiti: 3` in `config.js`, in prova insieme agli account): chi non è entrato vede i primi
+- **Account e Coin aperti a tutti dal 9 dicembre 2026** (`conto: true`; dal 6 all'8 dicembre in prova, visibili
+  solo con `?conto=prova`). Nel database ci sono `schema.sql` e i posti di `luoghi.sql`; può registrarsi chiunque
+  (la regola `solo_amministratori` è stata tolta l'8 dicembre e resta come freno d'emergenza). Com'è andata
+  l'apertura, che cosa è provato e che cosa no: `supabase/COLLEGARE.md`, alla data. L'elenco dei passi fatti è in
+  `LEGALE_E_SICUREZZA.md`, sezione «Account e Coin in prova». Per richiuderli: `conto: "prova"` in `config.js`.
+- **Muro dell'accesso** (`ospiti: 3` in `config.js`, acceso insieme agli account): chi non è entrato vede i primi
   3 posti di ogni elenco e «MAPPA DA SBLOCCARE» al posto della mappa; gettone e inviti restano liberi. Senza la riga
   `ospiti` non c'è muro. Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
   Il codice è in `js/app.js` (cerca `OSPITI`); `js/conto.js` dice ad `app.js` chi è entrato con `SNS.accesso()`.

@@ -8,7 +8,7 @@ const cr = (a, b) => { const x = lum(a), y = lum(b); return Math.round((Math.max
   const b = await chromium.launch();
   for (const [dove, opz, coda] of [['telefono', { ...devices['iPhone 13'] }, ''], ['computer', { viewport: { width: 1280, height: 800 } }, ''], ['vecchio link di prova', { ...devices['iPhone 13'] }, '?tema=notte&da=amici']]) {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} Math.random = () => 0.42; });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} Math.random = () => 0.42; });
     const carto = []; await ctx.route(/cartocdn\.com/, (r) => { carto.push(r.request().url()); r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') }); });
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage(); const errori = [];

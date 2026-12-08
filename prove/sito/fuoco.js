@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const FOTO = process.env.PROVE_FOTO || require('os').tmpdir();   // dove finiscono le schermate
 (async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-  await p.addInitScript(() => { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); });
+  await p.addInitScript(() => { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); });
   await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(900);
   await p.focus('.ow-nodo'); await p.keyboard.press('Tab'); await p.waitForTimeout(200);
   const r = await p.evaluate(() => { const g = document.activeElement, h = g.querySelector('.ow-hit'), c = getComputedStyle(h), altro = getComputedStyle(document.querySelectorAll('.ow-nodo')[5].querySelector('.ow-hit')); return { chi: g.getAttribute('aria-label'), tratto: c.stroke, spessore: c.strokeWidth, trattini: c.strokeDasharray, altroTratto: altro.stroke }; });

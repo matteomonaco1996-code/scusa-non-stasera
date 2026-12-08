@@ -3,7 +3,7 @@ const out = process.argv[2];
 const ok = []; const ko = [];
 const check = (nome, cond, extra) => { (cond ? ok : ko).push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); };
 (async () => {
-  const b = await chromium.launch(); const _nc = b.newContext.bind(b); b.newContext = async (o) => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} }); return c; };
+  const b = await chromium.launch(); const _nc = b.newContext.bind(b); b.newContext = async (o) => { const c = await _nc(o); await c.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} }); return c; };
   // ===== TELEFONO, senza posizione =====
   let ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
   let p = await ctx.newPage();

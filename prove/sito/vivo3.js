@@ -91,7 +91,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };
 
   // ===== Altre pagine =====
   ({ ctx, p, guai } = await sessione({ ...devices['iPhone 13'] }));
-  for (const [pag, cosa] of [['privacy.html', /Versione 1\.5/], ['termini.html', /Versione 1\.1/], ['statistiche.html', /Area riservata/]]) {
+  for (const [pag, cosa] of [['privacy.html', /Versione 1\.6/], ['termini.html', /Versione 1\.2/], ['statistiche.html', /Area riservata/]]) {
     const r = await p.goto(B + pag + '?t=' + Date.now()); await p.waitForTimeout(500);
     check(pag + ' si apre', r.status() === 200 && cosa.test(await p.evaluate(() => document.body.innerText)), r.status());
   }
@@ -108,7 +108,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };
 
   // ===== Computer =====
   ({ ctx, p, guai } = await sessione({ viewport: { width: 1366, height: 800 } }));
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   await p.goto(B + '?t=' + Date.now()); await p.waitForTimeout(1000);
   await p.evaluate(() => document.querySelector('button[data-livello="Testaccio"]').click()); await p.waitForTimeout(1200);
   s = await p.evaluate(() => { const l = document.querySelector('.list-col').getBoundingClientRect(), m = document.querySelector('#mappa').getBoundingClientRect(); return { fianco: m.left > l.left + 200 && m.width > 300, schede: document.querySelectorAll('.card').length, segnaposti: document.querySelectorAll('.leaflet-marker-icon').length, scorre: document.documentElement.scrollWidth > innerWidth + 1 }; });

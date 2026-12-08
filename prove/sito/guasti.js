@@ -7,7 +7,7 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   const b = await chromium.launch();
   const prova = async (nome, { blocca, prima, termini = true, atteso = 'tutto' }) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'] });
-    if (termini) await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    if (termini) await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     if (prima) await ctx.addInitScript(prima);
     if (blocca) await ctx.route(blocca, (r) => r.abort());
     await ctx.route(/google\.com|paypal\.|wa\.me|cartocdn/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));

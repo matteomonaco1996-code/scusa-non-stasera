@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright');
 const U = 'http://localhost:8765/index.html';
 async function apri(b, tema, opz = {}) {
   const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce', geolocation: { latitude: 41.8893, longitude: 12.4707 }, permissions: ['geolocation'], ...opz });
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   await ctx.addInitScript(() => { Math.random = () => 0.42; });   // il gettone pesca sempre lo stesso posto, così le foto si confrontano
   await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
   const p = await ctx.newPage();

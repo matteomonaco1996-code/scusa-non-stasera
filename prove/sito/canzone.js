@@ -27,7 +27,7 @@ const contrasto = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
   const b = await chromium.launch(); const err = [];
   const apri = async (opz, finte) => {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     if (finte) await ctx.addInitScript(FINTE);
     const p = await ctx.newPage(); p.on('pageerror', (e) => err.push(String(e).slice(0, 120))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 120)); });
     await p.goto(BASE); await p.waitForTimeout(900);

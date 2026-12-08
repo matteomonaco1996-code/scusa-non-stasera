@@ -6,7 +6,7 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e).slice(0, 120))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 120)); });
   await p.goto(BASE); await p.waitForTimeout(900);
   const tot = await p.evaluate(() => ({ n: window.RISTOMAT.length, corsi: window.RISTOMAT.filter((x) => /Enoteca Corsi/.test(x.n)), chiesa: window.RISTOMAT.filter((x) => /chiesa/i.test(x.n)).length, calisto: window.RISTOMAT.filter((x) => /San Calisto/.test(x.n)).map((x) => x.t + '|' + (x.dr || '')), agg: window.RISTOMAT_META.aggiornato, altro: window.RISTOMAT.filter((x) => ['Il Vinaietto', 'Nakai', 'Il Focolare', 'ViVi - Le Serre'].includes(x.n)).map((x) => x.n + ':' + x.t) }));

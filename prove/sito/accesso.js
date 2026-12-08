@@ -8,7 +8,7 @@ const TAVOLA = { nome: 'I Mangioni di Via Po', chiave: 'chiave-di-prova-00000000
   const b = await chromium.launch(); const trovati = new Map(); let schermate = 0;
   const nuovo = async (opz = {}, termini = true, seduto = false) => {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce' });
-    await ctx.addInitScript(([t, s]) => { try { if (t) { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } if (s) localStorage.setItem('sns-comitiva', 'segreto-di-prova-0000000'); } catch (e) {} Math.random = () => 0.42; navigator.share = async () => {}; }, [termini, seduto]);
+    await ctx.addInitScript(([t, s]) => { try { if (t) { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } if (s) localStorage.setItem('sns-comitiva', 'segreto-di-prova-0000000'); } catch (e) {} Math.random = () => 0.42; navigator.share = async () => {}; }, [termini, seduto]);
     await ctx.route('https://finto.supabase.co/**', (r) => { const fn = r.request().url().split('/rpc/')[1]; if (fn === 'conta') return r.fulfill({ status: 204, body: '' }); if (fn === 'comitiva_anteprima') return r.fulfill({ json: { nome: TAVOLA.nome, seduti: 2, liberi: 6, mia: false } }); r.fulfill({ json: TAVOLA }); });
     await ctx.route(/google\.com|paypal\.|wa\.me|cartocdn/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage();

@@ -12,7 +12,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };   // Trastevere
   const nuovo = async ({ device = 'iPhone 13', permesso = 'denied', termini = true, ua, ricordato = false } = {}) => {
     const ctx = await b.newContext({ ...devices[device], reducedMotion: 'reduce', ...(ua ? { userAgent: ua } : {}), ...(permesso !== 'denied' ? { geolocation: ROMA, permissions: ['geolocation'] } : {}) });
     await ctx.addInitScript(([termini, permesso, ricordato]) => {
-      try { if (termini) localStorage.setItem('sns-termini', '1.1'); if (ricordato) localStorage.setItem('sns-posizione', 'no'); } catch (e) {}
+      try { if (termini) localStorage.setItem('sns-termini', '1.2'); if (ricordato) localStorage.setItem('sns-posizione', 'no'); } catch (e) {}
       // "prompt": il browser non ha ancora deciso (nel test il permesso c'è già, ma la pagina non lo sa)
       if (permesso === 'prompt') navigator.permissions.query = async () => ({ state: 'prompt' });
       // quante volte la pagina chiede la posizione al telefono
@@ -89,7 +89,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };   // Trastevere
 
   // 6) Computer
   let cd = await b.newContext({ viewport: { width: 1366, height: 800 } });
-  await cd.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); } catch (e) {} });
+  await cd.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); } catch (e) {} });
   let pd = await cd.newPage(); await pd.goto('http://localhost:8765/index.html'); await pd.waitForTimeout(600);
   check('computer, prima visita con i termini già accettati: nessuna finestra', await pd.evaluate(() => document.querySelectorAll('dialog[open]').length === 0));
   await pd.click('#m-start'); await pd.waitForTimeout(900);
@@ -139,7 +139,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };   // Trastevere
 
   // 10) Telefono piccolo: le istruzioni non escono dallo schermo
   const cs = await b.newContext({ viewport: { width: 360, height: 640 }, userAgent: devices['iPhone 13'].userAgent, isMobile: true, hasTouch: true });
-  await cs.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); } catch (e) {} });
+  await cs.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); } catch (e) {} });
   const ps = await cs.newPage(); await ps.goto('http://localhost:8765/index.html'); await ps.waitForTimeout(600);
   await ps.click('#m-start'); await ps.waitForTimeout(900);
   const q = await ps.evaluate(() => { const d = document.querySelector('#dlg-posizione'); const r = d.getBoundingClientRect(); const bt = document.querySelector('#pos-corpo [data-pos=no]').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight, scorre: d.scrollHeight > d.clientHeight + 1 || document.querySelector('#pos-corpo').scrollHeight > document.querySelector('#pos-corpo').clientHeight + 1, btBottom: bt.bottom }; });

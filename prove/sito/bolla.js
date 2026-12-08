@@ -4,7 +4,7 @@ const out = process.argv[2];
   const b = await chromium.launch(); let male = 0; const dico = (n, c, x) => { if (!c) male++; console.log((c ? 'ok ' : 'NO ') + n + (c ? '' : ' → ' + JSON.stringify(x))); };
   for (const [nome, opz] of [['telefono', { ...devices['iPhone 13'] }], ['computer', { viewport: { width: 1280, height: 800 } }], ['piccolo', { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }]]) {
     const ctx = await b.newContext({ ...opz, geolocation: { latitude: 41.8893, longitude: 12.4707 }, permissions: ['geolocation'], reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e)));
     await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(400);
     let s = await p.evaluate(() => { const a = document.querySelector('#m-start'), z = document.querySelector('#m-livelli'), ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect(); return { titolo: document.querySelector('.partenza').getAttribute('aria-label'), a: a.innerText.replace(/\s+/g, ' '), z: z.innerText.replace(/\s+/g, ' '), icone: document.querySelectorAll('.partenza-scelte svg path').length, affiancate: Math.abs(ra.top - rz.top) < 4, hA: Math.round(ra.height), hZ: Math.round(rz.height), scorre: document.documentElement.scrollWidth > innerWidth + 1, fondi: [getComputedStyle(a).backgroundColor, getComputedStyle(z).backgroundColor], menu: [...document.querySelectorAll('.menu button')].filter((x) => x.offsetHeight > 0).map((x) => x.querySelector('.voce').textContent.trim()), punti: getComputedStyle(document.querySelector('.scena .solo-conto')).display }; });
@@ -54,7 +54,7 @@ const out = process.argv[2];
     const primo = (f, cosa) => { const x = f.find(cosa); return x ? x.t : Infinity; };
     for (const [nome, disp] of [['telefono', devices['iPhone 13']], ['computer', { viewport: { width: 1280, height: 800 } }]]) {
       const ctx = await b.newContext({ ...disp });
-      await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+      await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
       const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e)));
       await p.goto('http://localhost:8765/index.html', { waitUntil: 'commit' });
       await p.waitForSelector('.battuta.gioco .voce-di', { state: 'attached' });   // «attached»: all'inizio il fumetto c'è ma è ancora chiuso
@@ -79,7 +79,7 @@ const out = process.argv[2];
     }
     // i due tasti si toccano subito, anche mentre i personaggi stanno entrando
     let ctx = await b.newContext({ ...devices['iPhone 13'] });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     let p = await ctx.newPage(); await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(250);
     const durante = await guarda(p);
     await p.click('#m-livelli'); await p.waitForTimeout(900);
@@ -98,7 +98,7 @@ const out = process.argv[2];
     await ctx.close();
     // chi ha chiesto meno movimento: tutto già al suo posto, la cornice c'è ma non lampeggia
     ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     p = await ctx.newPage(); await p.goto('http://localhost:8765/index.html', { waitUntil: 'commit' }); await p.waitForSelector('.battuta.gioco .voce-di', { state: 'attached' });   // «attached»: all'inizio il fumetto c'è ma è ancora chiuso
     const fermi = await filma(p, 1500);
     dico('«riduci movimento»: personaggi e fumetti sono al loro posto dal primo istante, niente si muove, la cornice c’è', fermi.every((x) => x.gaia && x.fGaia && x.tu && x.fTu && x.fRisto && x.movimento === 0 && x.anim === 'none') && fermi[fermi.length - 1].cornice === ORO, fermi[0]);
@@ -108,7 +108,7 @@ const out = process.argv[2];
   // la domanda «Da dove partiamo?» la fanno i due tasti della pagina
   for (const scelta of ['m-start', 'm-livelli']) {
     const ctx = await b.newContext({ ...devices['iPhone 13'], geolocation: { latitude: 41.8893, longitude: 12.4707 }, permissions: ['geolocation'], reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); } catch (e) {} });
     const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e)));
     await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(900);
     if (scelta === 'm-start') dico('prima visita: nessuna finestra si apre da sola; i due tasti sono nella prima schermata', await p.evaluate(() => document.querySelectorAll('dialog[open]').length === 0 && ['#m-start', '#m-livelli'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })));

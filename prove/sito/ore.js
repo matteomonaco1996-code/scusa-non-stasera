@@ -7,7 +7,7 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   const b = await chromium.launch();
   const apri = async ({ ora = '2026-11-12T20:30:00', pos, opz = {}, fuso } = {}) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], ...(pos ? { geolocation: { latitude: pos[0], longitude: pos[1], accuracy: pos[2] || 20 }, permissions: ['geolocation'] } : {}), ...(fuso ? { timezoneId: fuso } : {}), ...opz });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} navigator.share = async () => {}; });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} navigator.share = async () => {}; });
     await ctx.route(/google\.com|paypal\.|wa\.me|cartocdn/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e).slice(0, 150))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 150)); });
     await p.clock.install({ time: new Date(ora) }); await p.goto(BASE); await p.waitForTimeout(500);

@@ -10,7 +10,7 @@ const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
   const b = await chromium.launch();
   const nuovo = async ({ dispositivo = devices['iPhone 13'], posizione = true } = {}) => {
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', ...(posizione ? { geolocation: TRASTEVERE, permissions: ['geolocation'] } : {}) });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>esterno</title>' }));
     const eventi = [];
     await ctx.route(/^https:\/\/[a-z0-9-]+\.supabase\.co\//, (r) => { try { const c = JSON.parse(r.request().postData() || '{}'); if (c.p_eventi) eventi.push(...c.p_eventi); } catch (e) {} r.fulfill({ status: 204, body: '' }); });

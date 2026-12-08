@@ -5,7 +5,7 @@ const U = process.argv[3] || 'http://localhost:8765/index.html';
   const b = await chromium.launch(); let male = 0; const dico = (n, c, x) => { if (!c) male++; console.log((c ? 'ok ' : 'NO ') + n + (c ? '' : ' → ' + JSON.stringify(x))); };
   for (const [nome, opz, ora] of [['telefono', { ...devices['iPhone 13'] }, '16:30'], ['piccolo', { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, '20:30'], ['computer', { viewport: { width: 1280, height: 800 } }, '12:40']]) {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce', geolocation: { latitude: 41.8893, longitude: 12.4707 }, permissions: ['geolocation'] });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     const p = await ctx.newPage(); const err = [], rotte = []; p.on('pageerror', (e) => err.push(String(e))); p.on('response', (r) => { if (r.status() >= 400) rotte.push(r.url()); });
     await p.clock.install({ time: new Date('2026-11-12T' + ora + ':00') });
     await p.goto(U); await p.waitForTimeout(700);

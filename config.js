@@ -13,9 +13,9 @@ window.SNS_CONFIG = {
   //   conto: "prova"     → account accesi solo per chi apre il sito con ?conto=prova in fondo all'indirizzo
   //   conto: true        → account accesi per tutti (prima leggi LEGALE_E_SICUREZZA.md: email, contratto dati, avvocato)
   //   statistiche: false → niente contatori anonimi delle visite (vedi statistiche.html)
-  conto: "prova",   // in prova dal 6 dicembre 2026: per tutti gli altri il sito resta com'era, senza account
+  conto: true,   // aperti a tutti dal 9 dicembre 2026 (prima, dal 6 dicembre, in prova: si vedevano solo con ?conto=prova)
   statistiche: true,
-  // Muro dell'accesso: vale solo dove gli account sono accesi (oggi, quindi, solo con ?conto=prova).
+  // Muro dell'accesso: vale solo dove gli account sono accesi (dal 9 dicembre 2026: per tutti).
   //   ospiti: 3 → chi non ha fatto l'accesso vede i primi 3 posti di ogni elenco e non la mappa (0 = nessun posto);
   //               il gettone e gli inviti restano liberi. Togli la riga per lasciare tutto aperto anche senza accesso.
   ospiti: 3,
@@ -35,6 +35,6 @@ window.SNS_CONFIG = {
   // Resta false finché non lo accendi tu: prima vanno aggiornati privacy e termini (vedi LEGALE_E_SICUREZZA.md).
   comitive: false,
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
-  versioneTermini: "1.1",
-  versionePrivacy: "1.5",
+  versioneTermini: "1.2",
+  versionePrivacy: "1.6",
 };

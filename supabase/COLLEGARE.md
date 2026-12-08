@@ -131,6 +131,29 @@ ramo `main`: ogni push pubblica il sito).
     insieme `conto: true`, termini 1.2, privacy 1.6 con Brevo e la riga sulle donazioni; in locale, con quelle
     modifiche, passano 32 prove su 32. Alle 02:51 nel database c'erano ancora solo due utenti (Matteo e
     l'iscrizione di prova, senza profilo) e nessun nuovo tentativo.
+- **9 dicembre 2026: account aperti a tutti (`conto: true`), per decisione di Matteo, senza la terza prova.**
+  - Che cosa ha detto Matteo: la sera dell'8 «Contiene codice confermo»; alla risposta che nei registri non c'era
+    nessuna iscrizione nuova e che serviva ancora la prova con un indirizzo mai usato, «Vai avanti».
+  - Che cosa diceva il database alle 00:30 del 9: gli utenti erano sempre tre (Matteo e i due indirizzi di prova
+    dell'8), nessuno creato dopo le 15:38:45 dell'8 e nessuna email di accesso partita dopo le 15:42:59. Quindi
+    la conferma di Matteo non può riguardare un'email nuova: con ogni probabilità riguarda il testo del modello
+    *Confirm sign up*, che l'assistente non può leggere. Sulle iscrizioni restava solo `password_solo_admin`
+    (iscrizioni libere) e la pulizia del lunedì era attiva.
+  - **Non provato nemmeno oggi:** che la PRIMA email a un indirizzo nuovo contenga il codice. Se contiene ancora
+    un link, chi si iscrive finisce su una pagina che non si apre (`localhost`, il Site URL predefinito) e deve
+    chiedere il codice una seconda volta. Il rischio è stato detto a Matteo prima di aprire.
+  - **Come si vede, alla prima iscrizione vera** (registri di Supabase, servizio di accesso): un `POST
+    /auth/v1/otp` seguito da un `POST /auth/v1/verify` con esito 200 per un utente appena creato vuol dire che il
+    codice è arrivato; un `GET /auth/v1/verify?…type=signup` con esito 303 vuol dire che l'email aveva un link.
+    In quel caso: correggere *Confirm sign up* (Authentication → Emails) con `{{ .Token }}`; mettere il Site URL
+    a `https://ristomat.click/` e aggiungere `https://ristomat.click/**` tra i Redirect URL rende meno grave anche
+    il link. Per richiudere nel frattempo: `conto: "prova"` in `config.js` (le versioni 1.2 e 1.6 restano).
+  - Pubblicato quel giorno con `strumenti/apertura_account.py`: `conto: true`, termini 1.2 e privacy 1.6 «in
+    vigore dal 9 dicembre 2026» (Brevo tra i fornitori, il muro dell'accesso, le medie dei voti lette anche da
+    chi non è entrato), la riga «Non ricevi nulla in cambio, nemmeno Coin» nelle finestre delle donazioni. Chi
+    aveva già accettato i termini 1.1 li rivede una volta.
+  - Prove prima di pubblicare, con il sito già «aperto» in locale: 32 su 32 (account e Coin: 126 controlli).
+    Alle 00:49, subito prima di pubblicare, nel database c'erano ancora tre utenti e nessuna email nuova.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.

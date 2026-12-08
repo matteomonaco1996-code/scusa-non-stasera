@@ -8,7 +8,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };
   // geo: { code, dopo } finge un telefono che risponde «no» con quel codice dopo tanti millisecondi (1 = negata, 2 = non trovata)
   const nuovo = async ({ acceso = true, termini = true, permesso = true, ua, url = 'http://localhost:8765/index.html', gpc = false, referer, geo } = {}) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce', ...(ua ? { userAgent: ua } : {}), ...(permesso ? { geolocation: ROMA, permissions: ['geolocation'] } : {}) });
-    await ctx.addInitScript(([termini, gpc]) => { try { if (termini) localStorage.setItem('sns-termini', '1.1'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} if (gpc) Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true }); }, [termini, gpc]);
+    await ctx.addInitScript(([termini, gpc]) => { try { if (termini) localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} if (gpc) Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true }); }, [termini, gpc]);
     if (geo) await ctx.addInitScript((g) => {
       Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (si, no) => setTimeout(() => no({ code: g.code }), g.dopo) } });
       navigator.permissions.query = async () => ({ state: 'prompt' });
