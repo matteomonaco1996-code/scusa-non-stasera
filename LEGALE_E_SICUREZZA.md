@@ -214,6 +214,14 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    ricevuto e accettato con l'account di Matteo (dettagli in `supabase/COLLEGARE.md`). Restano: il nome di Brevo
    in `privacy.html` (si pubblica con la versione 1.6, il giorno dell'apertura) e la lettura del suo accordo sul
    trattamento dei dati, compreso dove tiene i server: finora si è letto solo per estratti.
+   **8 dicembre 2026, da una ricerca in rete (ancora per estratti, non la lettura dei documenti):** la pagina di
+   assistenza di Brevo «Data storage location» dice che i server su cui conserva i dati sono tutti nell'Unione
+   europea (OVH in Francia e Germania, Google Cloud in Belgio); l'informativa di Brevo dice che per i dati dei
+   contatti dei clienti agisce come responsabile, con un accordo sul trattamento che è l'Appendice 3 delle
+   condizioni d'uso (versione del 1° ottobre 2025), quindi accettato insieme a quelle. Nella privacy 1.6 è scritto
+   solo questo, attribuito a Brevo («Brevo dichiara…»). **Non verificato:** l'elenco dei suoi sub-fornitori e gli
+   eventuali trasferimenti fuori dall'UE (una scheda di terzi parla di sub-fornitori statunitensi): se ce ne sono,
+   la privacy dovrebbe dirlo (art. 13.1.f GDPR). È un punto per il legale, o da chiudere leggendo l'Appendice 3.
 3. In Supabase → Authentication: modelli «Magic Link» e «Confirm signup» con il codice `{{ .Token }}`,
    Site URL `https://ristomat.click/`, scadenza del codice 10 minuti (punto 5 della sezione 2).
    I modelli sono stati salvati il 7 dicembre 2026 e «Magic Link» è provato; «Confirm signup» si prova con la
@@ -229,6 +237,8 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    accesa il giorno dell'apertura. Il blocco in fondo a `schema.sql` è provato così com'è da
    `strumenti/test_moderazione.mjs`; contiene cancellazioni, quindi Supabase chiederà una conferma a Matteo.
 6. Rimettere nella finestra delle donazioni la riga «non ricevi nulla in cambio, nemmeno Coin» (vedi «Donazioni», qui sopra).
+   **Pronta dall'8 dicembre 2026** (la mette `strumenti/apertura_account.py`, in tutte e due le finestre e quindi
+   anche in «Proponilo»): «Non ricevi nulla in cambio, nemmeno Coin.»; con gli account spenti «nemmeno Coin» non compare.
 7. Una lettura di privacy e termini da parte di un legale: da quel momento si trattano dati di persone vere
    (email, posti visitati, recensioni). **Il 7 dicembre 2026 Matteo ha scelto di procedere senza aspettarla**,
    dopo la rilettura fatta con l'assistente («Revisione dei testi», qui sotto). Quella rilettura confronta i
@@ -237,6 +247,9 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 8. Solo allora `conto: true`, e una nuova versione di privacy (1.6) e termini (1.2) con la data di apertura:
    i testi sono già scritti in «Testi pronti per l'apertura», qui sotto. Cambiare versione vuol dire anche
    `versioneTermini` e `versionePrivacy` in `config.js` e `'sns-termini', '1.1'` nelle prove (`prove/sito/*.js`).
+   **Pronto dall'8 dicembre 2026, non ancora lanciato:** `python3 strumenti/apertura_account.py . "<giorno>"` fa
+   tutto insieme (le istruzioni sono in testa al file). Provato in locale quel giorno, senza pubblicare: 32 prove
+   su 32 con il sito già «aperto». Aspetta solo la prova del punto 10.
 9. Se resta acceso il muro dell'accesso (`ospiti` in `config.js`, vedi qui sotto): va scritto in termini e privacy
    (sono i testi del punto 8), e senza i punti 2, 3 e 4 nessuno potrebbe registrarsi: il muro lascerebbe
    tutti davanti a tre posti e a una mappa chiusa.
@@ -332,6 +345,17 @@ e la mappa richiedono un account gratuito, punto 2»). Al punto 2, un capoverso 
   nome, sede e ruolo del fornitore scelto (responsabile del trattamento, con il suo accordo), e dove sono i server.
 
 Lo stesso giorno: punti 3, 4, 5 e 6 dell'elenco qui sopra, poi la prova del punto 10, e solo alla fine `conto: true`.
+
+**8 dicembre 2026: i testi definitivi stanno in `strumenti/apertura_account.py`**, che li mette nelle pagine.
+Rispetto a quelli qui sopra cambiano tre cose, tutte emerse provando il sito con gli account accesi:
+- «In breve»: «…salvo i log tecnici dei servizi che ospitano il sito **e il database**». Con gli account aperti
+  il sito, a ogni apertura, legge dal database le medie dei voti dei posti anche per chi non è entrato: una
+  lettura anonima (solo la chiave pubblica, niente cookie), ma Supabase riceve l'indirizzo IP, come per i contatori.
+- Un capoverso nuovo, «Le medie dei voti», dopo l'elenco dei contatori, che dice proprio questo; e la riga su
+  «non tracciare» ora dice «ai contatori non manda nulla», perché con quell'opzione accesa la lettura delle medie
+  resta (lo controlla `prove/sito/conta-vero.js`: chi non è entrato manda solo i due contatori e quella lettura,
+  e niente al servizio di accesso).
+- «A chi affidiamo i dati»: Brevo con nome, sede, ruolo e la frase sui server nell'UE (vedi il punto 2 qui sopra).
 
 #### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
 

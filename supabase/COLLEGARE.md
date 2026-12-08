@@ -110,6 +110,14 @@ ramo `main`: ogni push pubblica il sito).
     L'email risulta confermata, ma l'accesso non è avvenuto. Da fare: mettere in *Confirm signup* lo stesso
     contenuto di *Magic Link* (con `{{ .Token }}`), poi rifare la prova con un'iscrizione nuova. **Finché non
     passa, `conto` resta `"prova"`.**
+    Per rifarla non serve cancellare nulla: basta un indirizzo mai usato sul sito (con Gmail e Outlook va bene
+    anche la stessa casella con `+prova` prima della chiocciola). L'iscrizione rimasta a metà non dà fastidio:
+    quell'indirizzo ormai esiste, quindi se richiede un codice riceve il modello *Magic Link* (quello giusto) e
+    può finire la registrazione; se non lo fa, la pulizia del lunedì la toglie dopo 30 giorni.
+  - **Il resto dell'apertura è pronto ma non pubblicato** (stesso giorno): `strumenti/apertura_account.py` mette
+    insieme `conto: true`, termini 1.2, privacy 1.6 con Brevo e la riga sulle donazioni; in locale, con quelle
+    modifiche, passano 32 prove su 32. Alle 02:51 nel database c'erano ancora solo due utenti (Matteo e
+    l'iscrizione di prova, senza profilo) e nessun nuovo tentativo.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.
