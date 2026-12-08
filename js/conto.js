@@ -104,7 +104,7 @@
   async function caricaUtente(session) {
     io.utente = session ? session.user : null;
     io.guasto = false;
-    io.profilo = null; io.p = null; io.recensiti = new Set(); io.oggi = new Set(); SNS.visitati = new Set();
+    io.profilo = null; io.p = null; io.recensiti = new Set(); io.oggi = new Set(); io.volte = new Map(); SNS.visitati = new Set();
     if (io.utente) {
       const { data, error } = await sb.from("profili").select("nickname,in_classifica,newsletter,creato,sospeso_dal,sospeso_motivo").eq("id", io.utente.id).maybeSingle();
       io.profilo = data || null;
@@ -122,13 +122,34 @@
     io.p = data;
     SNS.visitati = new Set(data.visite.map((v) => v.luogo));
     io.oggi = new Set(data.visite.filter((v) => v.giorno === oggiISO()).map((v) => v.luogo));
+    io.volte = new Map(); data.visite.forEach((v) => io.volte.set(v.luogo, (io.volte.get(v.luogo) || 0) + 1));
     io.recensiti = new Set(data.recensioni.map((r) => r.luogo));
   }
+  // I Coin si vedono in due punti: in cima alla pagina e, per chi è registrato, nella barra che resta sullo schermo mentre scorri i posti
+  let mostrati = null, daFesteggiare = false;
   function aggiornaHud() {
+    const punti = io.p ? io.p.punti : 0, cifre = pad(punti), zeri = cifre.length - String(punti).length;
     $("#nick").textContent = io.profilo ? `${io.profilo.nickname.toUpperCase()} · LIV ${io.p ? io.p.livello : 1}` : "OSPITE";
-    $("#punti").textContent = pad(io.p ? io.p.punti : 0);
+    $("#punti").innerHTML = (zeri ? `<i>${cifre.slice(0, zeri)}</i>` : "") + cifre.slice(zeri);   // gli zeri davanti restano, ma spenti: si legge il numero
+    $("#punti-bar").textContent = punti;
+    $("#coin-bar").hidden = !io.profilo;
     $("#apri-player").textContent = io.profilo ? "PLAYER" : "ACCEDI";
+    // «COME FUNZIONA» c'è solo per chi è registrato: porta alle regole, che stanno nel profilo
+    const come = $("#coin-come"); come.innerHTML = io.profilo ? `COME FUNZIONA <span aria-hidden="true">›</span>` : ""; come.hidden = !io.profilo;
+    $("#apri-coin").classList.toggle("dentro", !!io.profilo);
+    $("#apri-coin").title = io.profilo ? "I tuoi Coin: tocca per vedere come si guadagnano" : "Coin: i punti del gioco. Accedi per guadagnarli";
+    if (io.profilo && mostrati !== null && punti > mostrati) {   // sono saliti: un lampo sul contatore, quando la finestra del premio si chiude
+      daFesteggiare = true;
+      setTimeout(() => { if (!$("#dlg-premio").open) lampo(); }, 0);
+    }
+    mostrati = io.profilo ? punti : null;
   }
+  function lampo() {
+    if (!daFesteggiare) return;
+    daFesteggiare = false;
+    [$("#apri-coin"), $("#coin-bar")].forEach((e) => { e.classList.remove("su"); void e.offsetWidth; e.classList.add("su"); });
+  }
+  $("#dlg-premio").addEventListener("close", lampo);
 
   // ---------- Cosa aggiunge alle schede ----------
   SNS.extraScheda = (x) => {
@@ -137,25 +158,30 @@
     let azioni;
     if (!io.profilo) azioni = `<button class="btn mini alt" type="button" data-accedi>Accedi e guadagna Coin</button>`;
     else {
-      const visto = SNS.visitati.has(x.id), fatto = io.oggi.has(x.id);
-      azioni = `<button class="btn mini" type="button" data-checkin="${esc(x.id)}" ${fatto ? "disabled" : ""}>${fatto ? "Check-in fatto oggi" : visto ? "Check-in +2" : "Check-in +10"}</button>` +
-        (visto ? `<button class="btn mini alt" type="button" data-scrivi="${esc(x.id)}">${io.recensiti.has(x.id) ? "Modifica recensione" : "Recensisci +5"}</button>` : "");
+      const volte = io.volte.get(x.id) || 0, visto = volte > 0, fatto = io.oggi.has(x.id);
+      // +10 la prima volta, +2 per i cinque ritorni dopo (in giorni diversi), poi il check-in non vale più Coin: il pulsante non promette quello che non arriva
+      azioni = `<button class="btn mini" type="button" data-checkin="${esc(x.id)}" ${fatto ? "disabled" : ""}>${fatto ? "Check-in fatto oggi" : !visto ? "Check-in +10 Coin" : volte <= 5 ? "Check-in +2 Coin" : "Check-in"}</button>` +
+        (visto ? `<button class="btn mini alt" type="button" data-scrivi="${esc(x.id)}">${io.recensiti.has(x.id) ? "Modifica recensione" : "Recensisci +5 Coin"}</button>` : `<small class="quando">quando sei lì</small>`);
     }
     return `${voto}<div class="conto-acts">${azioni}</div><div class="recensioni" id="rec-${esc(x.id)}" hidden></div>`;
   };
 
   // ---------- Schermata premio (dopo check-in e recensioni) ----------
-  function premio({ titolo: tit, sotto, righe, totale, livelloPrima, poi }) {
+  // Con «guida» (appena registrati) le righe non sono Coin presi ma il modo di prenderli, e al posto del totale c'è quanto vale il primo check-in
+  function premio({ titolo: tit, sotto, righe, totale, livelloPrima, poi, guida }) {
     const p = io.p;
     const levelUp = p && p.livello > livelloPrima;
     const prossima = prossimaMissione();
     $("#premio-corpo").innerHTML = `
       <p class="premio-titolo" id="premio-t">${esc(tit)}</p>
       ${sotto ? `<p class="premio-sotto">${esc(sotto)}</p>` : ""}
+      ${guida ? `<p class="premio-guida">Come si guadagnano i Coin</p><p class="premio-come">Vai in un posto e, quando sei lì (entro 100 m), tocca <b>Check-in</b> sulla sua scheda.</p>` : ""}
       <ul class="premio-righe">${righe.map(([pt, t, cls]) => `<li class="${cls || ""}"><b>+${pt}</b><span>${esc(t)}</span></li>`).join("")}</ul>
-      <p class="premio-totale"><span>Totale</span><b class="num">+${totale}</b><span class="num">${p ? p.punti : 0} Coin</span></p>
+      ${guida ? `${p ? `<p class="premio-totale"><span>Il primo check-in vale</span><b class="num">${righe.reduce((s, r) => s + r[0], 0)}</b><span>Coin</span></p>` : ""}
+          <p class="premio-come">Poi: +5 per una recensione, +2 quando torni, e le missioni. Tutte le regole: tocca <b>PLAYER</b>.</p>`
+        : `<p class="premio-totale"><span>Totale</span><b class="num">+${totale}</b><span class="num">ora hai ${p ? p.punti : 0} Coin</span></p>`}
       ${levelUp ? `<div class="level-up"><b>LEVEL UP!</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></div>` : ""}
-      ${prossima ? `<p class="premio-next"><span>Prossima missione</span><b>${esc(prossima.t)}</b> ${esc(prossima.d)} <span class="num">(${prossima.ora}/${prossima.n}) · +${bonus(prossima.c)}</span></p>` : `<p class="premio-next"><b>Tutte le missioni completate.</b> Sei una leggenda.</p>`}
+      ${guida ? "" : prossima ? `<p class="premio-next"><span>Prossima missione</span><b>${esc(prossima.t)}</b> ${esc(prossima.d)} <span class="num">(${prossima.ora}/${prossima.n}) · +${bonus(prossima.c)}</span></p>` : `<p class="premio-next"><b>Tutte le missioni completate.</b> Sei una leggenda.</p>`}
       <div class="conto-acts">${(poi || []).map((a, i) => `<button class="btn ${i ? "alt" : ""}" type="button" data-poi="${i}">${esc(a[0])}</button>`).join("")}</div>`;
     $("#premio-corpo").querySelectorAll("[data-poi]").forEach((b) => b.addEventListener("click", () => { $("#dlg-premio").close(); const f = poi[+b.dataset.poi][1]; if (f) f(); }));
     $("#dlg-premio").showModal();
@@ -193,7 +219,8 @@
       await caricaPunteggio();
       aggiornaHud(); SNS.ridisegna();
       const x = perId.get(id), totale = io.p.punti - prima.punti;
-      if (!data.nuovo || totale <= 0) { toast("Check-in già fatto oggi qui."); return; }
+      if (!data.nuovo) { toast("Check-in già fatto oggi qui."); return; }
+      if (totale <= 0) { toast("Check-in fatto. Qui hai già preso tutti i Coin dei ritorni."); return; }
       const nuovoPosto = !prima.visti.has(id), zona = x.q || x.c;
       const righe = [];
       righe.push(nuovoPosto ? [10, "Posto nuovo"] : [2, "Bentornato: visita in un altro giorno"]);
@@ -202,7 +229,7 @@
       const invito = devoInvitare(id, nuovoPosto);
       premio({
         titolo: "CHECK-IN!", sotto: `${x.n} · ${luogo(x)}`, righe, totale, livelloPrima: prima.livello,
-        poi: invito ? [["Racconta com’è (+5, +10 con la dritta)", () => apriRecensione(id)], ["Dopo"]] : [["Continua"]],
+        poi: invito ? [["Racconta com’è: fino a +15 Coin", () => apriRecensione(id)], ["Dopo"]] : [["Continua"]],
       });
     } catch (e) { toast(errore(e)); bottone.disabled = false; }
   }
@@ -385,7 +412,8 @@
       await caricaUtente((await sb.auth.getSession()).data.session);
       $("#player").close();
       premio({
-        titolo: "PLAYER 1 PRONTO", sotto: `Benvenuto, ${io.profilo.nickname}. Livello 1 · ${titolo(1)}`, righe: [], totale: 0, livelloPrima: 1,
+        titolo: "PLAYER 1 PRONTO", sotto: `Benvenuto, ${io.profilo.nickname}. Livello 1 · ${titolo(1)}`, totale: 0, livelloPrima: 1, guida: true,
+        righe: [[10, "Posto nuovo"], [20, "Quartiere o località nuovi"], ...(bonus("primo_passo") ? [[bonus("primo_passo"), "Missione «Primo passo»", "missione"]] : [])],
         poi: [["Vicino a me: trova un posto qui intorno", () => SNS.start()], ["Dopo"]],
       });
     });
@@ -406,20 +434,20 @@
       <p class="titolo-liv"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
       <div class="punteggio"><div><b class="num">${p.punti}</b><span>Coin</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
       <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} Coin</small><div class="barra-liv"><i id="barra"></i></div></div>
+      <details id="d-regole" ${p.punti ? "" : "open"}><summary>Come si guadagnano i Coin</summary><ul class="regole coin-regole">
+        <li><b>+10</b> al primo check-in in un posto: devi essere lì, entro 100 m</li>
+        <li><b>+20</b> se è il primo posto in un quartiere o in una località nuovi</li>
+        <li><b>+2</b> ogni volta che ci torni in un altro giorno (fino a 5 volte per posto)</li>
+        <li><b>+5</b> per una recensione; altri <b>+10</b> se «com’è» e «dritta» insieme arrivano a 80 caratteri</li>
+        <li><b>da +15 a +100</b> per ogni missione compiuta</li>
+        <li>Tra due check-in in posti diversi devono passare almeno 10 minuti</li>
+        <li>Un livello ogni 100 Coin. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</li></ul></details>
       ${prossima ? `<div class="missione-next"><span>Prossima missione · +${bonus(prossima.c)}</span><b>${esc(prossima.t)}</b><small>${esc(prossima.d)} (${prossima.ora}/${prossima.n})</small>
         ${prossima.c === "primo_passo" || prossima.c === "esploratore" || prossima.c === "re_di_roma" ? `<button class="btn mini" type="button" id="p-start">Vicino a me</button>` : ""}</div>` : ""}
       <details open><summary>Missioni (${f.size}/${MISSIONI.length})</summary><ul class="missioni">${MISSIONI.map((m) => {
         const ora = Math.min(m.v(st), m.n), ok = f.has(m.c);
         return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">+${bonus(m.c)}</span></div><small>${esc(m.d)}</small><div class="barra-mis"><i data-perc="${ok ? 100 : Math.round(ora / m.n * 100)}"></i></div></li>`;
       }).join("")}</ul></details>
-      <details><summary>Come si guadagnano i Coin</summary><ul class="regole">
-        <li>+10 al primo check-in in un posto (devi essere entro 100 m)</li>
-        <li>Tra due check-in in posti diversi devono passare almeno 10 minuti</li>
-        <li>+2 per ogni nuova visita in un altro giorno (fino a 5 volte per posto)</li>
-        <li>+20 per il primo posto in un quartiere o località nuovi</li>
-        <li>+5 per una recensione, +10 se com’è e dritta arrivano a 80 caratteri</li>
-        <li>+15 / +100 per ogni missione compiuta</li>
-        <li>Un livello ogni 100 Coin. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</li></ul></details>
       <details id="d-classifica"><summary>Classifica</summary><div id="classifica"><small>Carico…</small></div>
         <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label></details>
       <details id="d-novita"><summary>Novità per email</summary>
@@ -492,6 +520,10 @@
     if (t.matches("[data-segnala]")) return apriSegnala(Number(t.dataset.segnala));
   });
   $("#apri-player").addEventListener("click", apriPlayer);
+  // Toccando il contatore si arriva alla spiegazione: il profilo, aperto sulle regole (chi non è entrato trova l'accesso)
+  const apriCoin = () => { apriPlayer(); const d = $("#d-regole"); if (d) { d.open = true; requestAnimationFrame(() => d.scrollIntoView({ block: "start" })); } };
+  $("#apri-coin").addEventListener("click", apriCoin);
+  $("#coin-bar").addEventListener("click", apriCoin);
   $("#m-player").addEventListener("click", apriPlayer);
 
   sb.auth.onAuthStateChange((evento, session) => {

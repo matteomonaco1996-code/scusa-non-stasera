@@ -185,16 +185,49 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const profilo = (await sql(`select nickname, in_classifica, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_dal, newsletter_testo from public.profili`))[0];
   dico('senza spuntare la casella, nel database le novità per email restano «no», senza data e senza frase', profilo && profilo.newsletter === false && profilo.newsletter_dal === null && profilo.newsletter_testo === null, profilo);
   dico('registrato: «PLAYER 1 PRONTO», e nel database ci sono solo nickname, età confermata e versioni dei documenti', f.aperta && /PLAYER 1 PRONTO/.test(f.testo) && profilo && profilo.nickname === 'matteo_prova' && profilo.in_classifica === false && profilo.eta_confermata === true && profilo.termini_versione === VERSIONI[0] && profilo.privacy_versione === VERSIONI[1], { f, profilo, VERSIONI });
+  dico('…e la finestra spiega come si guadagnano i Coin: check-in sul posto entro 100 m, +10, +20, +15 della prima missione, «Il primo check-in vale 45 Coin» (niente «Totale +0»)',
+    /Come si guadagnano i Coin/.test(f.testo) && /quando sei lì \(entro 100 m\), tocca Check-in sulla sua scheda/.test(f.testo) && /\+10 ?Posto nuovo/.test(f.testo) && /\+20 ?Quartiere o località nuovi/.test(f.testo)
+    && /\+15 ?Missione «Primo passo»/.test(f.testo) && /Il primo check-in vale ?45 ?Coin/.test(f.testo) && /\+5 per una recensione, \+2 quando torni/.test(f.testo) && !/Totale/.test(f.testo), f);
+  const pronto = await p.evaluate(() => { const d = document.querySelector('#dlg-premio').getBoundingClientRect(), u = [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().getBoundingClientRect(); return { su: Math.round(d.top), giu: Math.round(u.bottom), schermo: innerHeight }; });
+  dico('…e sul telefono sta tutta nello schermo, pulsanti compresi', pronto.su >= 0 && pronto.giu <= pronto.schermo, pronto);
+  await p.screenshot({ path: FOTO + '/coin-1b-pronto.png' });
   await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
   h = await hud(p);
   dico('in alto ora c’è il nickname con il livello, e il pulsante dice PLAYER', /^MATTEO_PROVA · LIV 1$/.test(h.nick) && h.visibili.includes('PLAYER') && h.coin === '000000', h);
+  // Il conteggio dei Coin: si vede (riquadro suo, numero in oro, più grande del resto della riga) e porta alla spiegazione
+  const conta = await p.evaluate(() => {
+    const c = document.querySelector('#apri-coin'), n = document.querySelector('#punti'), r = c.getBoundingClientRect(), nick = document.querySelector('#nick');
+    return { testo: c.innerText.replace(/\s+/g, ' ').trim(), pulsante: c.tagName === 'BUTTON', px: parseFloat(getComputedStyle(n).fontSize), pxNick: parseFloat(getComputedStyle(nick).fontSize),
+      colore: getComputedStyle(n).color, coloreNick: getComputedStyle(nick).color, dentro: r.left >= 0 && r.right <= innerWidth + 1, alto: Math.round(r.height), largo: Math.round(r.width), schermo: innerWidth };
+  });
+  dico('i Coin in alto: un pulsante con «COIN 000000» e «COME FUNZIONA», numero più grande e di un altro colore rispetto al nome, su una riga sua nel telefono',
+    conta.pulsante && /^COIN 000000 ?COME FUNZIONA ›$/.test(conta.testo) && conta.px >= conta.pxNick + 6 && conta.colore !== conta.coloreNick && conta.dentro && conta.alto >= 30 && conta.largo >= conta.schermo - 40, conta);
+  await p.screenshot({ path: FOTO + '/coin-1c-cima.png' });
+  await p.click('#apri-coin'); await p.waitForTimeout(600);
+  const regole = await p.evaluate(() => {
+    const d = document.querySelector('#d-regole'), w = document.querySelector('#player'); if (!d) return null;
+    const r = d.getBoundingClientRect(), t = w.querySelector('.testa').getBoundingClientRect();
+    return { finestra: w.open, aperte: d.open, su: Math.round(r.top), testata: Math.round(t.bottom), schermo: innerHeight, testo: d.innerText.replace(/\s+/g, ' ').trim() };
+  });
+  dico('toccando i Coin si apre il profilo sulle regole, già aperte e sotto gli occhi', regole && regole.finestra && regole.aperte && regole.su >= regole.testata - 2 && regole.su < regole.schermo / 2, regole);
+  dico('le regole dicono i numeri veri: +10 sul posto entro 100 m, +20 quartiere nuovo, +2 ai ritorni (fino a 5), +5 e altri +10 per la recensione, missioni da +15 a +100',
+    regole && /\+10 al primo check-in in un posto: devi essere lì, entro 100 m/.test(regole.testo) && /\+20 se è il primo posto in un quartiere o in una località nuovi/.test(regole.testo) && /\+2 ogni volta che ci torni in un altro giorno \(fino a 5 volte per posto\)/.test(regole.testo)
+    && /\+5 per una recensione; altri \+10 se «com’è» e «dritta» insieme arrivano a 80 caratteri/.test(regole.testo) && /da \+15 a \+100 per ogni missione compiuta/.test(regole.testo), regole);
+  const veri = (await sql(`select bonus from public.missioni('00000000-0000-0000-0000-000000000000') order by bonus`)).map((r) => r.bonus);
+  dico('…e quei numeri sono quelli del database: missioni da ' + veri[0] + ' a ' + veri[veri.length - 1], veri[0] === 15 && veri[veri.length - 1] === 100, veri);
+  await p.screenshot({ path: FOTO + '/coin-1d-regole.png' });
+  await p.evaluate(() => document.querySelector('#player').close());
 
   // ---------- 3) Check-in e Coin ----------
   console.log('Check-in e Coin');
   await quartiere(p, 'Pantheon');
   const corsi = await p.evaluate(() => { const x = window.RISTOMAT.find((x) => x.n === 'Enoteca Corsi'); return { id: x.id, la: x.la, lo: x.lo }; });
   let k = scheda(p, 'Enoteca Corsi');
-  dico('sulle schede compare «Check-in +10»', /Check-in \+10/.test(await k.innerText()), await k.innerText());
+  dico('sulle schede il pulsante dice che cosa si guadagna e quando: «Check-in +10 Coin», «quando sei lì»', /Check-in \+10 Coin\s+quando sei lì/.test(await k.innerText()), await k.innerText());
+  let nellaBarra = await p.evaluate(() => { const b = document.querySelector('#coin-bar'), r = b.getBoundingClientRect(), f = document.querySelector('.bar').getBoundingClientRect(); return { testo: b.innerText.replace(/\s+/g, ' ').trim(), dentro: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1, inBarra: r.top >= f.top && r.bottom <= f.bottom, fissa: getComputedStyle(document.querySelector('.bar')).position }; });
+  dico('scorrendo i posti i Coin restano sullo schermo: stanno anche nella barra fissa («COIN 0»)', nellaBarra.testo === 'COIN 0' && nellaBarra.dentro && nellaBarra.inBarra && nellaBarra.fissa === 'sticky', nellaBarra);
+  await k.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); await p.waitForTimeout(300);
+  await p.screenshot({ path: FOTO + '/coin-1e-scheda.png' });
   // lontano: niente Coin
   await T.ctx.setGeolocation({ latitude: corsi.la + 0.01, longitude: corsi.lo });
   await k.locator('[data-checkin]').click(); await p.waitForTimeout(900);
@@ -204,18 +237,21 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await T.ctx.setGeolocation({ latitude: corsi.la, longitude: corsi.lo });
   await k.locator('[data-checkin]').click(); await p.waitForTimeout(1100);
   f = await finestra(p, '#dlg-premio');
-  dico('sul posto: «CHECK-IN!» con +10 posto nuovo, +20 quartiere nuovo, +15 prima missione, totale +45 e «45 Coin»', f.aperta && /CHECK-IN!/.test(f.testo) && /\+10 ?Posto nuovo/.test(f.testo) && /\+20 ?Quartiere nuovo: Pantheon/.test(f.testo) && /\+15 ?Missione compiuta: Primo passo/.test(f.testo) && /Totale ?\+45 ?45 Coin/.test(f.testo), f);
+  dico('sul posto: «CHECK-IN!» con +10 posto nuovo, +20 quartiere nuovo, +15 prima missione, «Totale +45 · ora hai 45 Coin»', f.aperta && /CHECK-IN!/.test(f.testo) && /\+10 ?Posto nuovo/.test(f.testo) && /\+20 ?Quartiere nuovo: Pantheon/.test(f.testo) && /\+15 ?Missione compiuta: Primo passo/.test(f.testo) && /Totale ?\+45 ?ora hai 45 Coin/.test(f.testo) && /Racconta com’è: fino a \+15 Coin/.test(f.testo), f);
   await p.screenshot({ path: FOTO + '/coin-2-checkin.png' });
   const visite = await sql(`select luogo, giorno::text from public.visite`);
   dico('nel database resta solo quale posto e che giorno: nessuna coordinata, nessuna ora', visite.length === 1 && visite[0].luogo === corsi.id && /^\d{4}-\d\d-\d\d$/.test(visite[0].giorno) && Object.keys(visite[0]).length === 2, visite);
   h = await hud(p);
   dico('in alto: COIN 000045', h.coin === '000045', h);
+  nellaBarra = await p.evaluate(() => ({ testo: document.querySelector('#coin-bar').innerText.replace(/\s+/g, ' ').trim(), lampo: [...document.querySelectorAll('#apri-coin, #coin-bar')].map((e) => e.classList.contains('su')) }));
+  dico('…e nella barra: COIN 45 (il lampo sul contatore aspetta che la finestra si chiuda)', nellaBarra.testo === 'COIN 45' && nellaBarra.lampo.every((x) => !x), nellaBarra);
 
   // ---------- 4) Recensione ----------
   console.log('Recensione');
   await p.evaluate(() => document.querySelector('#dlg-premio [data-poi="0"]').click()); await p.waitForTimeout(600);
   f = await finestra(p, '#dlg-recensione');
   dico('dopo il primo check-in propone di raccontare com’è', f.aperta && /Enoteca Corsi/.test(f.testo) && /Come la dritta sul Goccetto/.test(f.testo), f);
+  dico('chiusa la finestra del premio, il contatore dei Coin lampeggia (in alto e nella barra)', await p.evaluate(() => [...document.querySelectorAll('#apri-coin, #coin-bar')].every((e) => e.classList.contains('su'))));
   await p.evaluate(() => { document.querySelector('#f-rec input[name=voto][value="5"]').click(); });
   await p.fill('#r-carattere', 'Osteria di una volta, rumorosa il giusto');
   await p.fill('#r-dritta', 'A pranzo si mangia tra le bottiglie: arriva presto, i tavoli finiscono.');
@@ -274,6 +310,49 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   nov = (await sql(`select newsletter, newsletter_dal is not null as dal, newsletter_revocata is not null as rev, newsletter_testo from public.profili`))[0];
   detto = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
   dico('tolta la spunta: nel database c’è il no con la data del ritiro (e restano data e frase del sì, come prova)', nov.newsletter === false && nov.dal && nov.rev && nov.newsletter_testo === frase && /non ti scriveremo più le novità/.test(detto), { nov, detto });
+
+  // ---------- I ritorni: +2 per cinque volte, poi il pulsante non promette Coin che non arrivano ----------
+  console.log('I ritorni nello stesso posto');
+  await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await sql(`update public.visite set giorno = current_date - 1`);   // il check-in di oggi diventa quello di ieri
+  await p.reload(); await p.waitForTimeout(1300); await quartiere(p, 'Pantheon');
+  k = scheda(p, 'Enoteca Corsi');
+  dico('il giorno dopo, nello stesso posto: «Check-in +2 Coin» e, accanto, la recensione', /Check-in \+2 Coin/.test(await k.innerText()) && /Modifica recensione/.test(await k.innerText()) && !/quando sei lì/.test(await k.innerText()), await k.innerText());
+  // Il profilo, con dei Coin: le regole sono chiuse, subito sotto il punteggio; toccando i Coin nella barra si aprono
+  await p.click('#apri-player'); await p.waitForTimeout(500);
+  let reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), c = [...document.querySelector('#player-corpo').children]; return { aperte: d.open, posto: c.indexOf(d), punteggio: c.findIndex((e) => e.classList.contains('punteggio')), missioni: c.findIndex((e) => /^Missioni/.test(e.textContent.trim())) }; });
+  dico('nel profilo di chi ha già dei Coin le regole sono chiuse, ma subito sotto il punteggio e prima delle missioni', !reg.aperte && reg.posto > reg.punteggio && reg.posto < reg.missioni && reg.posto - reg.punteggio <= 2, reg);
+  await p.evaluate(() => document.querySelector('#player').close());
+  await k.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 300)); await p.waitForTimeout(300);   // per toccare PLAYER la pagina era risalita in cima
+  const fissa = await p.evaluate(() => { const b = document.querySelector('#coin-bar').getBoundingClientRect(), c = document.querySelector('#apri-coin').getBoundingClientRect(); return { barra: Math.round(b.top), cima: Math.round(c.bottom), testo: document.querySelector('#coin-bar').innerText.replace(/\s+/g, ' ').trim() }; });
+  dico('scorrendo l’elenco la riga in alto esce dallo schermo, ma i Coin restano visibili nella barra: «' + fissa.testo + '»', fissa.cima < 0 && fissa.barra >= 0 && fissa.barra < 80 && fissa.testo === 'COIN 75', fissa);
+  await p.screenshot({ path: FOTO + '/coin-3b-barra.png' });
+  await p.click('#coin-bar'); await p.waitForTimeout(600);
+  reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), w = document.querySelector('#player'); const r = d.getBoundingClientRect(), s = w.querySelector('.testa').getBoundingClientRect(); return { finestra: w.open, aperte: d.open, su: Math.round(r.top), testata: Math.round(s.bottom), schermo: innerHeight }; });
+  dico('toccando i Coin nella barra si apre il profilo sulle regole, aperte', reg.finestra && reg.aperte && reg.su >= reg.testata - 2 && reg.su < reg.schermo / 2, reg);
+  await p.evaluate(() => document.querySelector('#player').close());
+  // sul telefono stretto, da registrati: la riga in alto e la barra stanno nello schermo
+  await p.setViewportSize({ width: 320, height: 640 }); await p.waitForTimeout(300);
+  await k.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 300)); await p.waitForTimeout(300);
+  await p.screenshot({ path: FOTO + '/coin-3c-stretto.png' });
+  await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
+  let stretta = await p.evaluate(() => ({ largo: document.documentElement.scrollWidth <= innerWidth + 1,
+    hud: [...document.querySelectorAll('.hud .wrap > *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }),
+    barra: [...document.querySelectorAll('.bar .wrap > *, .bar-actions > *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }),
+    coin: document.querySelector('#coin-bar').getBoundingClientRect().width > 0, righe: Math.round(document.querySelector('.bar').getBoundingClientRect().height) }));
+  dico('a 320 px, da registrati: riga in alto e barra (con i Coin) stanno nello schermo; la barra cresce al massimo di una riga di testo', stretta.largo && stretta.hud && stretta.barra && stretta.coin && stretta.righe <= 140, stretta);
+  await p.setViewportSize({ width: 390, height: 664 }); await p.waitForTimeout(300);
+  // sei visite in sei giorni diversi: i Coin dei ritorni sono finiti
+  await sql(`insert into public.visite (utente, luogo, giorno) select utente, luogo, current_date - g from public.visite, generate_series(2, 6) g`);
+  await p.reload(); await p.waitForTimeout(1300); await quartiere(p, 'Pantheon');
+  k = scheda(p, 'Enoteca Corsi');
+  const primaRitorni = (await hud(p)).coin;
+  dico('dopo sei visite il pulsante dice solo «Check-in»: non promette Coin che non arrivano', await k.locator('[data-checkin]').innerText() === 'Check-in' && primaRitorni === '000115', { pulsante: await k.locator('[data-checkin]').innerText(), coin: primaRitorni });
+  await T.ctx.setGeolocation({ latitude: corsi.la, longitude: corsi.lo });
+  await k.locator('[data-checkin]').click(); await p.waitForTimeout(1100);
+  toast = await p.evaluate(() => { const x = document.querySelector('#toast'); return x.hidden ? '' : x.textContent; });
+  dico('…e facendolo lo dice chiaro: «' + toast + '», i Coin restano uguali e la visita è segnata', /Check-in fatto\. Qui hai già preso tutti i Coin dei ritorni\./.test(toast) && (await hud(p)).coin === primaRitorni && (await sql(`select count(*)::int n from public.visite`))[0].n === 7 && !(await p.evaluate(() => document.querySelector('#dlg-premio').open)), { toast, coin: (await hud(p)).coin });
+  await sql(`delete from public.visite where giorno <> current_date`);   // si torna a una sola visita, quella di oggi: di nuovo 75 Coin
 
   // ---------- 6) Ricaricando si resta dentro; uscendo dall'indirizzo di prova gli account spariscono ----------
   console.log('Ricarica, e con gli account spenti');
@@ -440,6 +519,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.evaluate(() => document.querySelector('#p-esci').click()); await p.waitForTimeout(700);
   v = await vista(p);
   dico('uscendo il muro torna: di nuovo 3 posti e «ALTRI … POSTI DA SBLOCCARE»', v.ospite && v.schede === 3 && /^ALTRI \d+ POSTI DA SBLOCCARE/.test(v.muro), v);
+  const daOspite = await p.evaluate(() => ({ barra: document.querySelector('#coin-bar').getBoundingClientRect().width, cima: document.querySelector('#apri-coin').innerText.replace(/\s+/g, ' ').trim() }));
+  dico('da ospite nella barra non c’è il contatore dei Coin, e in alto resta «COIN 000000» senza «COME FUNZIONA»', daOspite.barra === 0 && daOspite.cima === 'COIN 000000', daOspite);
   await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(500);
   v = await vista(p);
   dico('…e la mappa si richiude, senza segnaposti', v.muroMappa && v.ferma && v.segnaposti === 0, v);

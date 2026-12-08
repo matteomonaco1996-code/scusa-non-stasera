@@ -38,7 +38,7 @@
 <div class="hud" role="region" aria-label="Giocatore">
   <div class="wrap">
     <span>1UP <b id="nick">OSPITE</b></span>
-    <span class="solo-conto">COIN <b class="g num" id="punti">000000</b></span>
+    <button class="coin solo-conto" type="button" id="apri-coin" title="Coin: i punti del gioco">COIN <b class="num" id="punti">000000</b> <span class="come" id="coin-come" hidden></span></button>
     <span class="opz">POSTI <b class="g num" id="hi">000000</b></span>
     <button class="btn solo-conto" type="button" id="apri-player">ACCEDI</button>
     <button class="btn alt restart" type="button" data-restart hidden><svg class="pxi" data-ico="restart" aria-hidden="true"></svg>RESTART</button>
@@ -120,6 +120,7 @@
   <div class="wrap">
     <button class="btn alt indietro" type="button" id="indietro" title="Torna al passo prima" aria-label="Indietro: torna al passo prima" hidden>◀<span>INDIETRO</span></button>
     <div class="dove-sei"><span class="lv" id="lv">MONDO 1</span><b id="titolo-ris">Tutta Roma</b><span id="conteggio"></span></div>
+    <button class="coin-bar solo-conto" type="button" id="coin-bar" title="I tuoi Coin: tocca per vedere come si guadagnano" hidden><span>COIN</span> <b class="num" id="punti-bar">0</b></button>
     <button class="btn alt restart" type="button" data-restart title="Ricomincia da capo" aria-label="Restart: ricomincia da capo" hidden><svg class="pxi" data-ico="restart" aria-hidden="true"></svg><span>RESTART</span></button>
     <div class="bar-actions">
       <button class="btn alt filtri" type="button" id="apri-filtri" aria-haspopup="dialog" title="Filtri: scegli che cosa cerchi" aria-label="Filtri: scegli che cosa cerchi"><svg class="pxi" data-ico="filtro" aria-hidden="true"></svg><span>FILTRI</span></button>
