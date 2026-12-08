@@ -279,6 +279,14 @@ Restano aperti, in ordine di peso:
    (`supabase.com/dashboard/org/<organizzazione>/documents`, sezione «Data Processing Addendum (DPA)»): lì si
    chiede la copia da firmare, che arriva per email tramite PandaDoc. Ricavato dalla ricerca in rete e dal codice
    della dashboard, non visto sullo schermo di Matteo: da confermare quando la apre.
+   Lo stesso giorno Matteo l'ha aperta: non gli lascia inserire nulla. Dalla ricerca in rete (solo estratti: da
+   qui `supabase.com` non si apre) risulta che: il DPA in vigore è la versione del 1° giugno 2026 e dice di far
+   parte dei termini di servizio «dalla data in cui il cliente lo firma o lo accetta in altro modo»; i termini
+   di servizio, rivisti nel luglio 2026, lo richiamano; due analisi non ufficiali del 2026 dicono che non c'è
+   più nulla da chiedere né da firmare, perché vale accettando i termini (il progetto è nato il 17 novembre
+   2026, quindi con i termini nuovi). **Deduzione, non certezza:** il contratto è già in vigore. Per averlo
+   scritto: Matteo conserva una copia del PDF con la data e chiede conferma all'assistenza di Supabase dalla
+   dashboard. L'esito va segnato qui.
 3. **Chi è il gestore** (d.lgs. 70/2003 art. 7): i termini danno nome ed email, non un indirizzo. Per un sito
    personale senza attività economica può bastare; con le donazioni è una zona grigia. Lo decide un legale.
 4. **Donazioni e fisco**: se diventano frequenti o di importo non modesto, serve un commercialista.
