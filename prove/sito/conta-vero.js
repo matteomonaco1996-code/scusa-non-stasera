@@ -3,6 +3,7 @@
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], BASE = process.argv[3] || 'http://localhost:8765/index.html';
 const DB = 'https://swjaorxphkfigqwgonqq.supabase.co', CHIAVE = 'sb_publishable_3EsKTwbvVzq_pFRbQ6WFdg_l8wpWMd9';
+global.SNS_CONTO_VERO = true;   // vedi prove/finto-db.js: questa prova vuole config.js così com'è
 const ok = [], ko = [];
 const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + JSON.stringify(x) : ''));
 (async () => {
@@ -24,16 +25,30 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
   // ===== la pagina principale =====
   let { ctx, p, err, chiamate, eventi, zone } = await nuovo();
   const cfg = await p.evaluate(() => ({ url: window.SNS_CONFIG.supabaseUrl, key: window.SNS_CONFIG.supabaseKey, conto: window.SNS_CONFIG.conto, statistiche: window.SNS_CONFIG.statistiche, comitive: window.SNS_CONFIG.comitive }));
-  check('configurazione: database vero, chiave pubblica, account spenti per il pubblico (false, oppure "prova": solo con ?conto=prova), comitive spente', cfg.url === DB && cfg.key === CHIAVE && (cfg.conto === false || cfg.conto === 'prova') && cfg.statistiche === true && cfg.comitive === false, cfg);
+  // Gli account: spenti (false), in prova (solo con ?conto=prova) oppure aperti a tutti (true). La prova segue config.js.
+  const APERTO = cfg.conto === true;
+  check('configurazione: database vero, chiave pubblica, comitive spente; account ' + (APERTO ? 'aperti a tutti (conto: true)' : 'spenti per il pubblico (false, oppure "prova": solo con ?conto=prova)'), cfg.url === DB && cfg.key === CHIAVE && (cfg.conto === false || cfg.conto === 'prova' || cfg.conto === true) && cfg.statistiche === true && cfg.comitive === false, cfg);
   check('la chiave nel sito è quella pubblica (non una chiave segreta)', /^sb_publishable_/.test(cfg.key) && !/secret|service_role/.test(cfg.key));
   check('all’apertura parte la visita con la provenienza', JSON.stringify(eventi()) === JSON.stringify(['visita', 'da_diretto']), eventi());
-  const c0 = chiamate[0] || {};
-  check('la chiamata va solo alla funzione che conta, del progetto giusto', chiamate.every((c) => c.url === DB + '/rest/v1/rpc/conta' && c.metodo === 'POST'), chiamate.map((c) => c.metodo + ' ' + c.url));
+  const c0 = chiamate.find((c) => /\/rpc\/conta$/.test(c.url)) || {};
+  // Con gli account aperti a tutti il sito legge anche le medie dei voti dei posti: dati pubblici, letti in modo anonimo
+  const voti = (c) => APERTO && c.metodo === 'GET' && c.url === DB + '/rest/v1/valutazioni?select=luogo%2Cn%2Cmedia';
+  check('la chiamata va solo alla funzione che conta, del progetto giusto' + (APERTO ? ' (più la lettura delle medie dei voti)' : ''), chiamate.every((c) => (c.url === DB + '/rest/v1/rpc/conta' && c.metodo === 'POST') || voti(c)), chiamate.map((c) => c.metodo + ' ' + c.url));
+  if (APERTO) {
+    const cv = chiamate.find(voti) || {};
+    check('la lettura delle medie dei voti è anonima: solo la chiave pubblica, niente cookie, niente accesso personale', !!cv.h && cv.h.apikey === CHIAVE && !cv.h.cookie && (!cv.h.authorization || cv.h.authorization === 'Bearer ' + CHIAVE) && cv.corpo === null, cv.h && { apikey: cv.h.apikey, cookie: cv.h.cookie, authorization: cv.h.authorization });
+    check('chi non è entrato non parla con il servizio di accesso', chiamate.every((c) => !/\/auth\//.test(c.url)), chiamate.map((c) => c.url));
+  }
   check('all’apertura non parte nessun quartiere', zone().length === 0, zone());
   check('chiamata anonima: solo la chiave pubblica; niente cookie, niente accesso personale', c0.h && c0.h.apikey === CHIAVE && !c0.h.cookie && !c0.h.authorization, c0.h && { apikey: c0.h.apikey, cookie: c0.h.cookie, authorization: c0.h.authorization });
   check('nel corpo c’è solo l’elenco degli eventi', c0.corpo && Object.keys(c0.corpo).join() === 'p_eventi', c0.corpo);
-  check('senza ?conto=prova nell’indirizzo gli account non si vedono: niente PLAYER 1, niente ACCEDI, niente Coin', await p.evaluate(() => document.body.classList.contains('senza-conto') && [...document.querySelectorAll('.solo-conto')].every((e) => getComputedStyle(e).display === 'none')));
-  check('la libreria degli account non viene nemmeno scaricata', await p.evaluate(() => !window.supabase && ![...document.scripts].some((s) => /supabase/.test(s.src))));
+  if (APERTO) {
+    check('account aperti a tutti: chi arriva vede ACCEDI e i Coin, ed è un ospite (non è entrato nessuno)', await p.evaluate(() => !document.body.classList.contains('senza-conto') && getComputedStyle(document.querySelector('#apri-player')).display !== 'none' && document.querySelector('#nick').textContent === 'OSPITE'));
+    check('la libreria degli account arriva dal sito stesso, non da un altro server', await p.evaluate(() => { const s = [...document.scripts].filter((x) => /supabase/.test(x.src)); return !!window.supabase && s.length === 1 && new URL(s[0].src).origin === location.origin; }));
+  } else {
+    check('senza ?conto=prova nell’indirizzo gli account non si vedono: niente PLAYER 1, niente ACCEDI, niente Coin', await p.evaluate(() => document.body.classList.contains('senza-conto') && [...document.querySelectorAll('.solo-conto')].every((e) => getComputedStyle(e).display === 'none')));
+    check('la libreria degli account non viene nemmeno scaricata', await p.evaluate(() => !window.supabase && ![...document.scripts].some((s) => /supabase/.test(s.src))));
+  }
   // i tocchi principali
   await p.evaluate(() => document.querySelector('#mondi [data-mondo="roma"]').click()); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('#powerups [data-voglia="pizza"]').click()); await p.waitForTimeout(300);
@@ -51,7 +66,7 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
   check('Vai al posto → «vai»', eventi().filter((e) => e === 'vai').length === 1, eventi());
   const ammessi = ['visita','termini_ok','da_diretto','da_google','da_instagram','da_facebook','da_whatsapp','da_tiktok','da_telegram','da_qr','da_volantino','da_amici','da_altro','start','posizione_si','posizione_no','posizione_bloccata','posizione_rifiutata','posizione_persa','app_visita','app_posizione_si','app_posizione_no','livello','powerup','filtri','gettone','portami','vai','maps','dona_apri','dona_1','dona_2','dona_5','dona_altro','invito_apri','invito_manda','invito_arriva','invito_si','invito_no','invito_altro','invito_risposta'];
   check('ogni evento mandato è tra quelli che il database accetta', eventi().every((e) => ammessi.includes(e)), eventi().filter((e) => !ammessi.includes(e)));
-  check('in tutto il giro nessuna chiamata diversa dai due contatori', chiamate.every((c) => /\/rest\/v1\/rpc\/conta(_livello)?$/.test(c.url)), chiamate.map((c) => c.url).filter((u) => !/rpc\/conta(_livello)?$/.test(u)));
+  check('in tutto il giro nessuna chiamata diversa dai due contatori' + (APERTO ? ' e dalla lettura delle medie dei voti, fatta una volta sola' : ''), chiamate.every((c) => /\/rest\/v1\/rpc\/conta(_livello)?$/.test(c.url) || voti(c)) && chiamate.filter(voti).length <= 1, chiamate.map((c) => c.url).filter((u) => !/rpc\/conta(_livello)?$/.test(u)));
   // «Tutta Roma», una città con un livello solo, una località fuori porta
   await p.click('#dlg-vai [data-chiudi]').catch(() => {}); await p.click('#dlg-gettone [data-chiudi]').catch(() => {}); await p.waitForTimeout(200);
   await p.evaluate(() => document.querySelector('#livelli .level[data-livello=""]').click()); await p.waitForTimeout(300);
@@ -73,7 +88,7 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
   ({ ctx, p, err, chiamate, eventi, zone } = await nuovo({ gpc: true }));
   await p.evaluate(() => document.querySelector('#livelli [data-livello="Trastevere"]').click()); await p.waitForTimeout(300);
   await p.click('#gettone').catch(() => {}); await p.waitForTimeout(400);
-  check('chi ha acceso «non tracciare» non viene contato: nessuna chiamata', chiamate.length === 0, chiamate.length);
+  check('chi ha acceso «non tracciare» non viene contato: nessuna chiamata' + (APERTO ? ' ai contatori (resta la lettura delle medie dei voti)' : ''), chiamate.filter((c) => !voti(c)).length === 0 && chiamate.filter(voti).length <= 1, chiamate.map((c) => c.url));
   await ctx.close();
 
   // ===== la pagina di monitoraggio =====

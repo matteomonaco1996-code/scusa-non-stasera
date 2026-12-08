@@ -5,10 +5,17 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const REPO = require('path').resolve(__dirname, '..', '..'), BASE = 'http://localhost:8765/';
+// In prova (config.js → conto: "prova") gli account si accendono solo con ?conto=prova in fondo all'indirizzo; aperti a
+// tutti (conto: true) si vedono sempre. La prova segue quello che c'è scritto in config.js, e lo vuole così com'è:
+const PROVA = /^\s*conto:\s*"prova"/m.test(fs.readFileSync(REPO + '/config.js', 'utf8'));
+const CON = BASE + (PROVA ? '?conto=prova' : ''), SPENTO = PROVA ? 'senza ?conto=prova' : 'con conto: false in config.js';
+global.SNS_CONTO_VERO = true;   // vedi prove/finto-db.js: senza questa riga la copia locale avrebbe gli account spenti
+// Le versioni dei documenti che la registrazione deve salvare: quelle scritte in config.js
+const VERSIONI = ['versioneTermini', 'versionePrivacy'].map((k) => (fs.readFileSync(REPO + '/config.js', 'utf8').match(new RegExp(k + ':\\s*"([^"]+)"')) || [])[1]);
 const FOTO = process.argv[2] || process.env.PROVE_FOTO || require('os').tmpdir();
 const PG = '@electric-sql/pglite';
 let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
-const UID = '11111111-1111-4111-8111-111111111111', EMAIL = 'prova@example.com', CODICE = '123456';
+const UID = '11111111-1111-4111-8111-111111111111', EMAIL = 'prova@example.com', CHIUSO = 'chiuso@example.com', CODICE = '123456';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 (async () => {
@@ -47,8 +54,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const eq = (nome) => (u.searchParams.get(nome) || '').replace(/^eq\./, '');
     // --- accesso ---
     if (via === '/auth/v1/otp') {
-      // in prova il database vero rifiuta chi non gestisce il sito (regola solo_amministratori): qui si imita quella risposta
-      if (corpo.email !== EMAIL) return json({ code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' }, 500);
+      // se le iscrizioni vengono richiuse (regola solo_amministratori, il freno d'emergenza di supabase/accesso_monitoraggio.sql)
+      // il database vero rifiuta così ogni nuovo utente: qui lo si imita con un indirizzo apposta
+      if (corpo.email === CHIUSO) return json({ code: 500, error_code: 'unexpected_failure', msg: 'Database error saving new user' }, 500);
       posta.push({ email: corpo.email, crea: corpo.create_user, torna: u.searchParams.get('redirect_to') }); return json({});
     }
     if (via === '/auth/v1/verify') {
@@ -96,10 +104,13 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const p = await ctx.newPage(); const err = [], file = [];
     p.on('pageerror', (e) => err.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 200)); });
     p.on('request', (r) => { if (/\/(js|vendor|mappa)\//.test(r.url())) file.push(r.url().split('/').pop()); });
-    await p.route('**/config.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"') }); });
+    await p.route('**/config.js', async (route) => { const r = await route.fetch(); let t = (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"'); if (spenti) t = t.replace(/^(\s*)conto:\s*true,/m, '$1conto: false,'); await route.fulfill({ response: r, body: t }); });
     return { ctx, p, err, file };
   };
   const vai = async (p, url) => { await p.goto(url); await p.waitForTimeout(1100); };
+  // Il sito con gli account spenti: in prova basta l'indirizzo senza ?conto=prova; aperti a tutti, si spegne config.js
+  let spenti = false;
+  const vaiSpento = async (p) => { spenti = !PROVA; try { await vai(p, BASE); } finally { spenti = false; } };
   const hud = (p) => p.evaluate(() => ({ senza: document.body.classList.contains('senza-conto'), visibili: [...document.querySelectorAll('.hud .solo-conto, #m-player')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), nick: document.querySelector('#nick').textContent, coin: document.querySelector('#punti').textContent }));
   const finestra = (p, id) => p.evaluate((id) => { const d = document.querySelector(id); return { aperta: d.open, testo: d.innerText.replace(/\s+/g, ' ').trim() }; }, id);
   const quartiere = async (p, nome) => { await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())); await p.click('#m-livelli'); await p.waitForTimeout(500); await p.evaluate((n) => document.querySelector(`button[data-livello="${n}"]`).click(), nome); await p.waitForTimeout(700); };
@@ -124,11 +135,11 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const scheda = (p, nome) => p.locator('.card', { has: p.locator('h4', { hasText: new RegExp('^' + nome + '$') }) }).first();
 
   // ---------- 1) Chi non ha l'indirizzo di prova non vede niente ----------
-  console.log('In prova: per gli altri il sito resta com’era');
+  console.log(PROVA ? 'In prova: per gli altri il sito resta com’era' : 'Account spenti (conto: false): il sito torna com’era');
   let T = await telefono(), p = T.p;
-  await vai(p, BASE);
+  await vaiSpento(p);
   let h = await hud(p);
-  dico('senza ?conto=prova: niente ACCEDI, niente COIN, niente PLAYER 1, e la libreria degli account non viene nemmeno scaricata', h.senza && h.visibili.length === 0 && !T.file.includes('supabase.js'), { h, file: T.file });
+  dico(SPENTO + ': niente ACCEDI, niente COIN, niente PLAYER 1, e la libreria degli account non viene nemmeno scaricata', h.senza && h.visibili.length === 0 && !T.file.includes('supabase.js'), { h, file: T.file });
   dico('…e la riga sulla posizione non parla di check-in', await p.evaluate(() => !/check-in/i.test(document.querySelector('#privacy-pos').textContent)));
   await quartiere(p, 'Pantheon');
   let v = await vista(p);
@@ -136,26 +147,26 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(700);
   v = await vista(p);
   dico('…e la mappa è aperta, con i segnaposti', v.vistaMappa && !v.muroMappa && !v.ferma && v.segnaposti >= v.tot, v);
-  dico('nessun errore (senza ?conto=prova)', T.err.length === 0, T.err);
+  dico('nessun errore (' + SPENTO + ')', T.err.length === 0, T.err);
   dico('…e il muro, che lì non esiste, non viene contato', !eventi.some((e) => /^muro_/.test(e)), eventi);
   await T.ctx.close();
 
   // ---------- 2) Con l'indirizzo di prova: accesso con il codice ----------
-  console.log('Con ?conto=prova: accesso e registrazione');
+  console.log((PROVA ? 'Con ?conto=prova' : 'Account aperti a tutti') + ': accesso e registrazione');
   T = await telefono(); p = T.p;
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   h = await hud(p);
   dico('in alto compaiono COIN 000000 e ACCEDI; nel menu PLAYER 1 «Accedi, guadagna Coin…»', !h.senza && h.visibili.some((t) => /^COIN 000000$/.test(t)) && h.visibili.includes('ACCEDI') && h.visibili.some((t) => /PLAYER 1.*guadagna Coin/.test(t)) && h.nick === 'OSPITE', h);
   dico('la riga sulla posizione dice che parte solo al check-in', await p.evaluate(() => /solo quando fai un check-in/.test(document.querySelector('#privacy-pos').textContent)));
   await p.click('#apri-player'); await p.waitForTimeout(300);
   let f = await finestra(p, '#player');
   dico('ACCEDI apre la finestra: «Entra con la tua email: ti mandiamo un codice, niente password»', f.aperta && /ti mandiamo un codice, niente password/.test(f.testo), f);
-  await p.fill('#a-email', 'altro@example.com'); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
-  dico('un’email che non è di chi gestisce il sito: «Le iscrizioni non sono ancora aperte a tutti», e non parte nessuna email', await p.evaluate(() => { const e = document.querySelector('#a-err'); return !!e && !e.hidden && /non sono ancora aperte a tutti/.test(e.textContent); }) && posta.length === 0, posta);
+  await p.fill('#a-email', CHIUSO); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
+  dico('se il database rifiuta i nuovi iscritti (iscrizioni richiuse): «Le iscrizioni sono chiuse per il momento…», e non parte nessuna email', await p.evaluate(() => { const e = document.querySelector('#a-err'); return !!e && !e.hidden && /^Le iscrizioni sono chiuse per il momento: riprova tra qualche giorno\.$/.test(e.textContent); }) && posta.length === 0, posta);
   { const i = T.err.findIndex((e) => /status of 500/.test(e)); if (i >= 0) T.err.splice(i, 1); }   // il «500» in console è quel rifiuto: atteso
   await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
-  dico('chiesto il codice: parte una sola email, e il link al suo interno riporta alla pagina di prova', posta.length === 1 && posta[0].email === EMAIL && /\?conto=prova$/.test(posta[0].torna || '') && /Scrivi qui il codice che trovi nell’email/.test(f.testo) && /Non arriva\? Guarda nello spam/.test(f.testo), { posta, f });
+  dico('chiesto il codice: parte una sola email, e il link al suo interno riporta ' + (PROVA ? 'alla pagina di prova' : 'al sito'), posta.length === 1 && posta[0].email === EMAIL && posta[0].torna === CON && /Scrivi qui il codice che trovi nell’email/.test(f.testo) && /Non arriva\? Guarda nello spam/.test(f.testo), { posta, f });
   await p.fill('#a-codice', '000000'); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(500);
   dico('un codice sbagliato: «Codice sbagliato o scaduto: ricontrolla le cifre…», e si resta lì', await p.evaluate(() => { const e = document.querySelector('#c-err'); return !!e && !e.hidden && /^Codice sbagliato o scaduto: ricontrolla le cifre, oppure torna indietro e chiedine un altro\.$/.test(e.textContent); }));
   // il «403» che il browser scrive in console per il codice sbagliato è atteso: è la risposta giusta del servizio di accesso
@@ -173,7 +184,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   f = await finestra(p, '#dlg-premio');
   const profilo = (await sql(`select nickname, in_classifica, eta_confermata, termini_versione, privacy_versione, newsletter, newsletter_dal, newsletter_testo from public.profili`))[0];
   dico('senza spuntare la casella, nel database le novità per email restano «no», senza data e senza frase', profilo && profilo.newsletter === false && profilo.newsletter_dal === null && profilo.newsletter_testo === null, profilo);
-  dico('registrato: «PLAYER 1 PRONTO», e nel database ci sono solo nickname, età confermata e versioni dei documenti', f.aperta && /PLAYER 1 PRONTO/.test(f.testo) && profilo && profilo.nickname === 'matteo_prova' && profilo.in_classifica === false && profilo.eta_confermata === true && profilo.termini_versione === '1.1' && profilo.privacy_versione === '1.5', { f, profilo });
+  dico('registrato: «PLAYER 1 PRONTO», e nel database ci sono solo nickname, età confermata e versioni dei documenti', f.aperta && /PLAYER 1 PRONTO/.test(f.testo) && profilo && profilo.nickname === 'matteo_prova' && profilo.in_classifica === false && profilo.eta_confermata === true && profilo.termini_versione === VERSIONI[0] && profilo.privacy_versione === VERSIONI[1], { f, profilo, VERSIONI });
   await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(300);
   h = await hud(p);
   dico('in alto ora c’è il nickname con il livello, e il pulsante dice PLAYER', /^MATTEO_PROVA · LIV 1$/.test(h.nick) && h.visibili.includes('PLAYER') && h.coin === '000000', h);
@@ -265,22 +276,22 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('tolta la spunta: nel database c’è il no con la data del ritiro (e restano data e frase del sì, come prova)', nov.newsletter === false && nov.dal && nov.rev && nov.newsletter_testo === frase && /non ti scriveremo più le novità/.test(detto), { nov, detto });
 
   // ---------- 6) Ricaricando si resta dentro; uscendo dall'indirizzo di prova gli account spariscono ----------
-  console.log('Ricarica, e fuori dalla prova');
+  console.log('Ricarica, e con gli account spenti');
   await p.reload(); await p.waitForTimeout(1300);
   h = await hud(p);
-  dico('ricaricando la pagina di prova si è ancora dentro, con i Coin', /^MATTEO_PROVA/.test(h.nick) && h.coin === '000075', h);
+  dico('ricaricando la pagina si è ancora dentro, con i Coin', /^MATTEO_PROVA/.test(h.nick) && h.coin === '000075', h);
   const chiavi = await p.evaluate(() => Object.keys(localStorage).sort());
   dico('sul telefono in più c’è solo la sessione dell’accesso', chiavi.every((c) => /^sns-(termini|sessione|invito-recensione)/.test(c)) && chiavi.some((c) => /^sns-sessione/.test(c)), chiavi);
-  await vai(p, BASE);
+  await vaiSpento(p);
   h = await hud(p);
-  dico('aprendo il sito senza ?conto=prova gli account non si vedono, anche se l’accesso è stato fatto', h.senza && h.visibili.length === 0, h);
+  dico('aprendo il sito ' + SPENTO + ' gli account non si vedono, anche se l’accesso è stato fatto', h.senza && h.visibili.length === 0, h);
 
   // ---------- 6b) Moderazione, dal lato di chi gioca: recensione nascosta e account sospeso ----------
   console.log('Moderazione: che cosa vede chi gioca');
   const leggiToast = () => p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
   const recDb = async () => (await sql(`select stato, carattere, dritta from public.recensioni`))[0];
   await sql(`update public.recensioni set stato = 'nascosta', nascosta_il = now(), nascosta_motivo = 'Contiene insulti o linguaggio offensivo'`);   // lo fa chi gestisce il sito, dal pannello
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   h = await hud(p);
   dico('una recensione nascosta non vale più Coin: da 75 a 45', h.coin === '000045', h);
   k = scheda(p, 'Enoteca Corsi');
@@ -304,7 +315,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   // ripristinata da chi gestisce il sito; poi l'account viene sospeso
   await sql(`update public.recensioni set stato = 'pubblicata', nascosta_il = null, nascosta_motivo = null, carattere = 'Osteria di una volta, rumorosa il giusto', dritta = 'A pranzo si mangia tra le bottiglie: arriva presto, i tavoli finiscono.'`);
   await sql(`update public.profili set sospeso_dal = now(), sospeso_motivo = 'Recensioni contro le regole, ripetute dopo un avviso'`);
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   dico('account sospeso: la sua recensione non si legge più sulla scheda', !/1 recensione/.test(await scheda(p, 'Enoteca Corsi').innerText()));
   await p.click('#apri-player'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
@@ -319,14 +330,14 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   { const n = T.err.length; for (let i = n - 1; i >= 0; i--) if (/status of 400/.test(T.err[i])) T.err.splice(i, 1); dico('i rifiuti del database (400) sono i due attesi: la pausa tra due check-in e la recensione da sospeso', n - T.err.length === 2, T.err); }
   await p.evaluate(() => document.querySelector('#dlg-recensione').close());
   await sql(`update public.profili set sospeso_dal = null, sospeso_motivo = null`);
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   h = await hud(p);
   dico('riattivato: tornano i 75 Coin e la recensione sulla scheda', h.coin === '000075' && /1 recensione/.test(await scheda(p, 'Enoteca Corsi').innerText()), h);
   await vai(p, BASE);
 
   // ---------- 7) Elimina l'account ----------
   console.log('Elimina l’account');
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   await p.click('#apri-player'); await p.waitForTimeout(500);
   await p.evaluate(() => { [...document.querySelectorAll('#player-corpo details')].pop().open = true; });
   dico('«Elimina definitivamente» è spento finché non scrivi ELIMINA', await p.evaluate(() => document.querySelector('#p-elimina').disabled));
@@ -342,7 +353,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   // ---------- 8) Il muro: elenco completo e mappa solo con l'accesso ----------
   console.log('Il muro: elenco completo e mappa solo con l’accesso');
   T = await telefono(); p = T.p; eventi.length = 0;
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   await p.evaluate(() => document.querySelector('#apri-player').click()); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('#player').close()); await p.waitForTimeout(150);
   dico('aprire la finestra per entrare prima di aver visto il muro non conta per il muro', quante('muro_visto') === 0 && quante('muro_accedi') === 0, eventi);
@@ -440,7 +451,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
   // sul computer la mappa sta accanto all'elenco
   T = await telefono({ viewport: { width: 1280, height: 800 } }); p = T.p; eventi.length = 0;
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   await quartiere(p, 'Pantheon');
   v = await vista(p);
   await p.waitForTimeout(400);
@@ -467,7 +478,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   // la libreria degli account non si scarica: nessuno potrebbe entrare, quindi niente muro
   T = await telefono(); p = T.p; eventi.length = 0;
   await p.route('**/vendor/supabase/supabase.js', (r) => r.abort());
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   await quartiere(p, 'Pantheon');
   v = await vista(p); h = await hud(p);
   dico('se la libreria degli account non si scarica il sito torna com’era: niente ACCEDI e niente muro', h.senza && h.visibili.length === 0 && !v.ospite && v.schede === Math.min(v.tot, 30) && !v.muro, { v, h });
@@ -478,7 +489,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
   // ---------- 9) Telefono stretto: niente esce dallo schermo ----------
   T = await telefono({ viewport: { width: 320, height: 640 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }); p = T.p;
-  await vai(p, BASE + '?conto=prova');
+  await vai(p, CON);
   const stretto = await p.evaluate(() => ({ largo: document.documentElement.scrollWidth <= innerWidth + 1, hud: [...document.querySelectorAll('.hud .wrap > *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }) }));
   dico('a 320 px la riga in alto (nome, COIN, ACCEDI) sta nello schermo', stretto.largo && stretto.hud, stretto);
   await p.screenshot({ path: FOTO + '/coin-4-stretto.png' });

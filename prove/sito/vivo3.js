@@ -14,7 +14,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };
     p.on('pageerror', (e) => guai.errori.push(String(e)));
     p.on('console', (m) => { if (m.type() === 'error') guai.errori.push(m.text()); });
     p.on('response', (r) => { if (r.status() >= 400) guai.rotte.push(r.status() + ' ' + r.url()); });
-    p.on('request', (r) => { const u = r.url(); if (!u.startsWith(B) && !u.startsWith('data:') && !u.startsWith('blob:') && !/google\.com|paypal\./.test(u) && !/^https:\/\/swjaorxphkfigqwgonqq\.supabase\.co\/rest\/v1\/rpc\/conta(_livello)?$/.test(u)) guai.fuori.push(u); });
+    p.on('request', (r) => { const u = r.url(); if (!u.startsWith(B) && !u.startsWith('data:') && !u.startsWith('blob:') && !/google\.com|paypal\./.test(u) && !/^https:\/\/swjaorxphkfigqwgonqq\.supabase\.co\/rest\/v1\/(rpc\/conta(_livello)?|valutazioni\?select=luogo%2Cn%2Cmedia)$/.test(u)) guai.fuori.push(u); });
     return { ctx, p, guai };
   };
 
@@ -122,6 +122,39 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };
   await p.goto(B + '?t=' + Date.now()); await p.waitForTimeout(900);
   s = await p.evaluate(() => { const d = document.querySelector('#dlg-termini'), r = d.getBoundingClientRect(), bt = document.querySelector('#termini-ok').getBoundingClientRect(); return { aperta: d.open, dentro: r.bottom <= innerHeight + 1 && bt.bottom <= innerHeight + 1 && bt.top >= 0, scorre: document.documentElement.scrollWidth > innerWidth + 1 }; });
   check('telefono piccolo: finestra dei termini tutta visibile', s.aperta && s.dentro && !s.scorre, s);
+  await ctx.close();
+
+  // ===== Così com'è pubblicato: che cosa vede chi arriva e non ha un account =====
+  // Le parti qui sopra guardano il gioco per intero: per loro gli account risultano spenti (vedi prove/finto-db.js).
+  // Qui no: si legge config.js così com'è. Con gli account aperti a tutti (conto: true) chi arriva è un ospite.
+  global.SNS_CONTO_VERO = true;
+  ({ ctx, p, guai } = await sessione({ ...devices['iPhone 13'] }));
+  global.SNS_CONTO_VERO = false;
+  await p.goto(B + '?t=' + Date.now()); await p.waitForTimeout(1200);
+  await p.click('#termini-ok'); await p.waitForTimeout(700);
+  const conto = await p.evaluate(() => (window.SNS_CONFIG || {}).conto);
+  s = await p.evaluate(() => ({ senza: document.body.classList.contains('senza-conto'), accedi: getComputedStyle(document.querySelector('#apri-player')).display !== 'none', nick: document.querySelector('#nick').textContent }));
+  if (conto === true) {
+    check('account aperti a tutti: chi arriva vede ACCEDI ed è un ospite', !s.senza && s.accedi && s.nick === 'OSPITE', s);
+    await p.evaluate(() => document.querySelector('button[data-livello="Monti"]').click()); await p.waitForTimeout(900);
+    s = await p.evaluate(() => ({ ospite: document.body.classList.contains('ospite'), schede: document.querySelectorAll('#cards .card').length, tot: +(document.querySelector('#conteggio').textContent.match(/×\s*(\d+)/) || [0, 0])[1], muro: ((document.querySelector('#muro') || {}).innerText || '').replace(/\s+/g, ' ').trim() }));
+    check('senza account: i primi 3 posti di Monti, poi «ALTRI … POSTI DA SBLOCCARE» con ACCEDI O REGISTRATI', s.ospite && s.schede === 3 && s.tot > 3 && /^ALTRI \d+ POSTI DA SBLOCCARE/.test(s.muro) && /ACCEDI O REGISTRATI/.test(s.muro), s);
+    await p.click('[data-view=mappa]'); await p.waitForTimeout(900);
+    s = await p.evaluate(() => { const m = document.querySelector('#muro-mappa'); return { muro: !!m && !m.hidden && m.getClientRects().length > 0, testo: m ? m.innerText.replace(/\s+/g, ' ').trim() : '', segnaposti: document.querySelectorAll('#mappa .leaflet-marker-icon[title]').length }; });
+    check('senza account: al posto della mappa c’è l’invito ad accedere, e nessun segnaposto', s.muro && /ACCEDI/.test(s.testo) && s.segnaposti === 0, s);
+    await p.screenshot({ path: out + '/vivo-4-ospite.png' });
+    await p.click('[data-view=lista]'); await p.waitForTimeout(300);
+    await p.click('#gettone'); await p.waitForSelector('#get-esito a.btn', { timeout: 5000 }); await p.waitForTimeout(200);
+    s = await p.evaluate(() => ({ aperto: document.querySelector('#dlg-gettone').open, nome: document.querySelector('#rullo')?.textContent, vai: document.querySelector('#get-esito a.btn')?.href }));
+    check('senza account il gettone resta libero: pesca un posto, con le indicazioni', s.aperto && !!s.nome && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/.test(s.vai), s);
+    await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(200);
+    await p.click('#apri-player'); await p.waitForTimeout(400);
+    s = await p.evaluate(() => { const d = document.querySelector('#player'); return { aperta: d.open, testo: d.innerText.replace(/\s+/g, ' ').trim().slice(0, 200) }; });
+    check('ACCEDI apre la finestra per entrare con l’email e il codice', s.aperta && /ti mandiamo un codice, niente password/.test(s.testo), s);
+  } else {
+    check('account non aperti a tutti (conto: ' + JSON.stringify(conto) + '): chi arriva non vede ACCEDI', s.senza && !s.accedi, s);
+  }
+  check('così com’è pubblicato: nessun errore, nessun file mancante, nessuna chiamata ad altri server', guai.errori.length === 0 && guai.rotte.length === 0 && guai.fuori.length === 0, guai);
   await ctx.close();
 
   await b.close();

@@ -30,7 +30,7 @@ node ../strumenti/test_accesso.mjs ../supabase/statistiche.sql ../supabase/acces
   (negli ambienti di Claude Code c'è già).
 - `cd prove && npm install` per le due librerie di contorno (axe-core e PGlite).
 
-## Due regole
+## Tre regole
 
 1. **Le prove non toccano mai il database vero.** `finto-db.js` viene caricato prima di ogni prova e ferma nel
    browser di prova tutte le chiamate verso Supabase: rispondono «fatto» senza partire. Altrimenti ogni giro di prove
@@ -38,6 +38,14 @@ node ../strumenti/test_accesso.mjs ../supabase/statistiche.sql ../supabase/acces
    regola dopo, come fa `sito/conta-vero.js`.
 2. **Una prova che fallisce va capita, non spenta.** Se il sito è cambiato apposta, si aggiorna l'attesa nella
    prova e lo si scrive nel messaggio del commit; se no, è un difetto.
+3. **Con gli account aperti a tutti, le prove di base guardano il gioco senza account.** Da quando `config.js` ha
+   `conto: true`, chi non è entrato vede i primi posti di ogni elenco e non la mappa. Quasi tutte le prove però
+   guardano il gioco per intero (elenchi completi, mappa aperta): per loro `finto-db.js` fa risultare gli account
+   spenti nella pagina del gioco, anche sul sito pubblicato. Che cosa vede chi non è entrato, e chi lo è, lo
+   provano `sito/coin.js`, `sito/conta-vero.js` e l'ultima parte di `sito/vivo3.js`, che prima di aprire il
+   browser scrivono `global.SNS_CONTO_VERO = true`. **Limite da sapere:** le prove di base non vedono quindi la
+   pagina come la vede il pubblico (con ACCEDI, i Coin e il muro); una modifica che tocca quelle parti va provata
+   in `coin.js`. Con `conto: false` o `"prova"` la regola non cambia nulla.
 
 ## Che cosa coprono e che cosa no
 

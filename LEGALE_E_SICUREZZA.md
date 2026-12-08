@@ -187,7 +187,9 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 - **Può registrarsi solo chi gestisce il sito.** La regola `solo_amministratori` (`supabase/accesso_monitoraggio.sql`)
   resta attiva: il database rifiuta ogni utente nuovo che non sia in `amministratori`. A chi ci prova il sito
   risponde «Le iscrizioni non sono ancora aperte a tutti». In più il servizio email incluso in Supabase scrive
-  solo ai membri dell'organizzazione.
+  solo ai membri dell'organizzazione. (Così fino all'8 dicembre 2026: quel giorno la regola è stata spenta, vedi
+  `supabase/COLLEGARE.md`. Resta come freno d'emergenza: se la si riaccende il sito risponde «Le iscrizioni sono
+  chiuse per il momento: riprova tra qualche giorno».)
 - Nel database sono stati eseguiti `supabase/schema.sql` (tabelle `luoghi`, `profili`, `visite`, `recensioni`,
   `segnalazioni`, le due viste pubbliche e le funzioni) e i 727 posti di `supabase/luoghi.sql`, con il connettore
   Supabase di Claude. È stato verificato che funzioni, permessi e regole di accesso nel database siano identici al

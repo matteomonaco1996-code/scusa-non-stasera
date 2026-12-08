@@ -55,9 +55,9 @@
   const fmtGiorno = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Rome" });
   function errore(e) {
     const codice = (e && (e.code || e.error_code)) || "", testo = (e && (e.message || e.error_description)) || "";
-    // Due casi, stessa risposta: il servizio email di prova scrive solo a chi gestisce il sito, e finché le iscrizioni
-    // sono chiuse il database rifiuta ogni nuovo utente (supabase/accesso_monitoraggio.sql).
-    if (codice === "email_address_not_authorized" || /not authorized|database error saving new user/i.test(testo)) return "Le iscrizioni non sono ancora aperte a tutti: riprova tra qualche giorno.";
+    // Due casi, stessa risposta: il servizio email di prova di Supabase scrive solo a chi gestisce il sito, e quando le
+    // iscrizioni sono chiuse (il freno d'emergenza di supabase/accesso_monitoraggio.sql) il database rifiuta ogni nuovo utente.
+    if (codice === "email_address_not_authorized" || /not authorized|database error saving new user/i.test(testo)) return "Le iscrizioni sono chiuse per il momento: riprova tra qualche giorno.";
     if (codice === "over_email_send_rate_limit" || codice === "over_request_rate_limit" || (e && e.status === 429)) return "Troppe richieste in poco tempo: riprova tra qualche minuto.";
     if (/failed to fetch|networkerror|load failed/i.test(testo)) return "Non riesco a collegarmi: controlla la connessione e riprova.";
     if (codice === "email_address_invalid" || codice === "validation_failed") return "Questa email non sembra valida: ricontrollala.";
@@ -96,7 +96,7 @@
   async function caricaValutazioni() {
     const { data, error } = await sb.from("valutazioni").select("luogo,n,media");
     if (error) return;
-    io.valutazioni = new Map(data.map((v) => [v.luogo, v]));
+    io.valutazioni = new Map((data || []).map((v) => [v.luogo, v]));   // «|| []»: una risposta vuota non deve fermare la pagina
     SNS.ridisegna();
   }
 
@@ -118,7 +118,7 @@
   }
   async function caricaPunteggio() {
     const { data, error } = await sb.rpc("mio_punteggio");
-    if (error) return;
+    if (error || !data) return;
     io.p = data;
     SNS.visitati = new Set(data.visite.map((v) => v.luogo));
     io.oggi = new Set(data.visite.filter((v) => v.giorno === oggiISO()).map((v) => v.luogo));
@@ -225,7 +225,7 @@
     box.innerHTML = `<small>Carico…</small>`;
     const { data, error } = await sb.from("recensioni_pubbliche").select("id,voto,carattere,dritta,etichette,creata,nickname").eq("luogo", id).order("creata", { ascending: false }).order("id", { ascending: false }).limit(30);
     if (error) { box.innerHTML = `<small class="errore">${esc(errore(error))}</small>`; return; }
-    box.innerHTML = `<small class="nota-verifica">Solo recensioni di chi ha fatto check-in qui.</small>` + data.map(recensioneHtml).join("");
+    box.innerHTML = `<small class="nota-verifica">Solo recensioni di chi ha fatto check-in qui.</small>` + (data || []).map(recensioneHtml).join("");
   }
 
   // ---------- Scrivere una recensione, "stile nota" ----------
@@ -477,7 +477,7 @@
     if (!box) return;
     const { data, error } = await sb.rpc("classifica");
     if (error) { box.innerHTML = `<small class="errore">${esc(errore(error))}</small>`; return; }
-    box.innerHTML = data.length ? `<ol class="classifica">${data.map((r) => `<li><b>${esc(r.nickname)}</b><span class="num">${r.punti} Coin · ${esc(titolo(r.livello))}</span></li>`).join("")}</ol>`
+    box.innerHTML = data && data.length ? `<ol class="classifica">${data.map((r) => `<li><b>${esc(r.nickname)}</b><span class="num">${r.punti} Coin · ${esc(titolo(r.livello))}</span></li>`).join("")}</ol>`
       : `<small>Ancora nessuno in classifica.</small>`;
   }
 

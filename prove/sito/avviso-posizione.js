@@ -151,7 +151,9 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };   // Trastevere
   await ctx.close();
 
   // ===== 7) Con gli account accesi: l'avviso dice del check-in =====
+  global.SNS_CONTO_VERO = true;   // vedi prove/finto-db.js: per questo contesto gli account restano accesi
   ({ ctx, p, err } = await nuovo({ cfg: (t) => t.replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"').replace(/^(\s*)conto: (false|"prova"),/m, '$1conto: true,') }));
+  global.SNS_CONTO_VERO = false;
   await gettone(p); await p.click('[data-get=vicino]'); await p.waitForTimeout(400);
   v = await vedi(p);
   check('account accesi: la riga «Dove finisce» dice quando viene inviata (check-in)', v.avviso && /La inviamo solo se un giorno premi «Check-in»/.test(v.righe[2] || ''), v.righe);

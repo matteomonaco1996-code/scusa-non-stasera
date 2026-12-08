@@ -20,6 +20,20 @@ pw.chromium.launch = async (...a) => {
       const pagina = (await risposta.text()).replace(/(connect-src 'self' https:\/\/[a-z0-9]+\.supabase\.co wss:\/\/[a-z0-9]+\.supabase\.co)/, '$1 https://finto.supabase.co wss://finto.supabase.co');
       return r.fulfill({ response: risposta, body: pagina });
     });
+    // Da quando gli account sono aperti a tutti (config.js → conto: true) chi non ha fatto l'accesso vede solo i primi
+    // posti di ogni elenco e non la mappa. Le prove di base guardano il gioco per intero (elenchi completi, mappa aperta)
+    // e senza la parte degli account: per loro, nella pagina del gioco, gli account risultano quindi spenti, qualunque
+    // cosa la prova faccia a config.js; vale anche per le prove sul sito pubblicato. Che cosa vede chi non è entrato,
+    // e chi lo è, lo provano coin, conta-vero e l'ultima parte di vivo3.
+    // Le prove che vogliono la configurazione così com'è scrivono, prima di aprire il contesto:
+    //   global.SNS_CONTO_VERO = true;
+    // Con conto: false o "prova" questa regola non cambia nulla. Le altre pagine (monitoraggio, privacy, termini) non
+    // vengono toccate: lì il muro non esiste, e la pagina di monitoraggio legge «conto» per mostrare la moderazione.
+    if (!global.SNS_CONTO_VERO) await c.addInitScript(() => {
+      if (!/\/(index\.html)?$/.test(location.pathname)) return;
+      let cfg;
+      try { Object.defineProperty(window, 'SNS_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: (x) => { cfg = x; if (x && x.conto === true) x.conto = false; } }); } catch (e) {}
+    });
     return c;
   };
   return b;
