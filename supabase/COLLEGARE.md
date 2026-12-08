@@ -154,6 +154,11 @@ ramo `main`: ogni push pubblica il sito).
     aveva già accettato i termini 1.1 li rivede una volta.
   - Prove prima di pubblicare, con il sito già «aperto» in locale: 32 su 32 (account e Coin: 126 controlli).
     Alle 00:49, subito prima di pubblicare, nel database c'erano ancora tre utenti e nessuna email nuova.
+  - Pubblicato alle 00:50 circa. Sul sito vero: `config.js` con `conto: true`, termini 1.2 e privacy 1.6 con la
+    data giusta; prove sul sito pubblicato 19 su 19 (il giro da visitatore nuovo vede «ACCEDI», i primi 3 posti
+    con «ALTRI … POSTI DA SBLOCCARE», la mappa chiusa, il gettone libero). Guardato anche a occhio, da telefono,
+    senza toccare i contatori: in alto «1UP OSPITE · COIN 000000 · ACCEDI».
+  - Dopo l'apertura l'assistente ricontrolla i registri per vedere com'è andata la prima iscrizione vera.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.
