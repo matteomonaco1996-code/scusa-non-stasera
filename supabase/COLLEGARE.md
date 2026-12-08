@@ -114,6 +114,19 @@ ramo `main`: ogni push pubblica il sito).
     anche la stessa casella con `+prova` prima della chiocciola). L'iscrizione rimasta a metà non dà fastidio:
     quell'indirizzo ormai esiste, quindi se richiede un codice riceve il modello *Magic Link* (quello giusto) e
     può finire la registrazione; se non lo fa, la pulizia del lunedì la toglie dopo 30 giorni.
+  - **Seconda prova (15:38–15:43): ancora non passata, anche se due account sono nati.** Dai registri del
+    servizio di accesso: alle 15:38:45 un indirizzo nuovo chiede di entrare e parte l'email dei nuovi iscritti
+    (`user_confirmation_requested`); alle 15:38:57 viene aperto un link (`GET /verify`, 303, `user_signedup`):
+    quindi a quell'ora *Confirm sign up* conteneva ancora un link. Alle 15:42:34 e alle 15:42:59 i due indirizzi
+    di prova chiedono di nuovo il codice: ormai esistono e sono confermati, quindi parte *Magic Link*
+    (`user_recovery_requested`), il codice arriva e tutti e due entrano (`POST /verify`, 200) e finiscono la
+    registrazione. Matteo ha scritto «Funziona», ma ha funzionato il secondo giro, con l'altro modello.
+    **Provato:** due persone che non gestiscono il sito si registrano fino in fondo (nickname, età, versioni
+    1.1 e 1.5), nel database non resta nessuna password e la posta arriva a indirizzi diversi dal principale.
+    **Non provato:** che la PRIMA email a un indirizzo nuovo contenga il codice. Finché quella ha un link (che
+    porta a `localhost`, perché il Site URL è ancora quello predefinito) un giocatore nuovo resta fermo, a meno
+    di aprire il link rotto e chiedere il codice una seconda volta: per questo `conto` resta `"prova"`.
+    Non si sa se Matteo abbia corretto *Confirm sign up* dopo le 15:38: lo dice solo una terza iscrizione nuova.
   - **Il resto dell'apertura è pronto ma non pubblicato** (stesso giorno): `strumenti/apertura_account.py` mette
     insieme `conto: true`, termini 1.2, privacy 1.6 con Brevo e la riga sulle donazioni; in locale, con quelle
     modifiche, passano 32 prove su 32. Alle 02:51 nel database c'erano ancora solo due utenti (Matteo e
