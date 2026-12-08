@@ -203,7 +203,9 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
 
 **Prima di aprire a tutti (`conto: true`), in quest'ordine:**
 
-1. DPA di Supabase firmato (punto 3 della sezione 2).
+1. DPA di Supabase firmato (punto 3 della sezione 2). **8 dicembre 2026: Matteo riferisce che Supabase gli ha
+   confermato che il contratto vale.** Il testo della risposta l'assistente non l'ha visto: Matteo la conservi,
+   insieme a una copia del PDF del DPA.
 2. Un servizio email con server in UE (SMTP) configurato in Supabase, con il suo DPA, e il suo nome scritto in
    `privacy.html` (punti 1 e 6 della sezione 2). Senza, i codici di accesso non arrivano a nessuno tranne Matteo.
    **Dal 7 dicembre 2026 il servizio c'è ed è Brevo**: dominio autenticato, invio configurato in Supabase, codice
@@ -217,7 +219,10 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    scadenza del codice Matteo ha deciso di lasciarla com'è (7 dicembre 2026): vale al massimo un'ora, vedi
    `supabase/COLLEGARE.md`.
 4. Togliere il limite alle iscrizioni: `drop trigger solo_amministratori on auth.users;`
-5. Pulizia automatica degli account inattivi (punto 7 della sezione 2). **Oggi nel database non è accesa**
+   **Fatto l'8 dicembre 2026** (migrazione `apri_iscrizioni`); la funzione resta come freno d'emergenza, vedi
+   `supabase/COLLEGARE.md`.
+5. Pulizia automatica degli account inattivi (punto 7 della sezione 2). **Accesa l'8 dicembre 2026** (ogni lunedì
+   alle 04:17 UTC; dettagli in `supabase/COLLEGARE.md`). Prima di quel giorno: **nel database non era accesa**
    (`pg_cron` è disponibile ma spento, controllato il 7 dicembre 2026), mentre `privacy.html` la promette: va
    accesa il giorno dell'apertura. Il blocco in fondo a `schema.sql` è provato così com'è da
    `strumenti/test_moderazione.mjs`; contiene cancellazioni, quindi Supabase chiederà una conferma a Matteo.
@@ -235,6 +240,9 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
    tutti davanti a tre posti e a una mappa chiusa.
 10. Dalla revisione di sicurezza del 6 dicembre 2026 (più sotto): provare l'iscrizione vera di un giocatore (un'email che non è di Matteo): deve arrivare il codice, deve
     entrare, e con una password inventata non deve entrare.
+    **8 dicembre 2026, primo tentativo: non passata.** Al nuovo iscritto è arrivata un'email con un link invece
+    del codice (modello *Confirm signup* da correggere in Supabase). Si rifà dopo la correzione; fino ad allora
+    `conto` resta `"prova"`.
 
 #### Revisione dei testi (7 dicembre 2026)
 

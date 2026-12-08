@@ -29,14 +29,25 @@ await db.exec(`
   end $$;
   create trigger primo_amministratore after insert or update of email_confirmed_at on auth.users
     for each row execute function public.primo_amministratore();
+  -- …e ha ancora accesa la regola che lasciava registrare solo chi gestisce il sito (spenta l'8 dicembre 2026)
+  create function public.solo_amministratori() returns trigger language plpgsql security definer set search_path = public as $$
+  begin
+    if exists (select 1 from public.amministratori)
+       and not exists (select 1 from public.amministratori a where a.email = lower(coalesce(new.email, ''))) then
+      raise exception 'registrazione riservata a chi gestisce il sito' using errcode = '42501';
+    end if;
+    return new;
+  end $$;
+  create trigger solo_amministratori before insert on auth.users for each row execute function public.solo_amministratori();
 `);
 const sql = fs.readFileSync(process.argv[3], "utf8");
 await db.exec(sql); ok("accesso_monitoraggio.sql eseguito");
 await db.exec(sql); ok("accesso_monitoraggio.sql rieseguibile");
 const regole = (await q(`select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal order by 1`)).map((r) => r.tgname);
-check(JSON.stringify(regole) === JSON.stringify(["password_solo_admin", "solo_amministratori"]), "la vecchia regola del «primo amministratore» è stata tolta: su auth.users restano le altre due", regole);
+check(JSON.stringify(regole) === JSON.stringify(["password_solo_admin"]), "la vecchia regola del «primo amministratore» è stata tolta e quella sulle iscrizioni è spenta: su auth.users resta solo quella della password", regole);
+check((await q(`select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'solo_amministratori'`))[0].n === 1, "la funzione del freno d'emergenza c'è ancora, senza effetto");
 check((await q(`select count(*)::int as n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'primo_amministratore'`))[0].n === 0, "…e non c'è più nemmeno la sua funzione");
-const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222", C = "33333333-3333-3333-3333-333333333333", D = "44444444-4444-4444-4444-444444444444";
+const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222", C = "33333333-3333-3333-3333-333333333333", D = "44444444-4444-4444-4444-444444444444", E = "55555555-5555-5555-5555-555555555555";
 const come = async (uid, ruolo) => db.exec(`reset role; select set_config('test.uid', '${uid}', false); set role ${ruolo};`);
 const admin = async () => { await come("", "postgres"); return (await q(`select email from public.amministratori order by 1`)).map((r) => r.email); };
 
@@ -63,11 +74,21 @@ await come(A, "authenticated");
 check((await q(`select public.sono_admin() as s`))[0].s === false, "l'altro, anche se confermato, resta fuori");
 await deveFallire(`select public.statistiche(30)`, "…e non legge i numeri");
 
-console.log("Dopo: registrazioni chiuse");
+console.log("Iscrizioni aperte a tutti (dall'8 dicembre 2026)");
 await come("", "supabase_auth_admin");
-await deveFallire(`insert into auth.users (id, email) values ('${C}', 'tre@example.org')`, "un'altra email non può più registrarsi");
+await db.exec(`insert into auth.users (id, email, email_confirmed_at) values ('${E}', 'cinque@example.org', now())`);
+ok("con un amministratore in elenco, un'email qualunque può registrarsi");
+await come(E, "authenticated");
+check((await q(`select public.sono_admin() as s`))[0].s === false, "…ma non è amministratore");
+await deveFallire(`select public.statistiche(30)`, "…e non legge i numeri");
+
+console.log("Il freno d'emergenza: richiudere le iscrizioni");
+await come("", "postgres");
+await db.exec(`create trigger solo_amministratori before insert on auth.users for each row execute function public.solo_amministratori();`);
+await come("", "supabase_auth_admin");
+await deveFallire(`insert into auth.users (id, email) values ('${C}', 'tre@example.org')`, "con il freno acceso un'altra email non può più registrarsi");
 await deveFallire(`insert into auth.users (id, email, email_confirmed_at) values ('${D}', 'quattro@example.org', now())`, "nemmeno arrivando già confermata");
-check((await q(`select count(*)::int as n from auth.users`))[0].n === 2, "in auth.users restano solo i due di prima");
+check((await q(`select count(*)::int as n from auth.users`))[0].n === 3, "in auth.users restano solo i tre di prima");
 await come("", "postgres");
 await db.exec(`insert into public.amministratori (email) values ('tre@example.org')`);
 await come("", "supabase_auth_admin");
@@ -86,9 +107,10 @@ check((await pw(A)) === "", "a chi non è amministratore la password viene tolta
 await come("", "supabase_auth_admin");
 await db.exec(`update auth.users set encrypted_password = '$2a$10$aggiunto' where id = '${C}'`);
 check((await pw(C)) === "$2a$10$aggiunto", "un amministratore aggiunto a mano tiene la password");
-// Il giorno in cui gli account si aprono a tutti: la regola sulle iscrizioni si toglie, questa resta
+// Rieseguire il file riapre le iscrizioni (il freno si spegne); la regola sulla password resta
 await come("", "postgres");
-await db.exec(`drop trigger solo_amministratori on auth.users;`);
+await db.exec(sql);
+check(JSON.stringify((await q(`select tgname from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal order by 1`)).map((r) => r.tgname)) === JSON.stringify(["password_solo_admin"]), "rieseguito il file, il freno è di nuovo spento");
 await come("", "supabase_auth_admin");
 await db.exec(`insert into auth.users (id, email, encrypted_password) values ('${D}', 'vittima@example.org', '$2a$10$scelta-da-un-estraneo')`);
 check((await pw(D)) === "", "a iscrizioni aperte: chi si registra con una password (anche a nome di un altro) resta senza password", await pw(D));

@@ -37,7 +37,7 @@ ramo `main`: ogni push pubblica il sito).
   Se per errore si toglie la propria email dall'elenco mentre ce ne sono altre, al primo accesso si perde la
   password: si rimette l'email in elenco e si rifà «È la prima volta» come qui sopra. (Se l'elenco resta vuoto
   la password resta, ma non si è più amministratori finché l'email non torna in elenco.)
-- Il giorno in cui si aprono a tutti gli account del sito (`conto: true`): `drop trigger solo_amministratori on auth.users;`
+- Il giorno in cui si aprono a tutti gli account del sito (`conto: true`): `drop trigger solo_amministratori on auth.users;` (Fatto l'8 dicembre 2026: vedi più sotto.)
 - **6 dicembre 2026: account e Coin in prova.** Eseguiti `schema.sql` e `luoghi.sql` (727 posti); `config.js` ha
   `conto: "prova"` (account visibili solo con `?conto=prova`). La regola `solo_amministratori` resta: si registra
   solo Matteo. Che cosa manca per aprire a tutti: `LEGALE_E_SICUREZZA.md`, «Account e Coin in prova».
@@ -93,6 +93,23 @@ ramo `main`: ogni push pubblica il sito).
   Provato dal vivo con il profilo di Matteo, dentro un blocco che alla fine annulla tutto: a 122 m rifiutato;
   sul posto accettato; secondo posto subito dopo «riprova tra 10 minuti»; dopo 11 minuti accettato; un posto di
   Milano dopo 11 minuti «riprova tra 133 minuti». La prova non ha lasciato dati (1 visita prima e dopo).
+- **8 dicembre 2026: apertura degli account, passi fatti nel database** (Matteo: «procedi»).
+  - Iscrizioni libere: migrazione `apri_iscrizioni` (`drop trigger solo_amministratori on auth.users`). La
+    funzione resta, spenta, come freno d'emergenza: per richiudere le iscrizioni,
+    `create trigger solo_amministratori before insert on auth.users for each row execute function public.solo_amministratori();`
+    (rieseguire `accesso_monitoraggio.sql` le riapre). Su `auth.users` resta solo `password_solo_admin`.
+    Controllato dopo: il database coincide con i file in tutti e dieci i gruppi di controllo.
+  - Pulizia automatica accesa: migrazioni `pg_cron_acceso` (estensione `pg_cron`) e `pulizia_account_programmata`
+    (lavoro `pulizia-account`, ogni lunedì alle 04:17 UTC, eseguito come `postgres`). Il comando programmato è
+    identico, carattere per carattere, al blocco in fondo a `schema.sql`, che nel file resta commentato perché
+    il database di prova non ha `pg_cron`. Quel giorno non aveva nulla da cancellare. Per vederlo:
+    `select jobname, schedule, active from cron.job;` · per spegnerlo: `select cron.unschedule('pulizia-account');`
+  - **Prima iscrizione vera (01:53, seconda email di Matteo): non riuscita come doveva.** Ai nuovi iscritti parte
+    il modello *Confirm signup*, e dai registri risulta che 12 secondi dopo la richiesta è stato aperto un link
+    (`GET /auth/v1/verify`, 303): quindi quell'email contiene ancora un link, non il codice che il sito chiede.
+    L'email risulta confermata, ma l'accesso non è avvenuto. Da fare: mettere in *Confirm signup* lo stesso
+    contenuto di *Magic Link* (con `{{ .Token }}`), poi rifare la prova con un'iscrizione nuova. **Finché non
+    passa, `conto` resta `"prova"`.**
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.

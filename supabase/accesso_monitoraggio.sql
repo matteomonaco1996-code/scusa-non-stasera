@@ -11,20 +11,21 @@
 -- Dal 7 dicembre 2026 non fa più parte del progetto, perché a iscrizioni aperte sarebbe stata una porta:
 -- le due righe qui sotto la cancellano da un database che ce l'ha ancora.
 --
--- Le due regole che restano:
---  * solo_amministratori vale FINCHÉ GLI ACCOUNT DEL SITO NON SONO APERTI A TUTTI (config.js: conto: false,
---    oppure conto: "prova" — in prova si registra solo chi gestisce il sito, ed è voluto): può registrarsi
---    soltanto chi è in elenco, per chiunque altro la registrazione fallisce. Con l'elenco vuoto non ferma
---    nessuno: per questo l'email va messa in elenco per prima cosa.
---    IMPORTANTE: il giorno in cui gli account del sito si aprono a tutti (conto: true) va tolta, altrimenti
---    nessun utente potrà iscriversi:
---        drop trigger solo_amministratori on auth.users;
+-- Le regole:
 --  * password_solo_admin resta per sempre: la password è solo per chi gestisce il sito.
+--  * solo_amministratori (può registrarsi soltanto chi è in elenco) è valsa finché gli account del sito erano
+--    chiusi o in prova. Dall'8 dicembre 2026, per l'apertura degli account a tutti, le iscrizioni sono libere e la
+--    regola è SPENTA: questo file la toglie da un database che ce l'ha ancora. La funzione resta, senza
+--    effetto, come freno d'emergenza. Per richiudere le iscrizioni (chi è già iscritto continua a entrare):
+--        create trigger solo_amministratori before insert on auth.users
+--          for each row execute function public.solo_amministratori();
+--    Attenzione: rieseguire questo file le riapre.
 -- =====================================================================
 
 drop trigger if exists primo_amministratore on auth.users;
 drop function if exists public.primo_amministratore();
 
+-- Freno d'emergenza, spento: lo accende il trigger scritto in testa al file
 create or replace function public.solo_amministratori() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -58,7 +59,7 @@ end $$;
 revoke execute on function public.solo_amministratori(), public.password_solo_admin()
   from public, anon, authenticated;
 
-create or replace trigger solo_amministratori before insert on auth.users
-  for each row execute function public.solo_amministratori();
+-- Iscrizioni aperte a tutti dall'8 dicembre 2026: la regola solo_amministratori non è più attiva (vedi in testa)
+drop trigger if exists solo_amministratori on auth.users;
 create or replace trigger password_solo_admin before insert or update on auth.users
   for each row execute function public.password_solo_admin();
