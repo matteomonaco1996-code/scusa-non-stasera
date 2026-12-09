@@ -121,6 +121,12 @@ criptovaluta: non si comprano, non si spendono, non si convertono e non danno pr
 | Recensione | +5, +10 se com’è + dritta arrivano a 80 caratteri |
 | Missioni: Primo passo, Dimmi com’è (+15) · Esploratore, Habitué (+30) · Critico, Giro completo (+50) · Re di Roma (+100) | bonus una tantum |
 
+Nel profilo (PLAYER) queste regole stanno in «Come si guadagnano i Coin», che si apre anche toccando il contatore
+dei Coin. Dal 9 dicembre 2026 sono un tabellone e non più un elenco di frasi: tre gruppi (Check-in, Recensione,
+Missioni), in ogni riga il numero grande a sinistra e accanto che cosa lo fa guadagnare; sotto, in piccolo, la
+pausa di 10 minuti, i livelli e la frase «non sono denaro…». Matteo le trovava poco leggibili. Se cambi una
+regola nel database va cambiata anche lì (`js/conto.js`, cerca `d-regole`) e in questa tabella.
+
 Un livello ogni 100 Coin, con un titolo (Turista per caso, Passante, Buongustaio, Habitué,
 Oste ad honorem, Guida del quartiere, Leggenda di Roma). I Coin sono calcolati solo dal
 database, non dal browser, e non danno premi. Test del database: `strumenti/test_database.mjs` e, per la

@@ -239,14 +239,24 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   });
   dico('toccando i Coin si apre il profilo sulle regole, già aperte e sotto gli occhi', regole && regole.finestra && regole.aperte && regole.su >= regole.testata - 2 && regole.su < regole.schermo / 2, regole);
   dico('le regole dicono i numeri veri: +10 sul posto entro 100 m, +20 quartiere nuovo, +2 ai ritorni (fino a 5), +5 e altri +10 per la recensione, missioni da +15 a +100',
-    regole && /\+10 al primo check-in in un posto: devi essere lì, entro 100 m/.test(regole.testo) && /\+20 se è il primo posto in un quartiere o in una località nuovi/.test(regole.testo) && /\+2 ogni volta che ci torni in un altro giorno \(fino a 5 volte per posto\)/.test(regole.testo)
-    && /\+5 per una recensione; altri \+10 se «com’è» e «dritta» insieme arrivano a 80 caratteri/.test(regole.testo) && /da \+15 a \+100 per ogni missione compiuta/.test(regole.testo), regole);
+    regole && /CHECK-IN devi essere lì, entro 100 m \+10 Posto nuovo il tuo primo check-in lì \+20 Quartiere o località nuovi in più, se lì è il tuo primo posto \+2 Ritorno in un altro giorno fino a 5 volte per posto/i.test(regole.testo)
+    && /RECENSIONE dopo il check-in \+5 Una recensione \+10 Se è completa «com’è» e «dritta» insieme: almeno 80 caratteri/i.test(regole.testo) && /MISSIONI sono qui sotto ★ Da \+15 a \+100 per ogni missione compiuta/i.test(regole.testo)
+    && /Tra due check-in in posti diversi devono passare almeno 10 minuti\. Ogni 100 Coin sali di un livello\. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi\.$/.test(regole.testo), regole);
+  // Come si leggono: un tabellone, non un blocco di testo
+  const tab = await p.evaluate(() => { const d = document.querySelector('#d-regole'), px = (e) => parseFloat(getComputedStyle(e).fontSize), q = (s) => [...d.querySelectorAll(s)];
+    const righe = q('li').map((li) => { const n = li.querySelector('b').getBoundingClientRect(), t = li.querySelector('span').getBoundingClientRect(), r = li.getBoundingClientRect(); return { numero: li.querySelector('b').textContent, sinistra: n.right <= t.left, dentro: n.left >= r.left && t.right <= r.right + 1, alta: Math.round(r.height) }; });
+    return { gruppi: q('h3').map((h) => h.firstChild.textContent.trim()), righe, numeri: Math.min(...q('li b').map(px)), nomi: Math.min(...q('li span').map(px)), piccolo: Math.min(...q('small, .note').map(px)),
+      largo: d.scrollWidth <= d.clientWidth + 1 && document.querySelector('#player').scrollWidth <= document.querySelector('#player').clientWidth + 1, alto: Math.round(d.getBoundingClientRect().height), schermo: innerHeight }; });
+  dico('le regole sono un tabellone: tre gruppi (Check-in, Recensione, Missioni) e sei righe, ognuna con il numero a sinistra e che cosa lo fa guadagnare', tab.gruppi.join() === 'Check-in,Recensione,Missioni' && tab.righe.map((r) => r.numero).join() === '+10,+20,+2,+5,+10,★' && tab.righe.every((r) => r.sinistra && r.dentro), tab);
+  dico(`…i numeri sono grandi (${tab.numeri} px), i nomi delle righe ${tab.nomi} px, il testo più piccolo ${tab.piccolo} px; niente esce di lato`, tab.numeri >= 28 && tab.nomi >= 17 && tab.piccolo >= 14 && tab.largo, tab);
+  dico(`…e stanno in una schermata del telefono (alte ${tab.alto} px su ${tab.schermo})`, tab.alto <= tab.schermo, tab);
+  { const vp = p.viewportSize(); await p.setViewportSize({ width: vp.width, height: 1500 }); await p.waitForTimeout(200); await p.screenshot({ path: FOTO + '/coin-1e-regole-intere.png' }); await p.setViewportSize(vp); await p.waitForTimeout(200); }
   const veri = (await sql(`select bonus from public.missioni('00000000-0000-0000-0000-000000000000') order by bonus`)).map((r) => r.bonus);
   dico('…e quei numeri sono quelli del database: missioni da ' + veri[0] + ' a ' + veri[veri.length - 1], veri[0] === 15 && veri[veri.length - 1] === 100, veri);
   await p.screenshot({ path: FOTO + '/coin-1d-regole.png' });
   difetti = await axe(p, ['#d-regole']);
   dico('accessibilità delle regole nel profilo (axe): nessun difetto', difetti.length === 0, difetti);
-  cr = await contrasti(p, [['#d-regole summary', 4.5], ['#d-regole li', 4.5], ['#d-regole li b', 4.5]]);
+  cr = await contrasti(p, [['#d-regole summary', 4.5], ['#d-regole h3', 4.5], ['#d-regole h3 small', 4.5], ['#d-regole li b', 4.5], ['#d-regole li.missione b', 4.5], ['#d-regole li span', 4.5], ['#d-regole li small', 4.5], ['#d-regole .note', 4.5]]);
   dico('…e le regole si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
   await p.evaluate(() => document.querySelector('#player').close());
 

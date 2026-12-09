@@ -434,14 +434,25 @@
       <p class="titolo-liv"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
       <div class="punteggio"><div><b class="num">${p.punti}</b><span>Coin</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
       <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} Coin</small><div class="barra-liv"><i id="barra"></i></div></div>
-      <details id="d-regole" ${p.punti ? "" : "open"}><summary>Come si guadagnano i Coin</summary><ul class="regole coin-regole">
-        <li><b>+10</b> al primo check-in in un posto: devi essere lì, entro 100 m</li>
-        <li><b>+20</b> se è il primo posto in un quartiere o in una località nuovi</li>
-        <li><b>+2</b> ogni volta che ci torni in un altro giorno (fino a 5 volte per posto)</li>
-        <li><b>+5</b> per una recensione; altri <b>+10</b> se «com’è» e «dritta» insieme arrivano a 80 caratteri</li>
-        <li><b>da +15 a +100</b> per ogni missione compiuta</li>
-        <li>Tra due check-in in posti diversi devono passare almeno 10 minuti</li>
-        <li>Un livello ogni 100 Coin. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</li></ul></details>
+      <details id="d-regole" ${p.punti ? "" : "open"}><summary>Come si guadagnano i Coin</summary><div class="coin-regole">
+        <h3>Check-in <small>devi essere lì, entro 100 m</small></h3>
+        <ul>
+          <li><b>+10</b><span>Posto nuovo<small>il tuo primo check-in lì</small></span></li>
+          <li><b>+20</b><span>Quartiere o località nuovi<small>in più, se lì è il tuo primo posto</small></span></li>
+          <li><b>+2</b><span>Ritorno in un altro giorno<small>fino a 5 volte per posto</small></span></li>
+        </ul>
+        <h3>Recensione <small>dopo il check-in</small></h3>
+        <ul>
+          <li><b>+5</b><span>Una recensione</span></li>
+          <li><b>+10</b><span>Se è completa<small>«com’è» e «dritta» insieme: almeno 80 caratteri</small></span></li>
+        </ul>
+        <h3>Missioni <small>sono qui sotto</small></h3>
+        <ul>
+          <li class="missione"><b aria-hidden="true">★</b><span>Da +15 a +100 per ogni missione compiuta</span></li>
+        </ul>
+        <p class="note">Tra due check-in in posti diversi devono passare almeno 10 minuti. Ogni 100 Coin sali di un livello.</p>
+        <p class="note">I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</p>
+      </div></details>
       ${prossima ? `<div class="missione-next"><span>Prossima missione · +${bonus(prossima.c)}</span><b>${esc(prossima.t)}</b><small>${esc(prossima.d)} (${prossima.ora}/${prossima.n})</small>
         ${prossima.c === "primo_passo" || prossima.c === "esploratore" || prossima.c === "re_di_roma" ? `<button class="btn mini" type="button" id="p-start">Vicino a me</button>` : ""}</div>` : ""}
       <details open><summary>Missioni (${f.size}/${MISSIONI.length})</summary><ul class="missioni">${MISSIONI.map((m) => {
