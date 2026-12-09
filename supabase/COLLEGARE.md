@@ -164,6 +164,9 @@ ramo `main`: ogni push pubblica il sito).
   ACCEDI». Chi non è entrato pesca 3 volte per visita, poi il gettone chiede di entrare; chi è entrato non ha
   limite. Termini 1.3 e privacy 1.7, stessa data. Il conto sta in memoria: ricaricando la pagina riparte (scelta
   spiegata in `LEGALE_E_SICUREZZA.md`, «I gettoni degli ospiti»). Nel database non è cambiato niente.
+  Prove prima di pubblicare: 32 su 32 (account e Coin: 148 controlli). Pubblicato alle 02:30 circa; sul sito vero
+  termini 1.3, privacy 1.7 e `gettoniOspiti: 3`, prove sul sito pubblicato 19 su 19 (il giro da ospite vede «Da
+  ospite ti restano 2 gettoni in questa visita»). Chi aveva accettato i termini 1.2 nella notte li rivede una volta.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.
