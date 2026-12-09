@@ -167,6 +167,14 @@ ramo `main`: ogni push pubblica il sito).
   Prove prima di pubblicare: 32 su 32 (account e Coin: 148 controlli). Pubblicato alle 01:55 circa; sul sito vero
   termini 1.3, privacy 1.7 e `gettoniOspiti: 3`, prove sul sito pubblicato 19 su 19 (il giro da ospite vede «Da
   ospite ti restano 2 gettoni in questa visita»). Chi aveva accettato i termini 1.2 nella notte li rivede una volta.
+- **9 dicembre 2026, controllo delle 13:00: la prima email a un indirizzo nuovo contiene il codice.** Era la prova
+  che mancava all'apertura. Nel database: quattro utenti (uno nuovo, creato alle 00:24:57 UTC, cioè le 01:24 di
+  Roma, con il profilo); visite 1, recensioni 0. Nei registri (dalle 23:50 UTC dell'8 alle 12:00 UTC del 9, solo
+  `/auth/v1/…`): `POST /otp` alle 00:24:56, `POST /verify` con esito 200 alle 00:25:27 (codice inserito 30 secondi
+  dopo l'invio), conferma e primo accesso nello stesso istante; poi un accesso con codice di un utente già
+  esistente alle 00:26:13. Nessun `GET /verify?…type=signup`, nessun errore, nessun limite di invio raggiunto.
+  Di chi sia l'indirizzo nuovo i registri non lo dicono: con ogni probabilità è di Matteo (alle 01:27 ha mandato
+  la schermata di un profilo appena creato, a 0 Coin). Il controllo programmato non va ripetuto.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.

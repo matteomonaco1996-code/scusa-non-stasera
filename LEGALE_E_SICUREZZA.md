@@ -260,6 +260,13 @@ funzione che ha ancora passi da fare, è accesa **solo in prova**:
     **8 dicembre 2026, primo tentativo: non passata.** Al nuovo iscritto è arrivata un'email con un link invece
     del codice (modello *Confirm signup* da correggere in Supabase). Si rifà dopo la correzione; fino ad allora
     `conto` resta `"prova"`.
+    **9 dicembre 2026 (controllo delle 13:00 sui registri di Supabase): il codice arriva già nella prima email.**
+    Un indirizzo mai usato prima sul sito si è iscritto alle 01:24 (ora di Roma), con gli account già aperti:
+    richiesta del codice, 30 secondi dopo il codice inserito e accettato (`POST /auth/v1/verify` con esito 200),
+    profilo creato. In 12 ore nessun link aperto (`GET /auth/v1/verify?…type=signup`). Di chi sia l'indirizzo i
+    registri non lo dicono: con ogni probabilità è di Matteo (alle 01:27 ha mandato la schermata di un profilo
+    appena creato), quindi la prova vale per l'email e per il codice, non per «un giocatore che non è Matteo». La
+    parte sulla password inventata questa prova non la tocca.
     **8 dicembre, secondo tentativo (15:38): di nuovo un link alla prima email**; i due indirizzi di prova sono
     poi entrati con la seconda email (modello *Magic Link*), quindi è provato il resto: registrazione fino in
     fondo, nessuna password nel database, posta che arriva a indirizzi diversi da quello di Matteo.
