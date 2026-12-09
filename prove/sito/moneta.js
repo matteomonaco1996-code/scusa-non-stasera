@@ -7,7 +7,7 @@ const VAI = 'a[href^="https://www.google.com/maps/dir/"]';
   const b = await chromium.launch();
   const nuovo = async (cfg) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     // Niente rete verso Google o PayPal: le pagine esterne rispondono con una pagina vuota
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>esterno</title>' }));
     const p = await ctx.newPage(); const err = [];
@@ -106,7 +106,7 @@ const VAI = 'a[href^="https://www.google.com/maps/dir/"]';
 
   // ===== computer =====
   const cd = await b.newContext({ viewport: { width: 1366, height: 800 } });
-  await cd.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await cd.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   const pd = await cd.newPage(); await pd.goto('http://localhost:8765/index.html'); await pd.waitForTimeout(400);
   await pd.evaluate(() => document.querySelector('button[data-livello="Trastevere"]').click()); await pd.waitForTimeout(500);
   await pd.locator('.card ' + VAI).first().click(); await pd.waitForTimeout(300);

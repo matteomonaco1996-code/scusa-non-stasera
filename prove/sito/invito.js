@@ -11,7 +11,7 @@ const CORSI = '3935991939893424995';
   const nuovo = async ({ termini = true, condividi = true, ora = '2026-11-12T20:30:00', conta = LOCALE, config, dispositivo = devices['iPhone 13'] } = {}) => {
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.addInitScript(([t, c]) => {
-      try { if (t) { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } } catch (e) {}
+      try { if (t) { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } } catch (e) {}
       Math.random = () => 0.42;
       window.__condivisi = [];
       if (c) Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: async (d) => { window.__condivisi.push(d); } });

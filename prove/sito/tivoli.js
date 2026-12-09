@@ -5,7 +5,7 @@ const U = process.argv[2] || 'http://localhost:8765/index.html';
 (async () => {
   const b = await chromium.launch(); let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x).slice(0, 600))); };
   const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   await ctx.route(/google\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
   const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text()); });
   await p.goto(U); await p.waitForTimeout(800);

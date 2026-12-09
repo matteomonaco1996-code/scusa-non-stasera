@@ -159,6 +159,11 @@ ramo `main`: ogni push pubblica il sito).
     con «ALTRI … POSTI DA SBLOCCARE», la mappa chiusa, il gettone libero). Guardato anche a occhio, da telefono,
     senza toccare i contatori: in alto «1UP OSPITE · COIN 000000 · ACCEDI».
   - Dopo l'apertura l'assistente ricontrolla i registri per vedere com'è andata la prima iscrizione vera.
+- **9 dicembre 2026, poco dopo: il gettone degli ospiti ha un limite** (`gettoniOspiti: 3`). Matteo: «Occhio che
+  la funzione gettone rimane attiva anche senza login»; tra le tre strade proposte ha scelto «3 gettoni, poi
+  ACCEDI». Chi non è entrato pesca 3 volte per visita, poi il gettone chiede di entrare; chi è entrato non ha
+  limite. Termini 1.3 e privacy 1.7, stessa data. Il conto sta in memoria: ricaricando la pagina riparte (scelta
+  spiegata in `LEGALE_E_SICUREZZA.md`, «I gettoni degli ospiti»). Nel database non è cambiato niente.
 - Le prove automatiche non devono mai chiamare il database vero: gonfierebbero i contatori. Per questo le prove
   usano un indirizzo finto (`finto.supabase.co`), che la CSP del sito non lascerebbe passare: `prove/finto-db.js`
   lo aggiunge alla CSP solo nella copia locale usata dalle prove.

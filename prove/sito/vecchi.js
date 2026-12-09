@@ -7,7 +7,7 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
 const TOGLI = () => { let n = 0; const giro = (regole, padre) => { for (let i = regole.length - 1; i >= 0; i--) { const r = regole[i]; if (r.selectorText) { if (r.selectorText.includes(':has(')) { padre.deleteRule(i); n++; } } else if (r.cssRules) giro(r.cssRules, r); } }; for (const f of document.styleSheets) { try { giro(f.cssRules, f); } catch (e) {} } return n; };
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   await ctx.route('https://finto.supabase.co/**', (r) => r.fulfill({ status: 204, body: '' }));
   const p = await ctx.newPage();
   await p.route('**/config.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"').replace('conto: true', 'conto: false').replace('comitive: false', 'comitive: true') }); });

@@ -10,7 +10,7 @@ const check = (n, c, x) => (c ? ok : ko).push(n + (x !== undefined ? ' → ' + J
   const b = await chromium.launch();
   const nuovo = async ({ termini = true, gpc = false, url = BASE } = {}) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-    await ctx.addInitScript(([t, g]) => { try { if (t) localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} if (g) Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true }); }, [termini, gpc]);
+    await ctx.addInitScript(([t, g]) => { try { if (t) localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} if (g) Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true }); }, [termini, gpc]);
     const chiamate = [];
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>esterno</title>' }));
     await ctx.route(/^https:\/\/[a-z0-9-]+\.supabase\.co\//, (r) => { const q = r.request(); let corpo = null; try { corpo = JSON.parse(q.postData() || 'null'); } catch (e) {} chiamate.push({ url: q.url(), metodo: q.method(), h: q.headers(), corpo }); r.fulfill({ status: 204, body: '' }); });

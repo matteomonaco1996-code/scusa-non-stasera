@@ -5,7 +5,7 @@ const U = process.argv[2] || 'http://localhost:8765/index.html', LOCALE = /local
   const b = await chromium.launch(); let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x).slice(0, 500))); };
   for (const caso of LOCALE ? ['oggi', 'Tivoli con pochi posti', 'Toscana più grande del Lazio'] : ['oggi']) {
     const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e)));
     if (caso !== 'oggi') await p.route('**/locali.js', async (route) => { const r = await route.fetch(); let t = await r.text();
       if (caso === 'Tivoli con pochi posti') { let n = 0; t = t.split('\n').filter((l) => !(/"c":"Tivoli"/.test(l) && ++n > 4)).join('\n'); }      // restano 4 posti a Tivoli, meno di Fregene e Gaeta

@@ -132,9 +132,14 @@
   // Account accesi: esiste il check-in. Serve ai testi: lì la posizione parte verso il sito, altrove no.
   const CON_CHECKIN = CONTO;
   // Muro dell'accesso. Con gli account accesi e in config.js  ospiti: 3  chi non è entrato vede solo i primi 3 posti di
-  // ogni elenco e non la mappa; il gettone e gli inviti restano liberi. Senza quel numero il muro non c'è.
+  // ogni elenco e non la mappa; gli inviti restano liberi. Senza quel numero il muro non c'è.
   // È un invito a registrarsi, non una cassaforte: i posti stanno comunque in locali.js, che è un file pubblico.
   const OSPITI = CONTO && Number.isInteger(CFG.ospiti) && CFG.ospiti >= 0 ? CFG.ospiti : null;
+  // Gettoni degli ospiti. Dove c'è il muro, con  gettoniOspiti: 3  in config.js chi non è entrato pesca 3 volte per
+  // visita; poi il gettone chiede di entrare (0 = gettone solo per chi ha un account). Senza quel numero il gettone
+  // resta senza limite per tutti. Il conto sta in memoria (gt.daOspite): riparte quando la pagina viene ricaricata o
+  // riaperta, e nel browser non si salva niente. Come il muro: un invito, non una cassaforte.
+  const GETTONI = OSPITI !== null && Number.isInteger(CFG.gettoniOspiti) && CFG.gettoniOspiti >= 0 ? CFG.gettoniOspiti : null;
   // Chi ha già una sessione nel browser parte «dentro»: così il muro non lampeggia mentre conto.js controlla l'accesso.
   let dentro = OSPITI === null || !!memoria.get("sns-sessione");
   const ospite = () => OSPITI !== null && !dentro;
@@ -565,8 +570,17 @@
       <strong>${chiusi === 1 ? "UN ALTRO POSTO DA SBLOCCARE" : `ALTRI ${chiusi} POSTI DA SBLOCCARE`}</strong>
       <p>Entra con la tua email per vedere l’elenco completo e la mappa. È gratis e non serve una password.</p>
       <div class="azioni"><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button></div>
-      <small>Senza account ${visti ? `restano ${visti === 1 ? "il primo posto" : `i primi ${visti} posti`} di ogni elenco e il gettone` : "resta il gettone"}, che pesca in tutto l’elenco.</small>
+      ${restaOspite(visti)}
     </div>`;
+  }
+  // Che cosa resta a chi non entra: i primi posti di ogni elenco e il gettone (tutto, qualcuno per visita, o niente)
+  function restaOspite(visti) {
+    const posti = visti ? `${visti === 1 ? "il primo posto" : `i primi ${visti} posti`} di ogni elenco` : "";
+    const get = GETTONI === null ? "il gettone, che pesca in tutto l’elenco"
+      : GETTONI ? `${GETTONI === 1 ? "un gettone per visita, che pesca" : GETTONI + " gettoni per visita, che pescano"} in tutto l’elenco` : "";
+    if (!posti && !get) return "";
+    const uno = posti && get ? false : posti ? visti === 1 : GETTONI === null || GETTONI === 1;
+    return `<small>Senza account ${uno ? "resta" : "restano"} ${[posti, get].filter(Boolean).join(" e ")}.</small>`;
   }
   // Mappa chiusa o aperta secondo l'accesso. Restituisce true se lo stato è appena cambiato.
   // Il riquadro «MAPPA DA SBLOCCARE» nasce qui la prima volta che serve, non in index.html: così non dipende da quale
@@ -1117,7 +1131,9 @@
   }
 
   // ---------- Gettone: un posto solo, pescato tra quelli che puoi raggiungere davvero ----------
-  const gt = { usciti: new Set(), ovunque: false, ora: true, timer: null, x: null };
+  const gt = { usciti: new Set(), ovunque: false, ora: true, timer: null, x: null, daOspite: 0 };
+  // Quanti gettoni restano in questa visita: senza limite per chi è entrato (e dove il limite non c'è)
+  const gettoniRimasti = () => (ospite() && GETTONI !== null ? Math.max(0, GETTONI - gt.daOspite) : Infinity);
 
   // Chi è in gioco: prima i tipi adatti all'ora, poi i più vicini
   function inGioco() {
@@ -1154,6 +1170,7 @@
     const d = $("#dlg-gettone");
     if (!d.open) d.showModal();
     clearInterval(gt.timer);
+    if (!gettoniRimasti()) return gettoniFiniti();
     const g = inGioco();
     if (!g.pool.length) {
       $("#get-corpo").innerHTML = `<p class="get-dom">Nessun posto in gioco.</p><p>Con questi filtri non c’è niente da pescare: cambia zona o tipo di posto, oppure ricomincia.</p>
@@ -1163,10 +1180,21 @@
     if (!stato.vicino && !stato.livello && !gt.ovunque && g.pool.length > 12) return chiediDove();
     estrai(g);
   }
+  // L'ospite ha finito i gettoni della visita: il gettone chiede di entrare. L'ultimo posto uscito resta a portata di mano.
+  function gettoniFiniti() {
+    const x = gt.x;
+    $("#get-corpo").innerHTML = `<span class="eti">${GETTONI ? "GETTONI DA OSPITE FINITI" : "GETTONE CON L’ACCOUNT"}</span>
+      <p class="get-dom">${GETTONI ? `Hai usato ${GETTONI === 1 ? "il gettone" : "i " + GETTONI + " gettoni"} da ospite di questa visita.` : "Il gettone è per chi ha un account."}</p>
+      <p>Per pescare ${GETTONI ? "ancora " : ""}entra con la tua email: è gratis e non serve una password. Con l’account il gettone non ha limite, e si aprono l’elenco completo e la mappa.</p>
+      <div class="get-acts in-colonna"><button class="btn" type="button" data-get="accedi">ACCEDI O REGISTRATI</button></div>
+      ${x ? `<p class="get-info">L’ultimo posto uscito: <b>${esc(x.n)}</b>${luogo(x) ? ", " + esc(luogo(x)) : ""}. <a href="${linkVai(x)}" ${EXT}>Portami lì</a></p>` : ""}`;
+    $("#get-corpo [data-get=accedi]").focus();
+  }
   function chiediDove(errore) {
     const m = MONDI.find((m) => m.id === stato.mondo);
     const haLivelli = (LIVELLI[stato.mondo] || []).length > 0;
-    $("#get-corpo").innerHTML = `<p class="get-cosa">Il gettone sceglie al posto tuo: pesca <b>un posto a caso</b> dalla lista. È gratis, puoi rimetterlo quante volte vuoi.</p>
+    const restano = gettoniRimasti();
+    $("#get-corpo").innerHTML = `<p class="get-cosa">Il gettone sceglie al posto tuo: pesca <b>un posto a caso</b> dalla lista. ${restano === Infinity ? "È gratis, puoi rimetterlo quante volte vuoi." : `È gratis: da ospite ${restano === 1 ? "te ne resta 1" : "te ne restano " + restano} in questa visita.`}</p>
       <p class="get-dom">Dove te lo pesco?</p>
       ${errore ? `<p class="errore" role="alert"><b>Non riesco a usare la posizione.</b> ${esc({ bloccata: `È bloccata per questo sito, oppure è spenta sul ${apparecchio()}.`, errore: `Il ${apparecchio()} non riesce a dirmi dove sei in questo momento.` }[errore] || POS_ERR[errore] || errore)}${errore === "assente" ? "" : ` <button class="link" type="button" data-get="guida" data-fase="${esc(errore)}">Come si attiva?</button>`} Intanto puoi scegliere tu dove pescare.</p>` : ""}
       <div class="get-scelte">
@@ -1197,6 +1225,9 @@
     const { x, nuovoGiro } = pesca(g.pool);
     gt.x = x; stato.pescato = x.i;
     const n = g.pool.length;
+    const contato = ospite() && GETTONI !== null;
+    if (contato) gt.daOspite++;
+    const restano = gettoniRimasti(), finiti = restano === 0;
     $("#hint-gettone").hidden = true;   // l'ha usato: il suggerimento sopra la lista non serve più
     conta("gettone");
     $("#get-corpo").innerHTML = `<span class="eti">GETTONE INSERITO · ${n === 1 ? "1 POSTO IN GIOCO" : "UNO A CASO TRA " + n + " POSTI"}</span>
@@ -1206,13 +1237,14 @@
     const fine = () => {
       rullo.classList.remove("gira"); rullo.removeAttribute("aria-hidden"); rullo.textContent = x.n;
       const filtro = stato.voglia ? ` · solo ${nomiVoglie((t) => `«${esc(t)}»`)}` : g.ora ? ` · adatti all’ora (${esc(g.mom.nome)})` : g.nessuno ? ` · di ogni tipo, perché qui non ne ho di adatti all’ora (${esc(g.mom.nome)})` : !gt.ora ? " · di ogni tipo" : "";
-      const cambia = stato.voglia ? "" : g.ora ? `<button class="link" type="button" data-get="ora">Pesca tra tutti i tipi</button>`
+      const cambia = stato.voglia || finiti ? "" : g.ora ? `<button class="link" type="button" data-get="ora">Pesca tra tutti i tipi</button>`
         : !gt.ora ? `<button class="link" type="button" data-get="ora">Pesca solo quelli adatti all’ora</button>` : "";
       $("#get-esito").innerHTML = `<span class="sr">È uscito ${esc(x.n)}.</span>
         <div class="meta"><span class="tipo">${svg(PW[x.t][1])}${esc(PW[x.t][0])}</span><span class="quart">${esc(luogo(x))}</span>${stato.pos ? `<span class="quanto">${distTesto(x)}</span>` : ""}</div>
         ${nota(x)}
         ${via(x) ? `<div class="addr">${esc(via(x))}</div>` : ""}
-        <div class="get-acts"><a class="btn" href="${linkVai(x)}" ${EXT}>▶ Portami lì</a><button class="btn alt" type="button" data-get="ancora" ${n < 2 ? "disabled" : ""}>Altro gettone</button></div>
+        <div class="get-acts"><a class="btn" href="${linkVai(x)}" ${EXT}>▶ Portami lì</a>${finiti ? `<button class="btn alt" type="button" data-get="accedi">Altri gettoni: accedi</button>` : `<button class="btn alt" type="button" data-get="ancora" ${n < 2 ? "disabled" : ""}>Altro gettone</button>`}</div>
+        ${contato ? `<p class="get-ospite">${finiti ? (GETTONI === 1 ? "Era il tuo gettone da ospite per questa visita." : `Era l’ultimo dei ${GETTONI} gettoni da ospite di questa visita.`) : `Da ospite ${restano === 1 ? "ti resta <b>1 gettone</b>" : `ti restano <b>${restano} gettoni</b>`} in questa visita.`} Con l’account non hanno limite.</p>` : ""}
         ${INVITI ? `<div class="get-acts"><button class="btn alt" type="button" data-get="invita">Proponilo: ${esc(inv.rilancio ? "Meglio qui?" : g.mom.qui)}</button></div>` : ""}
         <div class="get-link">${ospite() ? `<button class="link" type="button" data-get="accedi">Sblocca mappa ed elenco completo</button>` : `<button class="link" type="button" data-get="mappa">Vedi sulla mappa</button><button class="link" type="button" data-get="scheda">Apri la scheda</button>`}${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x, "link") : ""}</div>
         ${DONA ? `<p class="moneta-riga">${moneta()}<small>Donazione facoltativa a Matteo, che cura il sito.</small></p>` : ""}

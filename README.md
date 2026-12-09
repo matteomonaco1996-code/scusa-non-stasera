@@ -4,7 +4,8 @@
 senza programmare. I posti sono i 673 della lista Google Maps **“RistoMat”** di
 Matteo. Chi si registra guadagna **Coin** (i punti del gioco) con check-in e recensioni: funzione aperta a tutti
 dal 9 dicembre 2026 (prima, dal 6 dicembre, in prova). Senza accesso si vedono solo i primi 3 posti di ogni elenco
-e la mappa è chiusa (`ospiti: 3` in `config.js`); gettone e inviti restano liberi.
+e la mappa è chiusa (`ospiti: 3` in `config.js`); gli inviti restano liberi, il gettone si può usare 3 volte per
+visita (`gettoniOspiti: 3`, dal 9 dicembre 2026), poi chiede di entrare.
 
 > Prima di andare online leggi **[LEGALE_E_SICUREZZA.md](LEGALE_E_SICUREZZA.md)**:
 > elenca cosa è già fatto per sicurezza e GDPR e i passi che restano a te.
@@ -235,8 +236,10 @@ sono i numeri, che il database consegna solo alle email nella tabella `amministr
   l'apertura, che cosa è provato e che cosa no: `supabase/COLLEGARE.md`, alla data. L'elenco dei passi fatti è in
   `LEGALE_E_SICUREZZA.md`, sezione «Account e Coin in prova». Per richiuderli: `conto: "prova"` in `config.js`.
 - **Muro dell'accesso** (`ospiti: 3` in `config.js`, acceso insieme agli account): chi non è entrato vede i primi
-  3 posti di ogni elenco e «MAPPA DA SBLOCCARE» al posto della mappa; gettone e inviti restano liberi. Senza la riga
-  `ospiti` non c'è muro. Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
+  3 posti di ogni elenco e «MAPPA DA SBLOCCARE» al posto della mappa; gli inviti restano liberi. Senza la riga
+  `ospiti` non c'è muro. Il gettone, per chi non è entrato, vale 3 volte per visita (`gettoniOspiti: 3`): poi
+  compare «GETTONI DA OSPITE FINITI» con ACCEDI O REGISTRATI. Il conto sta in memoria e riparte ricaricando la
+  pagina; se cambi il numero cambia anche «tre» in `termini.html` e `privacy.html` (cerca `GETTONI` in `js/app.js`). Non è una protezione (i posti sono in `locali.js`, pubblico): è un invito a registrarsi.
   Il codice è in `js/app.js` (cerca `OSPITI`); `js/conto.js` dice ad `app.js` chi è entrato con `SNS.accesso()`.
   Tre contatori anonimi dicono quanto pesa: `muro_visto`, `muro_accedi` e `muro_entrato`, nel riquadro «Muro dell'accesso» della
   pagina di monitoraggio (contano aperture, non persone: i limiti sono scritti in `LEGALE_E_SICUREZZA.md`).

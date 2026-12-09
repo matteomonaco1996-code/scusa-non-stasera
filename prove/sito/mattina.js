@@ -4,7 +4,7 @@ const FOTO = process.env.PROVE_FOTO || require('os').tmpdir();   // dove finisco
 (async () => {
   const b = await chromium.launch(); let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x).slice(0, 500))); };
   const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   const p = await ctx.newPage(); const err = []; p.on('pageerror', (e) => err.push(String(e)));
   await p.clock.install({ time: new Date('2026-11-12T08:15:00') }); await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(600);
   const zone = await p.evaluate(() => { const C = ['dolce', 'bottega'], per = {}; for (const x of window.RISTOMAT.filter((x) => x.c === 'Roma' && x.q && x.q !== 'Periferia')) { per[x.q] = per[x.q] || { tot: 0, ad: 0 }; per[x.q].tot++; if (C.includes(x.t)) per[x.q].ad++; } return per; });

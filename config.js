@@ -17,8 +17,13 @@ window.SNS_CONFIG = {
   statistiche: true,
   // Muro dell'accesso: vale solo dove gli account sono accesi (dal 9 dicembre 2026: per tutti).
   //   ospiti: 3 → chi non ha fatto l'accesso vede i primi 3 posti di ogni elenco e non la mappa (0 = nessun posto);
-  //               il gettone e gli inviti restano liberi. Togli la riga per lasciare tutto aperto anche senza accesso.
+  //               gli inviti restano liberi. Togli la riga per lasciare tutto aperto anche senza accesso.
+  //   gettoniOspiti: 3 → chi non ha fatto l'accesso usa il gettone 3 volte per visita, poi il gettone chiede di entrare
+  //               (0 = gettone solo con l'account). «Per visita» vuol dire finché la pagina non viene ricaricata o
+  //               riaperta: il conto non si salva nel browser. Togli la riga per lasciare il gettone senza limite.
+  //               Vale solo insieme a «ospiti». Se cambi il numero, aggiorna termini.html (punto 2).
   ospiti: 3,
+  gettoniOspiti: 3,   // dal 9 dicembre 2026
   // Donazione facoltativa ("Offri un caffè"): incolla qui il link della tua pagina per ricevere denaro
   // (per esempio PayPal.me, Ko-fi, Satispay). Deve iniziare con https://
   // Finché resta vuoto la moneta non compare da nessuna parte. Prima di attivarla leggi LEGALE_E_SICUREZZA.md.
@@ -35,6 +40,6 @@ window.SNS_CONFIG = {
   // Resta false finché non lo accendi tu: prima vanno aggiornati privacy e termini (vedi LEGALE_E_SICUREZZA.md).
   comitive: false,
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
-  versioneTermini: "1.2",
-  versionePrivacy: "1.6",
+  versioneTermini: "1.3",
+  versionePrivacy: "1.7",
 };

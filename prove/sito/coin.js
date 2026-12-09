@@ -98,7 +98,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const b = await chromium.launch();
   const telefono = async (opz = devices['iPhone 13']) => {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce', permissions: ['geolocation'], geolocation: { latitude: 41.9, longitude: 12.5 } });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
     await ctx.route('https://finto.supabase.co/**', finto);
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage(); const err = [], file = [];
@@ -474,7 +474,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('aprire la finestra per entrare prima di aver visto il muro non conta per il muro', quante('muro_visto') === 0 && quante('muro_accedi') === 0, eventi);
   await quartiere(p, 'Pantheon');
   v = await vista(p);
-  dico(`senza accesso: 3 posti su ${v.tot}, poi «ALTRI ${v.tot - 3} POSTI DA SBLOCCARE … ACCEDI O REGISTRATI», e niente «Carica altri»`, v.ospite && v.schede === 3 && v.tot > 3 && new RegExp(`^ALTRI ${v.tot - 3} POSTI DA SBLOCCARE Entra con la tua email per vedere l’elenco completo e la mappa\\. È gratis e non serve una password\\. ACCEDI O REGISTRATI Senza account restano i primi 3 posti di ogni elenco e il gettone, che pesca in tutto l’elenco\\.$`).test(v.muro) && !v.altri, v);
+  dico(`senza accesso: 3 posti su ${v.tot}, poi «ALTRI ${v.tot - 3} POSTI DA SBLOCCARE … ACCEDI O REGISTRATI», e niente «Carica altri»`, v.ospite && v.schede === 3 && v.tot > 3 && new RegExp(`^ALTRI ${v.tot - 3} POSTI DA SBLOCCARE Entra con la tua email per vedere l’elenco completo e la mappa\\. È gratis e non serve una password\\. ACCEDI O REGISTRATI Senza account restano i primi 3 posti di ogni elenco e 3 gettoni per visita, che pescano in tutto l’elenco\\.$`).test(v.muro) && !v.altri, v);
   await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
   dico('il muro, quando arriva sullo schermo, viene contato come «visto»: una volta', quante('muro_visto') === 1 && quante('muro_entrato') === 0, eventi);
   await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.locator('#muro').scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
@@ -502,13 +502,64 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   v = await vista(p);
   dico('toccando il nome di un posto si arriva alla mappa chiusa, non a un segnaposto', v.vistaMappa && v.muroMappa && v.segnaposti === 0 && (await p.locator('.leaflet-popup').count()) === 0, v);
   await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(300);
-  // il gettone resta libero
-  await p.click('#gettone'); await p.waitForTimeout(900);
+  // il gettone degli ospiti: 3 per visita, poi chiede di entrare
+  const GETTONI = +((fs.readFileSync(REPO + '/config.js', 'utf8').match(/^\s*gettoniOspiti:\s*(\d+)/m) || [])[1] || NaN);
+  dico('in config.js gli ospiti hanno 3 gettoni per visita (i testi di termini e privacy dicono «tre»)', GETTONI === 3
+    && /usare il gettone \(un posto a caso\) tre volte per visita/.test(fs.readFileSync(REPO + '/termini.html', 'utf8')) && /il gettone \(tre volte per visita\)/.test(fs.readFileSync(REPO + '/privacy.html', 'utf8')), GETTONI);
+  // Quello che c'è nella finestra del gettone, a pescata finita
+  const pescata = async () => {
+    await p.waitForSelector('#get-esito a.btn', { timeout: 5000 }); await p.waitForTimeout(250);
+    return p.evaluate(() => { const c = document.querySelector('#get-corpo'), t = (e) => (e ? e.innerText.replace(/\s+/g, ' ').trim() : '');
+      return { aperta: document.querySelector('#dlg-gettone').open, testo: t(c), nome: t(c.querySelector('#rullo')), ospite: t(c.querySelector('.get-ospite')), ancora: !!c.querySelector('[data-get="ancora"]'), ora: !!c.querySelector('[data-get="ora"]'), pulsanti: [...c.querySelectorAll('.get-acts .btn')].map(t) }; });
+  };
+  // Un'altra pescata: con «Altro gettone» se c'è più di un posto in gioco, altrimenti richiudendo e ritoccando GETTONE
+  const altroGettone = async () => {
+    if (await p.locator('#get-corpo [data-get="ancora"]:not([disabled])').count()) await p.click('#get-corpo [data-get="ancora"]');
+    else { await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(150); await p.click('#gettone'); }
+    return pescata();
+  };
+  await p.click('#gettone');
+  let g = await pescata();
+  dico('senza accesso il gettone pesca: esce un posto con «Portami lì» e «Altro gettone»; al posto di mappa e scheda c’è «Sblocca mappa ed elenco completo»', g.aperta && !!g.nome && /Portami lì/.test(g.testo) && g.ancora && /Sblocca mappa ed elenco completo/.test(g.testo) && !/Vedi sulla mappa|Apri la scheda/.test(g.testo), g);
+  dico('…e dice quanti ne restano: «Da ospite ti restano 2 gettoni in questa visita. Con l’account non hanno limite.»', g.ospite === 'Da ospite ti restano 2 gettoni in questa visita. Con l’account non hanno limite.', g.ospite);
+  await p.click('#get-corpo .get-link [data-get="accedi"]'); await p.waitForTimeout(300);
+  f = await finestra(p, '#player');
+  dico('…e «Sblocca mappa ed elenco completo» chiude il gettone e apre l’accesso', f.aperta && !(await finestra(p, '#dlg-gettone')).aperta, f);
+  await p.evaluate(() => document.querySelector('#player').close()); await p.waitForTimeout(150);
+  await p.click('#gettone');
+  g = await pescata();
+  dico('secondo gettone (dal pulsante GETTONE): «Da ospite ti resta 1 gettone in questa visita.»', /^Da ospite ti resta 1 gettone in questa visita\./.test(g.ospite) && g.ancora, g.ospite);
+  g = await altroGettone();
+  dico('terzo gettone: il posto esce, con «Portami lì»; sotto «Era l’ultimo dei 3 gettoni da ospite di questa visita.»', !!g.nome && /Portami lì/.test(g.pulsanti.join()) && /^Era l’ultimo dei 3 gettoni da ospite di questa visita\. Con l’account non hanno limite\.$/.test(g.ospite), g);
+  dico('…al posto di «Altro gettone» c’è «Altri gettoni: accedi», e non c’è più il link per ripescare tra altri tipi', !g.ancora && !g.ora && g.pulsanti.includes('Altri gettoni: accedi'), g);
+  dico('…e i gettoni contati sono tre', quante('gettone') === 3, eventi);
+  await p.screenshot({ path: FOTO + '/gettoni-1-ultimo.png' });
+  const ultimoUscito = g.nome;
+  await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(150);
+  await p.click('#gettone'); await p.waitForTimeout(400);
   f = await finestra(p, '#dlg-gettone');
-  dico('il gettone funziona anche senza accesso: esce un posto con «Portami lì»; al posto di mappa e scheda c’è «Sblocca mappa ed elenco completo»', f.aperta && /Portami lì/.test(f.testo) && /Sblocca mappa ed elenco completo/.test(f.testo) && !/Vedi sulla mappa|Apri la scheda/.test(f.testo), f);
+  const fin = await p.evaluate(() => { const d = document.querySelector('#dlg-gettone').getBoundingClientRect(), a = document.querySelector('#get-corpo [data-get="accedi"]'), v = document.querySelector('#get-corpo .get-info a');
+    return { fuoco: document.activeElement === a, dentro: d.top >= 0 && d.bottom <= innerHeight + 1 && a.getBoundingClientRect().bottom <= innerHeight, alto: a.getBoundingClientRect().height, vai: v ? v.href : '', esito: !!document.querySelector('#get-esito') }; });
+  dico('quarto tocco su GETTONE: niente pescata, «GETTONI DA OSPITE FINITI · Hai usato i 3 gettoni da ospite di questa visita.» con ACCEDI O REGISTRATI', f.aperta && !fin.esito && /^GETTONE CHIUDI GETTONI DA OSPITE FINITI Hai usato i 3 gettoni da ospite di questa visita\. Per pescare ancora entra con la tua email: è gratis e non serve una password\. Con l’account il gettone non ha limite, e si aprono l’elenco completo e la mappa\. ACCEDI O REGISTRATI/.test(f.testo) && quante('gettone') === 3, { f, n: quante('gettone') });
+  dico('…l’ultimo posto uscito resta a portata di mano, con «Portami lì»', f.testo.includes(`L’ultimo posto uscito: ${ultimoUscito}`) && /Portami lì$/.test(f.testo) && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/.test(fin.vai), { f, ultimoUscito, fin });
+  dico('…la finestra sta tutta nello schermo del telefono, il fuoco è su ACCEDI O REGISTRATI (alto almeno 44 px)', fin.dentro && fin.fuoco && fin.alto >= 44, fin);
+  dico('…accessibilità della finestra «gettoni finiti»: axe non trova difetti', (await axe(p, '#dlg-gettone')).length === 0, await axe(p, '#dlg-gettone'));
+  { const c = await contrasti(p, [['#get-corpo .eti', 4.5], ['#get-corpo .get-dom', 3], ['#get-corpo p:not([class])', 4.5], ['#get-corpo .get-info', 4.5], ['#get-corpo .get-info a', 4.5]]);
+    dico('…e i suoi testi si leggono: contrasto misurato, ' + detti(c), leggibili(c), c); }
+  await p.screenshot({ path: FOTO + '/gettoni-2-finiti.png' });
+  // RESTART non ridà i gettoni
+  await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(150);
+  await p.evaluate(() => [...document.querySelectorAll('[data-restart]')].find((x) => !x.hidden).click()); await p.waitForTimeout(1100);
+  await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
+  await p.evaluate(() => document.querySelector('#m-gettone').click()); await p.waitForTimeout(400);
+  f = await finestra(p, '#dlg-gettone');
+  dico('RESTART non ridà i gettoni: «INSERISCI GETTONE» dal menu dice ancora che sono finiti, senza chiedere dove pescare', f.aperta && /GETTONI DA OSPITE FINITI/.test(f.testo) && !/Dove te lo pesco/.test(f.testo) && quante('gettone') === 3, f);
   await p.click('#get-corpo [data-get="accedi"]'); await p.waitForTimeout(300);
   f = await finestra(p, '#player');
-  dico('…e quel link chiude il gettone e apre l’accesso', f.aperta && !(await finestra(p, '#dlg-gettone')).aperta, f);
+  dico('…e ACCEDI O REGISTRATI chiude il gettone e apre l’accesso', f.aperta && /ti mandiamo un codice, niente password/.test(f.testo) && !(await finestra(p, '#dlg-gettone')).aperta, f);
+  await p.evaluate(() => document.querySelector('#player').close()); await p.waitForTimeout(150);
+  await quartiere(p, 'Pantheon');
+  await p.click('#apri-player'); await p.waitForTimeout(300);
   // accesso: il muro cade solo a registrazione finita
   await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
   await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
@@ -531,6 +582,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('#gettone'); await p.waitForTimeout(900);
   f = await finestra(p, '#dlg-gettone');
   dico('da registrato il gettone ridà «Vedi sulla mappa» e «Apri la scheda»', f.aperta && /Vedi sulla mappa/.test(f.testo) && /Apri la scheda/.test(f.testo) && !/Sblocca mappa/.test(f.testo), f);
+  { const prima = quante('gettone'); let limite = false;
+    for (let i = 0; i < 4; i++) { g = await altroGettone(); if (g.ospite || /ospite/i.test(g.testo) || !g.nome) limite = true; }
+    dico('…e non ha limite: cinque gettoni di fila, tutti pescati, senza una parola sugli ospiti', !limite && quante('gettone') === prima + 4, { g, n: quante('gettone'), prima }); }
+  await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(150);
   // ricaricando si resta dentro, senza muro
   await p.reload(); await p.waitForTimeout(1300);
   await quartiere(p, 'Pantheon');
@@ -562,6 +617,18 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('…e la mappa si richiude, senza segnaposti', v.muroMappa && v.ferma && v.segnaposti === 0, v);
   await p.waitForTimeout(400);
   dico('ricaricare, rientrare e uscire non gonfia i tre contatori del muro: restano a uno', quante('muro_visto') === 1 && quante('muro_accedi') === 1 && quante('muro_entrato') === 1, eventi);
+  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(300);
+  await p.click('#gettone');
+  g = await pescata();
+  dico('uscito dall’account: il gettone torna a contare («Da ospite ti restano 2 gettoni…»)', g.ospite === 'Da ospite ti restano 2 gettoni in questa visita. Con l’account non hanno limite.', g.ospite);
+  const note = await p.evaluate(() => ({ locale: Object.keys(localStorage).sort().join(), scheda: sessionStorage.length, cookie: document.cookie, storia: JSON.stringify(history.state || {}) }));
+  dico('per contare i gettoni nel browser non si salva niente: né note, né cookie, né nella cronologia della scheda', note.locale === 'sns-termini' && note.scheda === 0 && note.cookie === '' && !/gettoni|daOspite/i.test(note.storia), note);
+  await p.reload(); await p.waitForTimeout(1300);
+  await quartiere(p, 'Pantheon');
+  await p.click('#gettone');
+  g = await pescata();
+  dico('…quindi ricaricando la pagina il conto riparte: è «per visita» (di nuovo «ti restano 2 gettoni»)', g.ospite === 'Da ospite ti restano 2 gettoni in questa visita. Con l’account non hanno limite.', g.ospite);
+  await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(150);
   dico('nessun errore (muro)', T.err.length === 0, T.err);
   await T.ctx.close();
   await sql(`delete from public.profili`); await sql(`delete from auth.users`);
@@ -616,7 +683,30 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const muroStretto = await p.evaluate(() => [...document.querySelectorAll('#muro, #muro *')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }));
   dico('a 320 px anche il muro in fondo all’elenco sta nello schermo', v.ospite && v.largo && muroStretto, v);
   await p.screenshot({ path: FOTO + '/muro-5-stretto.png' });
+  // a 320 px: il terzo gettone (il pulsante più lungo) e la finestra «gettoni finiti»
+  { const misura = () => p.evaluate(() => { const d = document.querySelector('#dlg-gettone'), r = d.getBoundingClientRect(), c = document.querySelector('#get-corpo');
+      return { largo: document.documentElement.scrollWidth <= innerWidth + 1 && d.scrollWidth <= d.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth, dentro: r.top >= 0 && r.bottom <= innerHeight + 1, pulsanti: [...c.querySelectorAll('.btn')].map((x) => { const q = x.getBoundingClientRect(); return [x.innerText.replace(/\s+/g, ' ').trim(), Math.round(q.width), Math.round(q.height), q.right <= r.right && q.left >= r.left]; }), testo: c.innerText.replace(/\s+/g, ' ').trim() }; });
+    for (let i = 0; i < 3; i++) { await p.evaluate(() => { const d = document.querySelector('#dlg-gettone'); if (d.open) d.close(); }); await p.click('#gettone'); await p.waitForSelector('#get-esito a.btn', { timeout: 5000 }); await p.waitForTimeout(200); }
+    let m = await misura();
+    dico('a 320 px il terzo gettone sta nello schermo di lato, con «Altri gettoni: accedi» alto almeno 44 px e dentro la finestra', m.largo && m.pulsanti.some((x) => x[0] === 'Altri gettoni: accedi' && x[2] >= 44 && x[3]) && m.pulsanti.every((x) => x[3]), m);
+    await p.screenshot({ path: FOTO + '/gettoni-3-stretto.png' });
+    await p.evaluate(() => document.querySelector('#dlg-gettone').close()); await p.click('#gettone'); await p.waitForTimeout(400);
+    m = await misura();
+    dico('a 320 px «GETTONI DA OSPITE FINITI» sta tutta nello schermo', m.largo && m.dentro && /^GETTONI DA OSPITE FINITI/.test(m.testo) && m.pulsanti.every((x) => x[3] && x[2] >= 44), m);
+    await p.screenshot({ path: FOTO + '/gettoni-4-stretto-finiti.png' });
+    await p.evaluate(() => document.querySelector('#dlg-gettone').close()); }
   dico('nessun errore (telefono stretto)', T.err.length === 0, T.err);
+  await T.ctx.close();
+  // dal menu, senza aver scelto una zona: il gettone chiede dove pescare e dice quanti ne restano
+  T = await telefono(); p = T.p;
+  await vai(p, CON);
+  await p.evaluate(() => document.querySelector('#m-gettone').click()); await p.waitForTimeout(400);
+  f = await finestra(p, '#dlg-gettone');
+  dico('dal menu, prima di scegliere dove: «È gratis: da ospite te ne restano 3 in questa visita.» (e chiedere dove non consuma gettoni)', f.aperta && /Dove te lo pesco\?/.test(f.testo) && /pesca un posto a caso dalla lista\. È gratis: da ospite te ne restano 3 in questa visita\./.test(f.testo), f);
+  await p.click('#get-corpo [data-get="ovunque"]'); await p.waitForSelector('#get-esito a.btn', { timeout: 5000 }); await p.waitForTimeout(250);
+  f = await finestra(p, '#dlg-gettone');
+  dico('…scelto «Ovunque», esce un posto e ne restano 2', /Da ospite ti restano 2 gettoni in questa visita\./.test(f.testo), f);
+  dico('nessun errore (dal menu)', T.err.length === 0, T.err);
   await T.ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;

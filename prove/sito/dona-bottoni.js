@@ -13,7 +13,7 @@ const PAYPAL = ['https://www.paypal.me/MatteoMonaco01/1EUR', 'https://www.paypal
   const nuovo = async ({ cfg, url = BASE, dispositivo = devices['iPhone 13'], conta = LOCALE, livello = 'Trastevere' } = {}) => {
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce' });
     await ctx.addInitScript(() => {
-      try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {}
+      try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {}
       Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: async () => {} });
     });
     const eventi = [];

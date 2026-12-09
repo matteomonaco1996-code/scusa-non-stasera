@@ -9,7 +9,7 @@ const VAI = 'a[href^="https://www.google.com/maps/dir/"]';
   const b = await chromium.launch();
   const nuovo = async (opz = {}) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce', geolocation: { latitude: 41.8893, longitude: 12.4707 }, permissions: ['geolocation'], ...opz });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>esterno</title><p>mappa finta</p>' }));
     const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text()); });
@@ -137,7 +137,7 @@ const VAI = 'a[href^="https://www.google.com/maps/dir/"]';
 
   // ===== 11) «Scelgo la zona» alla prima visita: nessuna finestra, il tasto della pagina porta ai quartieri e ci resta =====
   ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
   p = await ctx.newPage(); await p.goto(U); await p.waitForTimeout(900);
   check('prima visita (termini già accettati): nessuna finestra si apre da sola', (await st(p)).dlg.length === 0, (await st(p)).dlg);
   await p.click('#m-livelli'); await p.waitForTimeout(900);
@@ -158,7 +158,7 @@ const VAI = 'a[href^="https://www.google.com/maps/dir/"]';
 
   // ===== 13) Computer =====
   const cd = await b.newContext({ viewport: { width: 1280, height: 800 } });
-  await cd.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await cd.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   const pd = await cd.newPage(); const errd = []; pd.on('pageerror', (e) => errd.push(String(e)));
   await pd.goto(U); await pd.waitForTimeout(500);
   await livello(pd, 'Testaccio');

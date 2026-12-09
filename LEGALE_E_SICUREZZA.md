@@ -350,6 +350,9 @@ e la mappa richiedono un account gratuito, punto 2»). Al punto 2, un capoverso 
 > Senza account restano il gettone, gli inviti e i primi posti di ogni elenco; l'elenco completo e la mappa
 > richiedono l'account, e quindi l'email.
 
+Questi sono i testi delle versioni 1.2 e 1.6, pubblicate il 9 dicembre 2026. Lo stesso giorno sono diventate 1.3 e
+1.7 per il limite al gettone degli ospiti: vedi più sotto «I gettoni degli ospiti».
+
 - «A chi affidiamo i dati», al posto della riga «Fornitore di posta elettronica … non sono ancora attivi»:
   nome, sede e ruolo del fornitore scelto (responsabile del trattamento, con il suo accordo), e dove sono i server.
 
@@ -366,14 +369,15 @@ Rispetto a quelli qui sopra cambiano tre cose, tutte emerse provando il sito con
   e niente al servizio di accesso).
 - «A chi affidiamo i dati»: Brevo con nome, sede, ruolo e la frase sui server nell'UE (vedi il punto 2 qui sopra).
 
-#### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026)
+#### Il muro dell'accesso su elenco e mappa (in prova dal 6 dicembre 2026, per tutti dal 9)
 
 Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso.
 
 - `config.js`: `ospiti: 3`. Dove gli account sono accesi, chi non ha fatto l'accesso (o non ha finito la
   registrazione) vede i primi 3 posti di ogni elenco, poi «ALTRI … POSTI DA SBLOCCARE» con il pulsante ACCEDI O REGISTRATI; al posto della
-  mappa trova «MAPPA DA SBLOCCARE». Il gettone e gli inviti («Proponilo») restano liberi. Togliendo la riga `ospiti`
-  il muro sparisce. Oggi vale solo con `?conto=prova`: il sito pubblico non è cambiato.
+  mappa trova «MAPPA DA SBLOCCARE». Gli inviti («Proponilo») restano liberi; il gettone, dal 9 dicembre 2026, per
+  chi non è entrato ha un limite (vedi «I gettoni degli ospiti», qui sotto). Togliendo la riga `ospiti`
+  il muro sparisce. Fino all'8 dicembre valeva solo con `?conto=prova`; dal 9, con gli account aperti, vale per tutti.
 - **Non è una protezione.** I posti stanno in `locali.js`, un file pubblico che chiunque può aprire, e nella
   lista Google Maps. Il muro è un invito a registrarsi, non un modo per tenere segreto l'elenco.
 - Se la libreria degli account non si scarica, o il profilo di chi è entrato non si legge, il muro non compare:
@@ -400,6 +404,41 @@ Matteo ha chiesto che per la mappa e per l'elenco completo si passi dall'accesso
     utili da quando il muro lo vedono persone vere;
   - sotto i 30 «visto» la pagina stessa avverte che la proporzione dice poco.
   `ospiti` si può anche alzare.
+
+#### I gettoni degli ospiti: 3 per visita, poi ACCEDI (dal 9 dicembre 2026)
+
+Poche ore dopo l'apertura Matteo ha notato che il gettone restava attivo anche senza accesso. Era voluto e scritto
+(termini 1.2, privacy 1.6), ma di fatto girava attorno al muro: il gettone pesca in tutto l'elenco, e con «Altro
+gettone» senza limite un ospite poteva vedere tutti i posti, uno alla volta. Tra «lasciarlo com'è», «3 gettoni,
+poi ACCEDI» e «gettone solo con l'account», Matteo ha scelto la seconda.
+
+- `config.js`: `gettoniOspiti: 3` (vale solo insieme a `ospiti`). Chi non è entrato pesca 3 volte; ogni pescata
+  conta, da qualunque tasto (GETTONE nella barra, «INSERISCI GETTONE» nel menu, «Altro gettone», «Pesca tra tutti
+  i tipi», la controproposta di un invito). Sotto il posto uscito c'è scritto quanti ne restano («Da ospite ti
+  restano 2 gettoni in questa visita. Con l'account non hanno limite.»). Dopo il terzo, al posto di «Altro gettone»
+  c'è «Altri gettoni: accedi», e un nuovo tocco su GETTONE apre «GETTONI DA OSPITE FINITI» con ACCEDI O
+  REGISTRATI e, sotto, l'ultimo posto uscito con «Portami lì». Chi è entrato non ha limite. `0` = gettone solo
+  con l'account; senza la riga il gettone resta libero per tutti. Codice: `js/app.js`, cerca `GETTONI`.
+- **«Per visita» vuol dire: finché la pagina non viene ricaricata o riaperta.** Il conto sta nella memoria della
+  pagina; nel browser non si salva niente (né note, né cookie, né nella cronologia della scheda) e niente parte
+  verso il database. RESTART non ridà i gettoni; ricaricare la pagina sì. È una scelta: per reggere alla ricarica
+  bisognerebbe salvare un numero nel browser, cioè una nota in più da dichiarare nell'informativa e da far
+  rientrare tra quelle «tecnicamente necessarie» (per il Garante italiano non è scontato che un contatore che
+  limita l'uso gratuito lo sia: è un punto da legale). Se Matteo lo vuole si fa, con quella riga nell'informativa.
+- **Non è una protezione**, come il muro: i posti restano in `locali.js`, pubblico.
+- **Testi cambiati lo stesso giorno**: termini 1.3 (punto 2: «il gettone … tre volte per visita»; «Il gettone
+  senza limite, l'elenco completo e la mappa sono riservati a chi ha un account») e privacy 1.7 («In breve» e
+  «Quali dati servono davvero»: il gettone senza limite richiede l'account, e quindi l'email; in testa: per
+  contare i gettoni non si salva nulla). Chi aveva accettato i termini 1.2 li rivede una volta. **Il numero «tre»
+  è scritto nei due testi**: se si cambia `gettoniOspiti` vanno cambiati anche loro (la prova `coin` lo controlla).
+- **Che cosa non si misura.** Non c'è un contatore di quante volte compare «GETTONI DA OSPITE FINITI» né di
+  quanti da lì aprono l'accesso: `muro_accedi` conta solo chi ha visto il muro dell'elenco o della mappa. Il
+  contatore `gettone` (pescate al giorno) c'è già e dovrebbe scendere. Per sapere se il limite porta iscrizioni o
+  fa solo andare via le persone servirebbe un contatore nuovo, cioè una modifica al database: da fare solo con
+  il sì di Matteo.
+- **Rischio da tenere d'occhio**: il gettone è il modo più rapido di provare il sito. Tre pescate sono poche se
+  nessuna convince. Se le pescate al giorno crollano e le iscrizioni non salgono, il numero si alza da `config.js`
+  (e dai due testi).
 
 #### Novità per email (newsletter): la casella c'è, gli invii no (dal 6 dicembre 2026)
 

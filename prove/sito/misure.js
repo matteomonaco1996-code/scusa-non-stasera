@@ -33,7 +33,7 @@ const CONTROLLA = () => {
   const b = await chromium.launch(); const guai = [], piccoli = new Map(); let schermate = 0;
   for (const w of LARGHEZZE) {
     const ctx = await b.newContext({ viewport: { width: w, height: w < 700 ? 700 : 900 }, deviceScaleFactor: 1, hasTouch: w < 800, isMobile: w < 800, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} Math.random = () => 0.42; navigator.share = async () => {}; });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} Math.random = () => 0.42; navigator.share = async () => {}; });
     await ctx.route('https://finto.supabase.co/**', (r) => { const fn = r.request().url().split('/rpc/')[1]; if (fn === 'conta') return r.fulfill({ status: 204, body: '' }); if (fn === 'comitiva_anteprima') return r.fulfill({ json: { nome: TAVOLA.nome, seduti: 8, liberi: 0, mia: false } }); r.fulfill({ json: TAVOLA }); });
     await ctx.route(/google\.com|paypal\.|wa\.me|cartocdn/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage();

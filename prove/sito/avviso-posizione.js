@@ -14,7 +14,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };   // Trastevere
     const concesso = permesso === 'prompt' || permesso === 'granted' || permesso === 'ignoto';
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', ...(concesso ? { geolocation: ROMA, permissions: ['geolocation'] } : {}) });
     await ctx.addInitScript((permesso) => {
-      try { localStorage.setItem('sns-termini', '1.2'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {}
+      try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {}
       Math.random = () => 0.37;
       if (permesso === 'prompt' || permesso === 'rifiuta') navigator.permissions.query = async () => ({ state: 'prompt' });   // nel test il permesso c'è già (o verrà negato), ma la pagina non lo sa
       if (permesso === 'denied') navigator.permissions.query = async () => ({ state: 'denied' });
