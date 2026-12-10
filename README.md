@@ -103,6 +103,9 @@ visita (`gettoniOspiti: 3`, dal 9 dicembre 2026), poi chiede di entrare.
   I nomi delle vie (CARTO) sono un’aggiunta facoltativa.
 - **PLAYER 1** (con account): accesso con codice via email, check-in entro 100 m dal posto (con 10 minuti di pausa tra due posti diversi),
   missioni, livelli con titolo, classifica facoltativa, esportazione e cancellazione dei dati.
+- **CLASSIFICA** (`classifica.html`, dal 10 dicembre 2026): pagina pubblica con i primi 50 giocatori per Coin, solo chi
+  ha scelto di comparire. Chi ha fatto l'accesso vede la sua riga accesa. Per ora ci si arriva dal profilo PLAYER;
+  è fuori dai motori di ricerca (`noindex`).
 - **Il percorso**: check-in → schermata premio con il dettaglio dei Coin, missioni compiute e
   “LEVEL UP!” → ogni tanto (al primo check-in, poi ogni 3 posti nuovi) l’invito a recensire.
 - **Recensioni stile nota**, come quella di Matteo sul Goccetto: voto, *com’è* in poche parole,

@@ -62,7 +62,7 @@ const CONTROLLA = () => {
     if (w <= 960) { await p.click('[data-view=mappa]'); await p.waitForTimeout(1200); await guarda('mappa'); await p.click('[data-view=lista]'); }
     await p.fill('#q', 'zzzqqq'); await p.waitForTimeout(400); await guarda('nessun risultato'); await p.fill('#q', ''); await p.waitForTimeout(300);
     await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await guarda('fondo pagina');
-    for (const pag of ['privacy.html', 'termini.html', 'statistiche.html?esempio']) { await p.goto(BASE + pag); await p.waitForTimeout(700); await guarda(pag.split('.')[0]); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2)); await guarda(pag.split('.')[0] + ' (metà)'); }
+    for (const pag of ['privacy.html', 'termini.html', 'statistiche.html?esempio', 'classifica.html']) { await p.goto(BASE + pag); await p.waitForTimeout(700); await guarda(pag.split('.')[0]); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2)); await guarda(pag.split('.')[0] + ' (metà)'); }
     await ctx.close();
     // prima visita: termini, poi domanda sulla posizione
     const c2 = await b.newContext({ viewport: { width: w, height: 700 }, reducedMotion: 'reduce' }); const q = await c2.newPage();

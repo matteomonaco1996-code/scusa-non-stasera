@@ -443,6 +443,34 @@ poi ACCEDI» e «gettone solo con l'account», Matteo ha scelto la seconda.
   contatore `gettone` (pescate al giorno) c'è già e dovrebbe scendere. Per sapere se il limite porta iscrizioni o
   fa solo andare via le persone servirebbe un contatore nuovo, cioè una modifica al database: da fare solo con
   il sì di Matteo.
+
+#### La pagina della classifica: `classifica.html` (dal 10 dicembre 2026)
+
+Prima la classifica si vedeva solo dentro il profilo PLAYER, in una sezione chiusa in fondo, e solo a chi aveva
+fatto l'accesso. Matteo ha chiesto una pagina apposta e ha scelto che **la veda chiunque**, anche senza account, e
+che per ora ci si arrivi **solo dal profilo** («Apri la pagina della classifica ›», nella sezione «Classifica»):
+nel menu iniziale entra quando ci saranno giocatori veri (il 10 dicembre: 5 account, 4 in classifica; i primi 4
+iscritti erano suoi o di prova).
+
+- **Termini e privacy non cambiano.** Chi compare l'ha scelto con la casella «Voglio comparire nella classifica
+  pubblica con nickname e Coin» (non spuntata in partenza; nel profilo: «nickname e Coin sono visibili a tutti»),
+  la privacy parla di «classifica pubblica» con consenso revocabile e il registro dei trattamenti (punto 4) la
+  dà già come «pubblico». La funzione `public.classifica()` era già leggibile anche da chi non ha fatto
+  l'accesso (`grant … to anon`): la pagina non apre niente di nuovo nel database.
+- **Che cosa mostra**: i primi 50 per Coin (posizione, nickname, Coin, livello con titolo), solo chi ha la
+  spunta e non è sospeso. Chi ha fatto l'accesso su quel browser (stessa sessione del gioco) vede la sua riga
+  accesa con «TU» e la sua posizione; se non ha la spunta vede i suoi Coin e dove si attiva. Con meno di 10
+  giocatori la pagina dice «Classifica appena aperta: bastano pochi check-in per salire sul podio»; a chi non è
+  entrato propone ENTRA E GIOCA.
+- **Fuori dai motori di ricerca**: `noindex` e niente sitemap. Il consenso è a comparire sul sito, non nei
+  risultati di Google.
+- **Legge e basta**: nessuna scrittura nel database e nessun contatore (le visite alla pagina non si contano:
+  per contarle servirebbe un evento nuovo nel database, da fare solo con il sì di Matteo). Unica eccezione,
+  come nel gioco: per chi è entrato e non è in elenco chiama `mio_punteggio`, che aggiorna la data dell'ultimo
+  accesso usata dalla pulizia degli account inattivi.
+- Prove: `coin` (classifica vista da registrato e da ospite, chi non ha la spunta, database che non risponde,
+  account spenti, 320 px, accessibilità e contrasti), più la pagina aggiunta a `rete`, `accesso`, `misure`,
+  `vecchi`, `fuoco` e `vivo-file`.
 - **Rischio da tenere d'occhio**: il gettone è il modo più rapido di provare il sito. Tre pescate sono poche se
   nessuna convince. Se le pescate al giorno crollano e le iscrizioni non salgono, il numero si alza da `config.js`
   (e dai due testi).

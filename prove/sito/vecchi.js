@@ -11,7 +11,7 @@ const TOGLI = () => { let n = 0; const giro = (regole, padre) => { for (let i = 
   await ctx.route('https://finto.supabase.co/**', (r) => r.fulfill({ status: 204, body: '' }));
   const p = await ctx.newPage();
   await p.route('**/config.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"').replace('conto: true', 'conto: false').replace('comitive: false', 'comitive: true') }); });
-  for (const [nome, url] of [['Privacy', 'privacy.html'], ['Termini', 'termini.html'], ['Monitoraggio', 'statistiche.html?esempio']]) {
+  for (const [nome, url] of [['Privacy', 'privacy.html'], ['Termini', 'termini.html'], ['Monitoraggio', 'statistiche.html?esempio'], ['Classifica', 'classifica.html']]) {
     await p.goto('http://localhost:8765/' + url); await p.waitForTimeout(700);
     const tolte = await p.evaluate(TOGLI); const esiti = [];
     const alto = await p.evaluate(() => document.documentElement.scrollHeight);

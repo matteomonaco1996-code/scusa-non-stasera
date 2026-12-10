@@ -95,6 +95,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     return m === 'GET' ? json(r.righe) : vuoto(m === 'POST' ? 201 : 204);
   };
 
+  // config.js con il finto Supabase al posto di quello vero (e, se richiesto, con gli account spenti)
+  const finto_config = (pg) => pg.route('**/config.js', async (route) => { const r = await route.fetch(); let t = (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"'); if (spenti) t = t.replace(/^(\s*)conto:\s*true,/m, '$1conto: false,'); await route.fulfill({ response: r, body: t }); });
   const b = await chromium.launch();
   const telefono = async (opz = devices['iPhone 13']) => {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce', permissions: ['geolocation'], geolocation: { latitude: 41.9, longitude: 12.5 } });
@@ -104,7 +106,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const p = await ctx.newPage(); const err = [], file = [];
     p.on('pageerror', (e) => err.push(String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error') err.push(m.text().slice(0, 200)); });
     p.on('request', (r) => { if (/\/(js|vendor|mappa)\//.test(r.url())) file.push(r.url().split('/').pop()); });
-    await p.route('**/config.js', async (route) => { const r = await route.fetch(); let t = (await r.text()).replace(/supabaseUrl: "[^"]*"/, 'supabaseUrl: "https://finto.supabase.co/"').replace(/supabaseKey: "[^"]*"/, 'supabaseKey: "sb_publishable_finta"'); if (spenti) t = t.replace(/^(\s*)conto:\s*true,/m, '$1conto: false,'); await route.fulfill({ response: r, body: t }); });
+    await finto_config(p);
     return { ctx, p, err, file };
   };
   const vai = async (p, url) => { await p.goto(url); await p.waitForTimeout(1100); };
@@ -399,6 +401,95 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   toast = await p.evaluate(() => { const x = document.querySelector('#toast'); return x.hidden ? '' : x.textContent; });
   dico('…e facendolo lo dice chiaro: «' + toast + '», i Coin restano uguali e la visita è segnata', /Check-in fatto\. Qui hai già preso tutti i Coin dei ritorni\./.test(toast) && (await hud(p)).coin === primaRitorni && (await sql(`select count(*)::int n from public.visite`))[0].n === 7 && !(await p.evaluate(() => document.querySelector('#dlg-premio').open)), { toast, coin: (await hud(p)).coin });
   await sql(`delete from public.visite where giorno <> current_date`);   // si torna a una sola visita, quella di oggi: di nuovo 75 Coin
+
+  // ---------- 5-bis) La pagina della classifica (classifica.html): pubblica, ci si arriva dal profilo ----------
+  console.log('La pagina della classifica');
+  {
+    const PAG = BASE + 'classifica.html' + (PROVA ? '?conto=prova' : '');
+    await p.reload(); await p.waitForTimeout(1300);
+    await p.click('#apri-player'); await p.waitForTimeout(500);
+    await p.evaluate(() => { document.querySelector('#d-classifica').open = true; }); await p.waitForTimeout(500);
+    const vaiCl = await p.evaluate(() => { const a = document.querySelector('#d-classifica a.vai-classifica'); return a ? { testo: a.textContent.trim(), href: a.getAttribute('href') } : null; });
+    dico('nel profilo, nella sezione «Classifica», c’è il link alla pagina: «' + (vaiCl && vaiCl.testo) + '»', !!vaiCl && /pagina della classifica/.test(vaiCl.testo) && /^classifica\.html/.test(vaiCl.href), vaiCl);
+    // Altri due giocatori: uno ha scelto di comparire in classifica, l'altro no (e non deve vedersi da nessuna parte)
+    const ALTRI = ['22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+    await sql(`insert into auth.users (id, email) values ($1, 'gaia@example.com'), ($2, 'ale@example.com')`, ALTRI);
+    await sql(`insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione) values ($1, 'gaia_roma', true, true, '1.3', '1.7'), ($2, 'ale_nascosto', true, false, '1.3', '1.7')`, ALTRI);
+    // La pagina deve solo leggere: niente scritture nel database, niente contatori
+    // (solo le chiamate di questa scheda: la scheda del gioco, rimasta aperta, può ricaricare i tuoi Coin per conto suo)
+    const scritte = [], funzioni = [], spia = (r) => { const u = r.url(); if (!/finto\.supabase\.co/.test(u)) return; const f = (u.match(/\/rpc\/([a-z_]+)/) || [])[1]; if (f) funzioni.push(f);
+      if (r.method() !== 'GET' && !/^(classifica|mio_punteggio)$/.test(f || '') && !/\/auth\/v1\/token/.test(u)) scritte.push(r.method() + ' ' + u.replace(/^https:\/\/[^/]+/, '')); };
+    // La pagina si apre in un'altra scheda dello stesso telefono (stessa sessione): la cronologia del gioco resta com'è
+    const q = await T.ctx.newPage(), qErr = [];
+    q.on('pageerror', (e) => qErr.push(String(e).slice(0, 200))); q.on('console', (m) => { if (m.type() === 'error') qErr.push(m.text().slice(0, 200)); });
+    await finto_config(q);
+    await p.evaluate(() => document.querySelector('#player').close()); await p.waitForTimeout(300);
+    q.on('request', spia); const eventiPrima = eventi.length;
+    await vai(q, new URL(vaiCl.href, BASE).href);
+    const leggi = (q) => q.evaluate(() => {
+      const v = (s) => { const e = document.querySelector(s); return e && !e.hidden ? e.innerText.replace(/\s+/g, ' ').trim() : ''; };
+      return { pagina: location.pathname, righe: [...document.querySelectorAll('#cl-lista li')].map((li) => ({ t: li.innerText.replace(/\s+/g, ' ').trim(), mia: li.classList.contains('mia') })),
+        stato: v('#cl-stato'), tu: v('#cl-tu'), invito: v('#cl-invito'), entra: (document.querySelector('#cl-invito a.btn') || {}).href || '',
+        nascosto: document.body.innerText.includes('ale_nascosto'), largo: document.documentElement.scrollWidth <= innerWidth + 1,
+        dentro: [...document.querySelectorAll('.cl-lista li, .cl-lista li > *, .cl-invito, .cl-tu')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }) };
+    });
+    let cl = await leggi(q);
+    dico('dal profilo si arriva alla pagina: prima matteo_prova con 75 Coin, poi gaia_roma; chi non ha scelto di comparire non c’è', /\/classifica\.html$/.test(cl.pagina) && cl.righe.length === 2 && /^1 matteo_prova/.test(cl.righe[0].t) && /\b75 Coin/.test(cl.righe[0].t) && /^2 gaia_roma/.test(cl.righe[1].t) && !cl.nascosto, cl);
+    dico('ogni riga ha livello e titolo, come nel profilo: «' + (cl.righe[0] || {}).t + '»', /LIV 1 · Turista per caso/.test((cl.righe[0] || {}).t), cl.righe);
+    dico('la tua riga si accende, con TU, e sopra c’è la tua posizione: «' + cl.tu + '»', cl.righe[0].mia && /TU/.test(cl.righe[0].t) && !cl.righe[1].mia && /Sei 1° su 2/.test(cl.tu), cl);
+    dico('con pochi giocatori la pagina invita: «' + cl.invito + '»', /appena aperta/.test(cl.invito) && /TORNA AL GIOCO/.test(cl.invito), cl.invito);
+    dico('la pagina legge soltanto: nessuna scrittura nel database, nessun contatore', scritte.length === 0 && eventi.length === eventiPrima && funzioni.length > 0 && funzioni.every((c) => c === 'classifica'), { scritte, eventi: eventi.slice(eventiPrima), funzioni });
+    const titoli = ['js/conto.js', 'js/classifica.js'].map((f) => (fs.readFileSync(`${REPO}/${f}`, 'utf8').match(/const TITOLI = (\[[^\]]+\])/) || [])[1]);
+    dico('i titoli dei livelli sono gli stessi del gioco (js/conto.js e js/classifica.js)', !!titoli[0] && titoli[0] === titoli[1], titoli);
+    let difetti = await axe(q, ['main']);
+    dico('accessibilità della pagina (axe: nomi, ruoli, struttura): nessun difetto', difetti.length === 0, difetti);
+    let cr = await contrasti(q, [['.cl-sotto', 4.5], ['.cl-torna a', 4.5], ['.cl-tu', 4.5], ['.cl-lista .nome b', 3], ['.cl-lista .chi small', 4.5], ['.cl-lista li:nth-child(2) .pos', 3], ['.cl-lista .pos', 3], ['.cl-lista .punti', 3], ['.cl-lista .tu-tag', 4.5], ['.cl-invito b', 3], ['.cl-nota', 4.5], ['.cl-nota a', 4.5]]);
+    dico('…e i suoi testi si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
+    await q.screenshot({ path: FOTO + '/classifica-1-tu.png', fullPage: true });
+    // Chi ha tolto la spunta non compare, ma vede i suoi Coin e dove si rimette
+    await sql(`update public.profili set in_classifica = false where id = $1`, [UID]);
+    await q.reload(); await q.waitForTimeout(1300);
+    cl = await leggi(q);
+    dico('chi non ha scelto di comparire non è in elenco, e la pagina gli dice come fare: «' + cl.tu + '»', cl.righe.length === 1 && /gaia_roma/.test(cl.righe[0].t) && !cl.righe.some((r) => r.mia) && /Non compari in classifica/.test(cl.tu) && /Hai 75 Coin/.test(cl.tu) && /PLAYER/.test(cl.tu), cl);
+    await sql(`update public.profili set in_classifica = true where id = $1`, [UID]);
+    // Se il database non risponde: lo dice, e si può riprovare
+    await q.route('**/rest/v1/rpc/classifica', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"code":"XX000","message":"guasto finto"}' }));
+    await q.reload(); await q.waitForTimeout(1300);
+    cl = await leggi(q);
+    dico('se il database non risponde: «' + cl.stato + '», e niente elenco a metà', /non si carica/.test(cl.stato) && /RIPROVA/.test(cl.stato) && cl.righe.length === 0 && !cl.tu && !cl.invito, cl);
+    await q.unroute('**/rest/v1/rpc/classifica');
+    await q.click('#cl-riprova'); await q.waitForTimeout(1200);
+    cl = await leggi(q);
+    dico('…e «RIPROVA» la ricarica', cl.righe.length === 2 && !cl.stato, cl);
+    { const i = qErr.findIndex((e) => /status of 500/.test(e)); if (i >= 0) qErr.splice(i, 1); }   // il «500» in console è il guasto finto: atteso
+    dico('nessun errore sulla pagina della classifica, con l’accesso', qErr.length === 0, qErr);
+    await q.close();
+
+    // Chi non ha un account: vede la stessa classifica, nessuna riga accesa, e l'invito a entrare
+    await sql(`update public.profili set nickname = 'gaia.roma_trastevere' where id = $1`, [ALTRI[0]]);   // 20 caratteri: il nickname più lungo possibile
+    const O = await telefono();
+    await vai(O.p, PAG);
+    cl = await leggi(O.p);
+    dico('senza account la classifica si vede uguale, senza righe accese né riquadro personale', cl.righe.length === 2 && !cl.righe.some((r) => r.mia) && !cl.tu && /gaia\.roma_trastevere/.test(cl.righe[1].t), cl);
+    dico('…e invita a entrare: «' + cl.invito + '»', /appena aperta/.test(cl.invito) && /ENTRA E GIOCA/.test(cl.invito) && /\/(index\.html)?(\?conto=prova)?$/.test(cl.entra) && /codice che arriva per email/.test(cl.invito), cl);
+    await O.p.screenshot({ path: FOTO + '/classifica-2-ospite.png', fullPage: true });
+    difetti = await axe(O.p, ['main']);
+    dico('accessibilità senza account (axe): nessun difetto', difetti.length === 0, difetti);
+    await O.p.setViewportSize({ width: 320, height: 640 }); await O.p.waitForTimeout(300);
+    cl = await leggi(O.p);
+    dico('a 320 px niente esce dallo schermo, nemmeno un nickname di 20 caratteri', cl.largo && cl.dentro, cl);
+    await O.p.screenshot({ path: FOTO + '/classifica-3-stretto.png', fullPage: true });
+    // Con gli account spenti la pagina lo dice e non chiama il database
+    const verso = []; O.p.on('request', (r) => { if (/supabase\.co/.test(r.url())) verso.push(r.method() + ' ' + r.url()); });
+    spenti = true;
+    try { await vai(O.p, BASE + 'classifica.html'); } finally { spenti = false; }
+    cl = await leggi(O.p);
+    dico('con gli account spenti: «' + cl.stato + '», e nessuna chiamata al database', /non è attiva/.test(cl.stato) && cl.righe.length === 0 && verso.length === 0, { cl, verso });
+    dico('nessun errore sulla pagina della classifica, senza account', O.err.length === 0, O.err);
+    await O.ctx.close();
+
+    await sql(`delete from public.profili where id = any($1::uuid[])`, [ALTRI]); await sql(`delete from auth.users where id = any($1::uuid[])`, [ALTRI]);
+  }
 
   // ---------- 6) Ricaricando si resta dentro; uscendo dall'indirizzo di prova gli account spariscono ----------
   console.log('Ricarica, e con gli account spenti');

@@ -460,7 +460,8 @@
         return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">+${bonus(m.c)}</span></div><small>${esc(m.d)}</small><div class="barra-mis"><i data-perc="${ok ? 100 : Math.round(ora / m.n * 100)}"></i></div></li>`;
       }).join("")}</ul></details>
       <details id="d-classifica"><summary>Classifica</summary><div id="classifica"><small>Carico…</small></div>
-        <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label></details>
+        <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label>
+        <a class="vai-classifica" href="classifica.html${C.conto === "prova" ? "?conto=prova" : ""}">Apri la pagina della classifica ›</a></details>
       <details id="d-novita"><summary>Novità per email</summary>
         <label class="spunta"><input type="checkbox" id="p-news" ${io.profilo.newsletter ? "checked" : ""}><span>${esc(NOVITA)}</span></label></details>
       <details><summary>I miei posti (${st.posti})</summary><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></details>

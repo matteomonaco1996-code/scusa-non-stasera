@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); let pagina;
 const prendi = async (u) => pagina.evaluate(async (u) => { for (let k = 0; k < 8; k++) { try { const r = await fetch(u, { cache: 'no-store' }); if (r.status === 503 && k < 7) { await new Promise((f) => setTimeout(f, 700 + k * 300)); continue; } const t = await r.text(); return { stato: r.status, tipo: r.headers.get('content-type') || '', lung: t.length, testo: /\.(png|woff2)(\?|$)/.test(u) ? '' : t }; } catch (e) { if (k >= 2) return { stato: 0, err: String(e).slice(0, 80) }; await new Promise((f) => setTimeout(f, 800)); } } }, u);
 (async () => {
   const b = await chromium.launch(); pagina = await b.newPage(); await pagina.goto(SITO); await pagina.waitForTimeout(500);
-  const visti = new Map(), coda = ['index.html', 'privacy.html', 'termini.html', 'statistiche.html', 'manifest.webmanifest', '.well-known/security.txt', 'js/comitiva.js', 'vendor/supabase/supabase.js', 'mappa/roma.js', 'mappa/quartieri.js', 'img/facce/0.svg', 'img/facce/1.svg', 'img/facce/2.svg', 'img/facce/3.svg', 'img/facce/4.svg', 'img/facce/5.svg', 'img/anteprima.png'];
+  const visti = new Map(), coda = ['index.html', 'privacy.html', 'termini.html', 'statistiche.html', 'classifica.html', 'js/classifica.js', 'manifest.webmanifest', '.well-known/security.txt', 'js/comitiva.js', 'vendor/supabase/supabase.js', 'mappa/roma.js', 'mappa/quartieri.js', 'img/facce/0.svg', 'img/facce/1.svg', 'img/facce/2.svg', 'img/facce/3.svg', 'img/facce/4.svg', 'img/facce/5.svg', 'img/anteprima.png'];
   const aggiungi = (da, rif) => { if (!rif || /^(https?:|data:|mailto:|tel:|#|javascript:)/.test(rif)) return; const u = new URL(rif.split('#')[0], SITO + da); if (u.origin !== new URL(SITO).origin) return; const p = u.pathname.replace(/^\//, '') || 'index.html'; if (!visti.has(p) && !coda.includes(p)) coda.push(p); };
   while (coda.length) {
     const f = coda.shift(); if (visti.has(f)) continue;
@@ -46,9 +46,9 @@ const prendi = async (u) => pagina.evaluate(async (u) => { for (let k = 0; k < 8
   // Motori di ricerca: la pagina principale si fa trovare, le altre no
   const robots = await prendi(SITO + 'robots.txt'), mappa = await prendi(SITO + 'sitemap.xml');
   dico('robots.txt c’è, non blocca niente e indica la mappa del sito', robots.stato === 200 && /User-agent: \*/.test(robots.testo) && !/^Disallow: \/\S/m.test(robots.testo) && /Sitemap: https:\/\/ristomat\.click\/sitemap\.xml/.test(robots.testo), robots.stato);
-  dico('sitemap.xml elenca la pagina principale e nessuna pagina da tenere fuori', mappa.stato === 200 && /<loc>https:\/\/ristomat\.click\/<\/loc>/.test(mappa.testo) && !/privacy|termini|statistiche/.test(mappa.testo), mappa.stato);
+  dico('sitemap.xml elenca la pagina principale e nessuna pagina da tenere fuori', mappa.stato === 200 && /<loc>https:\/\/ristomat\.click\/<\/loc>/.test(mappa.testo) && !/privacy|termini|statistiche|classifica/.test(mappa.testo), mappa.stato);
   dico('la pagina principale ha l’indirizzo ufficiale, un titolo che dice che cos’è e nessun «noindex»', /<link rel="canonical" href="https:\/\/ristomat\.click\/">/.test(i.testo) && /<title>[^<]*Roma[^<]*<\/title>/.test(i.testo) && !/name="robots"/.test(i.testo), '');
-  dico('privacy e termini chiedono di non comparire nei risultati', ['privacy.html', 'termini.html'].every((f) => /name="robots" content="noindex"/.test(visti.get(f).testo)), '');
+  dico('privacy, termini e classifica chiedono di non comparire nei risultati', ['privacy.html', 'termini.html', 'classifica.html'].every((f) => /name="robots" content="noindex"/.test(visti.get(f).testo)), '');
   const st = visti.get('statistiche.html');
   dico('la pagina di monitoraggio chiede ai motori di ricerca di non comparire', /name="robots" content="noindex, nofollow"/.test(st.testo), '');
   dico('l’anteprima per i link condivisi punta a un’immagine che esiste', /property="og:image" content="https:\/\/ristomat\.click\/img\/anteprima\.png"/.test(i.testo) && (visti.get('img/anteprima.png') || {}).stato === 200, '');

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Classifica · Ristomat</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://swjaorxphkfigqwgonqq.supabase.co wss://swjaorxphkfigqwgonqq.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<!-- La classifica è pubblica sul sito: chi compare l'ha scelto, con la casella «nickname e Coin sono visibili a tutti».
+     I nickname però non vanno nei risultati dei motori di ricerca: la pagina resta fuori da Google e dalla sitemap. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="La classifica dei giocatori di Ristomat: chi ha raccolto più Coin andando nei posti.">
+<meta name="theme-color" content="#691421">
+<link rel="icon" type="image/svg+xml" href="img/gettone.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="img/icona-32.png">
+<link rel="apple-touch-icon" href="img/icona-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Non stasera">
+<link rel="preload" href="fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body>
+<main class="cl">
+  <p class="cl-torna"><a href="index.html">◀ Torna al gioco</a></p>
+  <h1>Classifica</h1>
+  <p class="cl-sotto">Chi ha raccolto più Coin andando nei posti: check-in, recensioni e missioni. Compare solo chi l’ha scelto.</p>
+
+  <div class="cl-stato" id="cl-stato" role="status">Carico la classifica…</div>
+  <p class="cl-tu" id="cl-tu" hidden></p>
+  <ol class="cl-lista" id="cl-lista" aria-label="Giocatori in classifica, dal primo" hidden></ol>
+  <section class="cl-invito" id="cl-invito" aria-label="Partecipa" hidden></section>
+
+  <p class="cl-nota">I Coin sono punti di gioco: non sono denaro e non danno premi. Chi compare in classifica può togliersi quando vuole, dal profilo PLAYER. <a href="termini.html">Termini</a> · <a href="privacy.html">Privacy</a></p>
+</main>
+<script src="vendor/supabase/supabase.js"></script>
+<script src="config.js"></script>
+<script src="js/classifica.js"></script>
+</body>
+</html>
