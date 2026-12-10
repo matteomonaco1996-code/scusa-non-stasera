@@ -51,7 +51,8 @@ jobs:
       - name: Prepara il sito
         run: |
           mkdir _site
-          cp -r index.html 404.html privacy.html termini.html statistiche.html robots.txt sitemap.xml manifest.webmanifest config.js locali.js css js img vendor fonts mappa .well-known _site/
+          # Si pubblica solo quello che è elencato qui: una pagina nuova va aggiunta anche a questa riga
+          cp -r index.html 404.html privacy.html termini.html statistiche.html classifica.html robots.txt sitemap.xml manifest.webmanifest config.js locali.js css js img vendor fonts mappa .well-known _site/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
