@@ -65,8 +65,10 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   for (const f of ['index.html', 'statistiche.html', 'classifica.html']) {
     const c = ((fs.readFileSync(R + f, 'utf8').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '').match(/connect-src ([^;]+)/);
     const ammessi = c ? c[1].trim().split(/\s+/).sort() : [];
-    dico(f + ': può collegarsi solo al sito stesso e al database di config.js (' + db + '), non a qualunque indirizzo supabase.co',
-      ammessi.join(' ') === ["'self'", 'https://' + db, 'wss://' + db].sort().join(' '), ammessi);
+    // la pagina principale scarica anche la mappa vera da OpenFreeMap (solo quell'indirizzo, scritto per intero)
+    const mappa = f === 'index.html' ? ['https://tiles.openfreemap.org'] : [];
+    dico(f + ': può collegarsi solo al sito stesso e al database di config.js (' + db + ')' + (mappa.length ? ' e alla mappa OpenFreeMap' : '') + ', non a qualunque indirizzo supabase.co',
+      ammessi.join(' ') === ["'self'", 'https://' + db, 'wss://' + db, ...mappa].sort().join(' '), ammessi);
   }
   const js = ['js/app.js', 'js/conto.js', 'js/comitiva.js', 'js/statistiche.js', 'js/classifica.js'].map((f) => [f, fs.readFileSync(R + f, 'utf8')]);
   const pericoli = js.flatMap(([f, t]) => [...t.matchAll(/\beval\(|new Function\(|document\.write\(|\.outerHTML\s*=|insertAdjacentHTML|setTimeout\(\s*["'`]|srcdoc|\.innerHTML\s*\+=/g)].map((m) => f + ': ' + t.slice(Math.max(0, m.index - 30), m.index + 40).replace(/\s+/g, ' ')));
