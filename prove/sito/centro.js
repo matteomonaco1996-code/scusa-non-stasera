@@ -26,8 +26,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const stato = (p) => p.evaluate(() => {
     const m = document.querySelector('#mappa'), r = m.getBoundingClientRect(), d = document.querySelector('#dlg-filtri'), dr = d.getBoundingClientRect();
     const freccia = getComputedStyle(document.querySelector('#apri-filtri span'), '::after').content;
+    const pins = [...document.querySelectorAll('#mappa .leaflet-marker-pane .pin:not(.io)')], gr = pins.filter((e) => e.classList.contains('gruppo'));
+    const c = pins.map((e) => { const q = e.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }).filter(([x, y]) => x > r.left && x < r.right && y > r.top && y < r.bottom);
+    let sovrapposti = 0; for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (Math.abs(c[i][0] - c[j][0]) < 14 && Math.abs(c[i][1] - c[j][1]) < 14) sovrapposti++;
     return { centro: document.body.classList.contains('centro'), vista: document.querySelector('.main').dataset.view, pw: !!document.querySelector('#sez-pw').offsetParent,
-      puntini: document.querySelectorAll('#mappa .pin').length, mappaSu: Math.round(r.top), mappaAlta: Math.round(r.height), alto: innerHeight, largo: innerWidth,
+      puntini: pins.length - gr.length + gr.reduce((t, e) => t + Number(e.textContent), 0), gruppi: gr.length, segni: pins.length, sovrapposti, legenda: !!document.querySelector('#mappa .legenda'), mappaSu: Math.round(r.top), mappaAlta: Math.round(r.height), alto: innerHeight, largo: innerWidth,
       bottoneCarto: !!document.querySelector('#mappa [data-sfondo]'), riserva: m.classList.contains('riserva'), filtri: d.open, tendina: [Math.round(dr.top), Math.round(dr.bottom)], freccia,
       lista: Math.round(document.querySelector('.list-col').getBoundingClientRect().width), colonnaMappa: Math.round(document.querySelector('.map-col').getBoundingClientRect().width) };
   });
@@ -49,11 +52,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   s = await stato(p);
   dico('dopo il quartiere si arriva sulla mappa, a tutto schermo, con i posti (' + s.puntini + ')', s.vista === 'mappa' && s.puntini > 10 && s.mappaSu >= 0 && s.mappaSu < 200 && s.mappaAlta > s.alto * 0.6, s);
   dico('lo sfondo è quello di CARTO e il disegno di Roma non si scarica', chieste.carto > 0 && chieste.roma === 0 && !s.riserva, { chieste, riserva: s.riserva });
+  dico('i posti vicini sono raggruppati (' + s.gruppi + ' gruppi, ' + s.segni + ' segni per ' + s.puntini + ' posti) e nessun quadratino ne copre un altro', s.gruppi > 0 && s.segni < s.puntini && s.sovrapposti === 0, s);
+  dico('c’è la legenda dei colori, chiusa', s.legenda && await p.evaluate(() => !document.querySelector('#mappa .legenda').open), s.legenda);
+  const zPrima = await p.evaluate(() => document.querySelector('#mappa .leaflet-tile-pane') && true);
+  const segniPrima = s.segni;
+  await p.locator('#mappa .pin.gruppo').first().click(); await p.waitForTimeout(900);
+  const dopoGruppo = await stato(p);
+  dico('toccando un gruppo la mappa si avvicina e i posti si separano', dopoGruppo.sovrapposti === 0 && (dopoGruppo.segni !== segniPrima || dopoGruppo.puntini < s.puntini), { prima: segniPrima, dopo: dopoGruppo.segni, posti: dopoGruppo.puntini, zPrima });
+  await p.locator('#mappa .leaflet-control-zoom-out').click(); await p.waitForTimeout(600);
+  await p.locator('#mappa .leaflet-control-zoom-out').click(); await p.waitForTimeout(600);
   if (out) await p.screenshot({ path: out + '/centro-1-mappa.png' });
   // La tendina FILTRI
   await p.click('#apri-filtri'); await p.waitForTimeout(400);
   s = await stato(p);
-  dico('FILTRI apre la tendina in alto, e sotto si vede ancora la mappa', s.filtri && s.tendina[0] <= 16 && s.tendina[1] < s.alto - 40, s.tendina.concat(s.alto));
+  dico('FILTRI apre la tendina in alto, alta al massimo metà schermo: sotto si vede la mappa', s.filtri && s.tendina[0] <= 16 && s.tendina[1] - s.tendina[0] <= s.alto * 0.55, s.tendina.concat(s.alto));
   const prima = s.puntini;
   await p.click('#filtri-pw [data-voglia="vino"]'); await p.waitForTimeout(400);
   s = await stato(p);
@@ -115,7 +127,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ({ ctx, p, err, chieste } = await apri({ vero: true }));
   await p.waitForTimeout(800);
   s = await stato(p);
-  dico('ospite con ?mappa=prova: tutto come prima, mappa chiusa e nessuna richiesta a CARTO', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0, { s, chieste });
+  dico('ospite con ?mappa=prova: tutto come prima, mappa chiusa e nessuna richiesta a CARTO', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && !s.legenda, { s, chieste });
   await ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;

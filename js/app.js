@@ -780,7 +780,23 @@
     gate.addEventListener("click", (e) => { if (e.target.closest("[data-sfondo]")) accendi(true); });
     $("#spegni-mappa").addEventListener("click", spegni);
     // Mappa al centro: lo sfondo di CARTO sempre acceso, senza pulsante per accenderlo o spegnerlo
-    function sfondoSempre() { accendi(false); $("#spegni-mappa").hidden = true; }
+    let legenda = null;
+    function sfondoSempre() {
+      accendi(false); $("#spegni-mappa").hidden = true;
+      if (legenda) return;
+      // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
+      legenda = L.control({ position: "topleft" });
+      legenda.onAdd = () => {
+        const d = L.DomUtil.create("details", "legenda px");
+        d.innerHTML = `<summary>COLORI</summary><ul>
+          <li><span class="pin nota"></span>Con LA DRITTA</li><li><span class="pin breve"></span>Con IN BREVE</li>
+          <li><span class="pin"></span>Gli altri posti</li><li><span class="pin visto"></span>Ci hai fatto check-in</li>
+          <li><span class="pin gruppo">3</span>Più posti vicini: tocca</li></ul>`;
+        L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+        return d;
+      };
+      legenda.addTo(m);
+    }
     if (memoria.get("sns-sfondo-mappa") === "si") accendi(false); else el.appendChild(gate);
 
     // Finché la mappa vera non è caricata: Tevere disegnato. Sempre: nomi dei quartieri.
@@ -825,10 +841,38 @@
       if (adatta) { daAdattare = false; adattaA(lista); }
     }
     function pronta() { if (sporca) { sporca = false; disegna(ultima); } }
+    // Mappa al centro: i posti troppo vicini per toccarli uno a uno diventano un riquadro con il numero. Toccandolo la
+    // mappa si avvicina finché si separano; se sono nello stesso palazzo, un fumetto con i nomi. I gruppi dipendono solo
+    // dallo zoom (coordinate in pixel di tutta la mappa), quindi si rifanno quando cambia lo zoom e non quando la sposti.
+    const VICINI = 34;   // px: sotto questa distanza due segni si toccano (un riquadro con due cifre è largo una trentina di px)
+    function gruppi(lista) {
+      const z = m.getZoom(), peso = (x) => (x.nt ? 2 : x.dr ? 1 : 0);
+      const pts = lista.map((x) => ({ x, p: m.project([x.la, x.lo], z) })).sort((a, b) => peso(b.x) - peso(a.x));
+      const preso = new Set(), out = [];
+      for (const a of pts) {
+        if (preso.has(a)) continue;
+        const g = [a.x]; preso.add(a);
+        for (const c of pts) if (!preso.has(c) && Math.abs(a.p.x - c.p.x) < VICINI && Math.abs(a.p.y - c.p.y) < VICINI) { g.push(c.x); preso.add(c); }
+        out.push(g);
+      }
+      return out;
+    }
+    function gruppo(g) {
+      const b = L.latLngBounds(g.map((x) => [x.la, x.lo])), c = b.getCenter(), n = g.length;
+      const ic = L.divIcon({ className: "pin-area", html: `<span class="pin gruppo${g.some((x) => x.nt) ? " con-nota" : ""}">${n}</span>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -8] });
+      const mk = L.marker(c, { icon: ic, title: `${n} posti qui vicino: tocca per avvicinarti`, alt: `${n} posti qui vicino`, zIndexOffset: 300 }).addTo(strato);
+      mk.on("click", () => {
+        if (m.getZoom() >= 18 || b.getNorthEast().equals(b.getSouthWest())) {   // stesso palazzo: avvicinarsi non li separa
+          L.popup({ maxWidth: 290, minWidth: 200 }).setLatLng(c).setContent(`<strong>${n} posti qui</strong><div class="popup-gruppo">${g.map((x) => `<a href="#p${x.i}" data-scheda="${x.i}">${esc(x.n)}</a>`).join("")}</div>`).openOn(m);
+        } else m.fitBounds(b.pad(0.5), { maxZoom: Math.min(18, m.getZoom() + 3) });
+      });
+    }
+    m.on("zoomend", () => { if (alCentro() && !nascosta() && ultima.length) disegna(ultima); });
     function disegna(lista) {
       strato.clearLayers(); punti.clear();
       const visti = SNS.visitati || new Set();
-      for (const x of lista) {
+      const soli = alCentro() ? gruppi(lista).filter((g) => (g.length > 1 ? (gruppo(g), false) : true)).map((g) => g[0]) : lista;
+      for (const x of soli) {
         const ic = visti.has(x.id) ? I.visto : x.nt ? I.nota : x.dr ? I.breve : I.base;
         const mk = L.marker([x.la, x.lo], { icon: ic, title: x.n, alt: x.n, riseOnHover: true, zIndexOffset: x.nt ? 200 : x.dr ? 100 : 0 })
           .bindPopup(() => popup(x), { maxWidth: 290, minWidth: 200, autoPanPaddingTopLeft: [16, 56], autoPanPaddingBottomRight: [16, 24] }).addTo(strato);
@@ -848,6 +892,7 @@
     m.on("popupopen", (e) => {
       const el = e.popup.getElement(), a = el.querySelector("[data-scheda]");
       if (a) a.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+a.dataset.scheda); });
+      el.querySelectorAll(".popup-gruppo [data-scheda]").forEach((g, k) => { if (k) g.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+g.dataset.scheda); }); });
       el.addEventListener("click", suClic);   // moneta e link a Maps: suClic li gestisce una volta sola, da qui o dal documento
     });
     addEventListener("resize", () => { m.invalidateSize(); if (!nascosta()) { pronta(); if (daAdattare) { adattaA(ultima); daAdattare = false; } } });
