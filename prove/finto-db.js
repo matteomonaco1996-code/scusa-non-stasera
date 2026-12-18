@@ -29,11 +29,17 @@ pw.chromium.launch = async (...a) => {
     //   global.SNS_CONTO_VERO = true;
     // Con conto: false o "prova" questa regola non cambia nulla. Le altre pagine (monitoraggio, privacy, termini) non
     // vengono toccate: lì il muro non esiste, e la pagina di monitoraggio legge «conto» per mostrare la moderazione.
-    if (!global.SNS_CONTO_VERO) await c.addInitScript(() => {
+    // Lo stesso per la mappa al centro (config.js → mappaCentro: true): le prove di base guardano il percorso di sempre,
+    // quindi per loro vale come "prova" (solo con ?mappa=prova nell'indirizzo). centro.js la prova così com'è scrivendo
+    //   global.SNS_CENTRO_VERO = true;
+    const conto = !global.SNS_CONTO_VERO, centro = !global.SNS_CENTRO_VERO;
+    if (conto || centro) await c.addInitScript(([conto, centro]) => {
       if (!/\/(index\.html)?$/.test(location.pathname)) return;
       let cfg;
-      try { Object.defineProperty(window, 'SNS_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: (x) => { cfg = x; if (x && x.conto === true) x.conto = false; } }); } catch (e) {}
-    });
+      try { Object.defineProperty(window, 'SNS_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: (x) => { cfg = x;
+        if (conto && x && x.conto === true) x.conto = false;
+        if (centro && x && x.mappaCentro === true) x.mappaCentro = 'prova'; } }); } catch (e) {}
+    }, [conto, centro]);
     return c;
   };
   return b;

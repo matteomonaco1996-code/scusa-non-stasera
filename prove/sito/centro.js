@@ -1,6 +1,7 @@
-// Mappa al centro (in prova dal 18 dicembre 2026: config.js → mappaCentro: "prova", si vede solo con ?mappa=prova).
+// Mappa al centro (dal 18 dicembre 2026, config.js → mappaCentro: true; qui le prove di base la vedono come "prova",
+// cioè solo con ?mappa=prova, e le ultime due parti la provano con la configurazione vera).
 // Per chi è entrato: dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si sceglie dalla tendina FILTRI,
-// lo sfondo resta il disegno di Roma (CARTO solo con «Nomi vie», come prima). Per gli ospiti, e senza ?mappa=prova, tutto come prima.
+// lo sfondo è solo il disegno di Roma, senza «Nomi vie» né CARTO. Per gli ospiti tutto come prima, con la mappa chiusa.
 //   node centro.js <cartella foto> [indirizzo]
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], BASE = (process.argv[3] || 'http://localhost:8765/').replace(/index\.html$/, '');
@@ -10,11 +11,12 @@ const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 (async () => {
   const b = await chromium.launch();
-  const apri = async ({ url = BASE + '?mappa=prova', dispositivo = devices['iPhone 13'], carto = 'finto', vero = false } = {}) => {
+  const apri = async ({ url = BASE + '?mappa=prova', dispositivo = devices['iPhone 13'], carto = 'finto', vero = false, centroVero = false, cartoRicordato = false } = {}) => {
     global.SNS_CONTO_VERO = vero;   // vero: la configurazione così com'è (account accesi, muro per chi non è entrato)
+    global.SNS_CENTRO_VERO = centroVero;   // mappaCentro così com'è in config.js (true), non "prova"
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
-    global.SNS_CONTO_VERO = false;
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    global.SNS_CONTO_VERO = false; global.SNS_CENTRO_VERO = false;
+    await ctx.addInitScript((ricordato) => { try { localStorage.setItem('sns-termini', '1.3'); if (ricordato) localStorage.setItem('sns-sfondo-mappa', 'si'); } catch (e) {} }, cartoRicordato);
     const chieste = { carto: 0, roma: 0 };
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return carto === 'finto' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort(); });
     const p = await ctx.newPage(); const err = [];
@@ -43,7 +45,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 1) Telefono, con ?mappa=prova: scelgo la zona e arrivo sulla mappa
   let { ctx, p, err, chieste } = await apri();
   let s = await stato(p);
-  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, pulsante «Nomi vie» come prima', s.centro && !s.pw && /▼/.test(s.freccia) && s.bottoneCarto, s);
+  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, niente «Nomi vie»', s.centro && !s.pw && /▼/.test(s.freccia) && !s.bottoneCarto, s);
   await p.click('#m-livelli'); await p.waitForTimeout(400);
   await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(600);
   const dopoMondo = await p.evaluate(() => { const r = document.querySelector('#livelli').getBoundingClientRect(); return { quartieriSu: Math.round(r.top), alto: innerHeight }; });
@@ -123,13 +125,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   dico('schede sulla mappa: nessun errore', err.length === 0, err);
   await ctx.close();
 
-  // 2) «Nomi vie»: CARTO arriva solo se lo chiedi, come prima
-  ({ ctx, p, err, chieste } = await apri());
+  // 2) Chi aveva acceso «Nomi vie» in passato: con la mappa al centro CARTO non arriva lo stesso, e non c'è nulla da spegnere
+  ({ ctx, p, err, chieste } = await apri({ cartoRicordato: true }));
   await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(1200);
-  const primaCarto = chieste.carto;
-  await p.click('#mappa [data-sfondo]'); await p.waitForTimeout(1200);
-  dico('toccando «Nomi vie» arriva CARTO (prima no)', primaCarto === 0 && chieste.carto > 0, { primaCarto, dopo: chieste.carto });
-  dico('«Nomi vie»: nessun errore', err.length === 0, err);
+  s = await stato(p);
+  const spegni = await p.evaluate(() => !document.querySelector('#spegni-mappa').hidden);
+  dico('chi aveva acceso «Nomi vie»: niente CARTO, niente pulsanti, il disegno di Roma', chieste.carto === 0 && chieste.roma === 1 && !s.bottoneCarto && !spegni, { chieste, bottone: s.bottoneCarto, spegni });
+  dico('«Nomi vie» ricordato: nessun errore', err.length === 0, err);
   await ctx.close();
 
   // 3) Vicino a me, e una città con una zona sola
@@ -153,20 +155,28 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   if (out) await p.screenshot({ path: out + '/centro-4-computer.png' });
   await ctx.close();
 
-  // 5) Senza ?mappa=prova: il sito di sempre
+  // 5) Mappa al centro spenta (qui: mappaCentro "prova" e niente ?mappa=prova): il sito di sempre
   ({ ctx, p, err, chieste } = await apri({ url: BASE }));
   s = await stato(p);
   await p.click('#m-livelli'); await p.waitForTimeout(400);
   await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(600);
   const pw = await p.evaluate(() => { const r = document.querySelector('#sez-pw').getBoundingClientRect(); return { su: Math.round(r.top), alto: innerHeight }; });
-  dico('senza ?mappa=prova: niente mappa al centro, pulsante «Nomi vie», dopo il mondo il power-up, nessuna richiesta a CARTO', !s.centro && s.bottoneCarto && !/▼/.test(s.freccia) && pw.su < pw.alto && pw.su > -200 && chieste.carto === 0, { s, pw, chieste });
+  dico('mappa al centro spenta: il sito di sempre, pulsante «Nomi vie», dopo il mondo il power-up, nessuna richiesta a CARTO', !s.centro && s.bottoneCarto && !/▼/.test(s.freccia) && pw.su < pw.alto && pw.su > -200 && chieste.carto === 0, { s, pw, chieste });
   await ctx.close();
 
-  // 6) Con ?mappa=prova ma senza accesso (configurazione vera: muro per chi non è entrato): il sito di sempre
-  ({ ctx, p, err, chieste } = await apri({ vero: true }));
+  // 6) La configurazione vera (mappaCentro: true), senza nulla nell'indirizzo: per chi è entrato, la mappa al centro
+  ({ ctx, p, err, chieste } = await apri({ url: BASE, centroVero: true }));
+  await p.click('#m-start'); await p.waitForTimeout(1500);
+  s = await stato(p);
+  dico('config.js vera, indirizzo normale: «Vicino a me» porta sulla mappa, senza «Nomi vie»', s.centro && s.vista === 'mappa' && s.puntini > 10 && !s.bottoneCarto && chieste.carto === 0, { s, chieste });
+  dico('config.js vera: nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  // 7) Configurazione vera e senza accesso (muro per chi non è entrato): il sito di sempre, mappa chiusa
+  ({ ctx, p, err, chieste } = await apri({ url: BASE, vero: true, centroVero: true }));
   await p.waitForTimeout(800);
   s = await stato(p);
-  dico('ospite con ?mappa=prova: tutto come prima, mappa chiusa e nessuna richiesta a CARTO', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && !s.legenda, { s, chieste });
+  dico('ospite: tutto come prima, mappa chiusa e nessuna richiesta a CARTO', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && !s.legenda, { s, chieste });
   await ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;

@@ -11,8 +11,9 @@
 - Senza account il sito non raccoglie nulla: niente analytics, niente cookie di terze parti, niente banner.
 - Caratteri e librerie ospitati sul sito: nessuna chiamata a Google Fonts o CDN all’apertura.
 - Sfondo della mappa (CARTO) spento finché l’utente non lo accende; scelta ricordata e revocabile.
-  Vale anche con la mappa al centro (in prova dal 18 dicembre 2026, `mappaCentro` in `config.js`): lo sfondo resta il
-  disegno di Roma e CARTO arriva solo con «Nomi vie · CARTO», quindi la riga su CARTO in `privacy.html` resta giusta.
+  Con la mappa al centro (dal 18 dicembre 2026 per chi è entrato, `mappaCentro` in `config.js`) il pulsante «Nomi vie»
+  non c'è e CARTO non viene mai chiamato; chi non è entrato ha la mappa chiusa. La riga su CARTO in `privacy.html`
+  («solo se premi…») resta vera; se un giorno CARTO sparisce del tutto, si può togliere alla prossima revisione.
 - Posizione GPS: usata nel browser; inviata al server solo al check-in, confrontata e scartata.
   Nel database restano solo posto + giorno (`visite.giorno`, nessuna ora, nessuna coordinata).
 - Registrazione minima: email (solo login), nickname, conferma 14+ anni, versioni dei documenti accettati.

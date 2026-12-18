@@ -39,12 +39,13 @@ window.SNS_CONFIG = {
   // Servono il database (supabaseUrl e supabaseKey qui sopra) e supabase/comitive.sql già eseguito.
   // Resta false finché non lo accendi tu: prima vanno aggiornati privacy e termini (vedi LEGALE_E_SICUREZZA.md).
   comitive: false,
-  // Mappa al centro (dal 18 dicembre 2026, in prova): dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si
-  // sceglie dalla tendina FILTRI, toccando un puntino si apre la sua scheda. Solo per chi ha fatto l'accesso.
+  // Mappa al centro (dal 18 dicembre 2026): dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si sceglie
+  // dalla tendina FILTRI, toccando un puntino si apre la sua scheda, sfondo solo il disegno di Roma (niente «Nomi vie»).
+  // Solo per chi ha fatto l'accesso: chi non è entrato vede il sito di prima, con la mappa chiusa.
+  //   mappaCentro: true    → per tutti quelli entrati
   //   mappaCentro: "prova" → solo aprendo il sito con ?mappa=prova in fondo all'indirizzo
-  //   mappaCentro: true    → per tutti
   //   mappaCentro: false   → come prima
-  mappaCentro: "prova",
+  mappaCentro: true,
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
   versionePrivacy: "1.7",

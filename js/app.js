@@ -709,7 +709,7 @@
   // ---------- Mappa: i punti sempre, lo sfondo solo su richiesta ----------
   const mappa = (() => {
     const el = $("#mappa");
-    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, legendaColori() {} }; }
+    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, modoCentro() {} }; }
     const nascostaSubito = () => el.offsetParent === null || !el.clientWidth;
     const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([41.9, 12.49], 12);
     L.control.zoom({ position: "bottomleft" }).addTo(m);   // in basso: in alto si aprono i fumetti dei posti
@@ -776,9 +776,12 @@
     }
     gate.addEventListener("click", (e) => { if (e.target.closest("[data-sfondo]")) accendi(true); });
     $("#spegni-mappa").addEventListener("click", spegni);
-    // Mappa al centro: lo sfondo resta il disegno di Roma (CARTO solo con «Nomi vie», come prima); in più la legenda
+    // Mappa al centro: lo sfondo è solo il disegno di Roma, senza «Nomi vie» né CARTO (anche per chi l'aveva acceso:
+    // la scelta resta ricordata, vale se la mappa al centro si spegne); in più la legenda dei colori
     let legenda = null;
-    function legendaColori() {
+    function modoCentro() {
+      gate.remove(); $("#spegni-mappa").hidden = true;
+      if (tiles) { m.removeLayer(tiles); tiles = null; }
       if (legenda) return;
       // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
       legenda = L.control({ position: "topleft" });
@@ -793,7 +796,8 @@
       };
       legenda.addTo(m);
     }
-    if (memoria.get("sns-sfondo-mappa") === "si") accendi(false); else el.appendChild(gate);
+    if (alCentro()) { /* mappa al centro: niente «Nomi vie», lo sfondo è il disegno di Roma */ }
+    else if (memoria.get("sns-sfondo-mappa") === "si") accendi(false); else el.appendChild(gate);
 
     // Finché la mappa vera non è caricata: Tevere disegnato. Sempre: nomi dei quartieri.
     let fiumeDisegnato = L.polyline(TEVERE, { className: "base-fiume", interactive: false }).addTo(m);
@@ -916,7 +920,7 @@
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";
       document.head.appendChild(l);
     }
-    return { aggiorna, vai, posizione, mostra, anticipa, legendaColori, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
+    return { aggiorna, vai, posizione, mostra, anticipa, modoCentro, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
   })();
 
   // ---------- Avvisi ----------
@@ -1757,7 +1761,7 @@
   // Mappa al centro: segue l'accesso (all'apertura e ogni volta che conto.js dice se chi guarda è entrato)
   function segnaCentro() {
     document.body.classList.toggle("centro", alCentro());
-    if (alCentro()) mappa.legendaColori();
+    if (alCentro()) mappa.modoCentro();
   }
   segnaCentro();
   aggiorna();
