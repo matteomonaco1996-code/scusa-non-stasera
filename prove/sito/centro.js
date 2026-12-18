@@ -1,7 +1,8 @@
 // Mappa al centro (dal 18 dicembre 2026, config.js → mappaCentro: true; qui le prove di base la vedono come "prova",
 // cioè solo con ?mappa=prova, e le ultime due parti la provano con la configurazione vera).
 // Per chi è entrato: dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si sceglie dalla tendina FILTRI,
-// lo sfondo è solo il disegno di Roma, senza «Nomi vie» né CARTO. Per gli ospiti tutto come prima, con la mappa chiusa.
+// lo sfondo è una mappa vera (OpenFreeMap con MapLibre; qui finta giù, quindi si vede il disegno di Roma di riserva),
+// senza «Nomi vie» né CARTO. Per gli ospiti tutto come prima, con la mappa chiusa e senza MapLibre.
 //   node centro.js <cartella foto> [indirizzo]
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], BASE = (process.argv[3] || 'http://localhost:8765/').replace(/index\.html$/, '');
@@ -17,11 +18,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
     global.SNS_CONTO_VERO = false; global.SNS_CENTRO_VERO = false;
     await ctx.addInitScript((ricordato) => { try { localStorage.setItem('sns-termini', '1.3'); if (ricordato) localStorage.setItem('sns-sfondo-mappa', 'si'); } catch (e) {} }, cartoRicordato);
-    const chieste = { carto: 0, roma: 0 };
+    const chieste = { carto: 0, roma: 0, ofm: 0, maplibre: 0 };
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return carto === 'finto' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort(); });
+    await ctx.route(/tiles\.openfreemap\.org/, (r) => { chieste.ofm++; return r.abort(); });   // la prova non esce mai verso OpenFreeMap
     const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(String(e).slice(0, 160))); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 204/.test(m.text())) err.push(m.text().slice(0, 160)); });
-    p.on('request', (r) => { if (/mappa\/roma\.js/.test(r.url())) chieste.roma++; });
+    p.on('request', (r) => { if (/mappa\/roma\.js/.test(r.url())) chieste.roma++; if (/maplibre-gl-csp\.js/.test(r.url())) chieste.maplibre++; });
     await p.goto(url); await p.waitForTimeout(900);
     return { ctx, p, err, chieste };
   };
@@ -53,7 +55,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.locator('#livelli [data-livello="Trastevere"]').first().click(); await p.waitForTimeout(900);
   s = await stato(p);
   dico('dopo il quartiere si arriva sulla mappa, a tutto schermo, con i posti (' + s.puntini + ')', s.vista === 'mappa' && s.puntini > 10 && s.mappaSu >= 0 && s.mappaSu < 200 && s.mappaAlta > s.alto * 0.6, s);
-  dico('lo sfondo è il disegno di Roma, come prima, e CARTO non viene chiamato', chieste.carto === 0 && chieste.roma === 1 && await p.evaluate(() => document.querySelectorAll('#mappa canvas').length > 0), { chieste });
+  const riserva = await p.evaluate(() => document.querySelector('#mappa').classList.contains('riserva'));
+  dico('la mappa vera si chiede a OpenFreeMap (con MapLibre del sito); se non arriva c’è il disegno di Roma; CARTO mai', chieste.maplibre === 1 && chieste.ofm > 0 && riserva && chieste.roma === 1 && chieste.carto === 0 && await p.evaluate(() => document.querySelectorAll('#mappa canvas').length > 0), { chieste, riserva });
   dico('i posti vicini sono raggruppati (' + s.gruppi + ' gruppi, ' + s.segni + ' segni per ' + s.puntini + ' posti) e nessun quadratino ne copre un altro', s.gruppi > 0 && s.segni < s.puntini && s.sovrapposti === 0, s);
   dico('c’è la legenda dei colori, chiusa', s.legenda && await p.evaluate(() => !document.querySelector('#mappa .legenda').open), s.legenda);
   const zPrima = await p.evaluate(() => document.querySelector('#mappa .leaflet-tile-pane') && true);
@@ -130,7 +133,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(1200);
   s = await stato(p);
   const spegni = await p.evaluate(() => !document.querySelector('#spegni-mappa').hidden);
-  dico('chi aveva acceso «Nomi vie»: niente CARTO, niente pulsanti, il disegno di Roma', chieste.carto === 0 && chieste.roma === 1 && !s.bottoneCarto && !spegni, { chieste, bottone: s.bottoneCarto, spegni });
+  dico('chi aveva acceso «Nomi vie»: niente CARTO, niente pulsanti', chieste.carto === 0 && !s.bottoneCarto && !spegni, { chieste, bottone: s.bottoneCarto, spegni });
   dico('«Nomi vie» ricordato: nessun errore', err.length === 0, err);
   await ctx.close();
 
@@ -168,7 +171,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ({ ctx, p, err, chieste } = await apri({ url: BASE, centroVero: true }));
   await p.click('#m-start'); await p.waitForTimeout(1500);
   s = await stato(p);
-  dico('config.js vera, indirizzo normale: «Vicino a me» porta sulla mappa, senza «Nomi vie»', s.centro && s.vista === 'mappa' && s.puntini > 10 && !s.bottoneCarto && chieste.carto === 0, { s, chieste });
+  dico('config.js vera, indirizzo normale: «Vicino a me» porta sulla mappa, senza «Nomi vie»', s.centro && s.vista === 'mappa' && s.puntini > 10 && !s.bottoneCarto && chieste.carto === 0 && chieste.maplibre === 1, { s, chieste });
   dico('config.js vera: nessun errore', err.length === 0, err);
   await ctx.close();
 
@@ -176,7 +179,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   ({ ctx, p, err, chieste } = await apri({ url: BASE, vero: true, centroVero: true }));
   await p.waitForTimeout(800);
   s = await stato(p);
-  dico('ospite: tutto come prima, mappa chiusa e nessuna richiesta a CARTO', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && !s.legenda, { s, chieste });
+  dico('ospite: tutto come prima, mappa chiusa, niente MapLibre e nessuna richiesta a CARTO o OpenFreeMap', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && chieste.ofm === 0 && chieste.maplibre === 0 && !s.legenda, { s, chieste });
   await ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;

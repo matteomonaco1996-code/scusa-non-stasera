@@ -746,7 +746,11 @@
     };
     m.on("zoomend", mostraVie);
     let caricando = false;
+    // Con la mappa al centro lo sfondo è una mappa vera, con le vie, ovunque (OpenFreeMap, disegnata nel browser con
+    // MapLibre e i colori del sito): il disegno di Roma (e il suo file) serve solo di riserva, se quella non arriva.
+    let riserva = false;
     function caricaBase() {
+      if (alCentro() && !riserva) return;
       if (window.SNS_MAPPA && window.SNS_MAPPA.roma) return disegnaBase();
       if (caricando) return;
       caricando = true;
@@ -776,12 +780,35 @@
     }
     gate.addEventListener("click", (e) => { if (e.target.closest("[data-sfondo]")) accendi(true); });
     $("#spegni-mappa").addEventListener("click", spegni);
-    // Mappa al centro: lo sfondo è solo il disegno di Roma, senza «Nomi vie» né CARTO (anche per chi l'aveva acceso:
-    // la scelta resta ricordata, vale se la mappa al centro si spegne); in più la legenda dei colori
+    // Mappa al centro: la mappa vera sempre accesa, in tutta Italia, senza pulsanti. MapLibre (1,4 MB, ospitato sul
+    // sito) si scarica solo qui, per chi è entrato: chi non lo è ha la mappa chiusa e non lo scarica mai.
+    let vettori = null;
+    function aRiserva() { if (riserva) return; riserva = true; el.classList.add("riserva"); if (!nascosta()) caricaBase(); }
+    function carica(src) { return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+    async function mappaVera() {
+      if (vettori) return;
+      vettori = true;
+      try {
+        if (!document.querySelector('link[href="vendor/maplibre/maplibre-gl.css"]')) {
+          const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/maplibre/maplibre-gl.css"; document.head.appendChild(css);
+        }
+        if (!window.maplibregl) await carica("vendor/maplibre/maplibre-gl-csp.js");
+        if (!window.maplibregl || !window.maplibregl.setWorkerUrl) throw new Error("MapLibre non caricato");
+        window.maplibregl.setWorkerUrl("vendor/maplibre/maplibre-gl-csp-worker.js");   // il worker è un file del sito: la CSP non deve aprire blob:
+        if (!L.maplibreGL) await carica("vendor/maplibre/leaflet-maplibre-gl.js");
+        vettori = L.maplibreGL({ style: "mappa/stile.json", interactive: false }).addTo(m);
+        let pezzi = 0;
+        const gl = vettori.getMaplibreMap();
+        gl.on("error", (e) => { console.warn("Mappa vera:", e && e.error && e.error.message); if (!pezzi) aRiserva(); });
+        gl.on("data", (e) => { if (e.dataType === "source" && e.isSourceLoaded) pezzi++; });
+        gl.on("webglcontextlost", aRiserva);
+      } catch (e) { console.warn("Mappa vera non disponibile, uso il disegno di Roma:", e && e.message); aRiserva(); }
+    }
     let legenda = null;
     function modoCentro() {
       gate.remove(); $("#spegni-mappa").hidden = true;
       if (tiles) { m.removeLayer(tiles); tiles = null; }
+      mappaVera();
       if (legenda) return;
       // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
       legenda = L.control({ position: "topleft" });
@@ -796,7 +823,7 @@
       };
       legenda.addTo(m);
     }
-    if (alCentro()) { /* mappa al centro: niente «Nomi vie», lo sfondo è il disegno di Roma */ }
+    if (alCentro()) { /* mappa al centro: lo sfondo lo accende modoCentro, senza pulsante */ }
     else if (memoria.get("sns-sfondo-mappa") === "si") accendi(false); else el.appendChild(gate);
 
     // Finché la mappa vera non è caricata: Tevere disegnato. Sempre: nomi dei quartieri.
@@ -914,7 +941,7 @@
     let anticipata = false;
     function anticipa() {
       const rete = navigator.connection || {};
-      if (ospite() || anticipata || caricando || (window.SNS_MAPPA && window.SNS_MAPPA.roma) || rete.saveData || /2g/.test(rete.effectiveType || "")) return;
+      if (ospite() || alCentro() || anticipata || caricando || (window.SNS_MAPPA && window.SNS_MAPPA.roma) || rete.saveData || /2g/.test(rete.effectiveType || "")) return;
       anticipata = true;
       const l = document.createElement("link");
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";

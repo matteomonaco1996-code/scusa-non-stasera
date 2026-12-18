@@ -806,6 +806,8 @@ body.centro #dlg-filtri { margin: 8px auto auto; max-height: min(78dvh, calc(100
   font: 400 16px/22px var(--f-title); text-align: center; }
 .pin.gruppo.con-nota { box-shadow: 0 0 0 2px var(--oro), 0 0 0 4px #250E10; }
 .zoom-lontano .pin.gruppo { width: auto; height: 20px; font-size: 15px; line-height: 20px; }
+/* Mappa al centro: la mappa vera (OpenFreeMap) ha già il suo Tevere; quello disegnato solo se la mappa vera non arriva */
+body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 /* La scheda dentro il fumetto del puntino: la stessa dell'elenco, un po' più compatta */
 .fumetto-scheda .leaflet-popup-content { margin: 8px 12px 10px; max-height: calc(100dvh - 230px); overflow-y: auto; overscroll-behavior: contain; }   /* sui telefoni bassi la scheda scorre dentro il fumetto */
 .fumetto-scheda .card.in-pin { padding: 0; background: none; gap: 6px; }

@@ -48,5 +48,5 @@ window.SNS_CONFIG = {
   mappaCentro: true,
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
-  versionePrivacy: "1.7",
+  versionePrivacy: "1.8",
 };

@@ -10,10 +10,12 @@
 **Privacy by design**
 - Senza account il sito non raccoglie nulla: niente analytics, niente cookie di terze parti, niente banner.
 - Caratteri e librerie ospitati sul sito: nessuna chiamata a Google Fonts o CDN all’apertura.
-- Sfondo della mappa (CARTO) spento finché l’utente non lo accende; scelta ricordata e revocabile.
-  Con la mappa al centro (dal 18 dicembre 2026 per chi è entrato, `mappaCentro` in `config.js`) il pulsante «Nomi vie»
-  non c'è e CARTO non viene mai chiamato; chi non è entrato ha la mappa chiusa. La riga su CARTO in `privacy.html`
-  («solo se premi…») resta vera; se un giorno CARTO sparisce del tutto, si può togliere alla prossima revisione.
+- Mappa (dal 18 dicembre 2026, privacy 1.8): per chi è entrato, con la mappa al centro (`mappaCentro` in `config.js`),
+  i pezzi di mappa arrivano da OpenFreeMap (IP e zona guardata vanno a loro; nessuna chiave, nessun cookie secondo il
+  loro README; servizio gratuito «così com'è», senza garanzie). MapLibre è ospitato in `vendor/maplibre` e si scarica
+  solo allora. Chi non è entrato ha la mappa chiusa e non contatta OpenFreeMap. CARTO non si usa più: dal 25 settembre
+  2026 senza chiave mostra solo «API KEY REQUIRED». Se `mappaCentro` torna false, il vecchio pulsante «Nomi vie · CARTO»
+  ricompare ma non funziona senza chiave: va tolto o va messa una chiave, e la privacy va riscritta.
 - Posizione GPS: usata nel browser; inviata al server solo al check-in, confrontata e scartata.
   Nel database restano solo posto + giorno (`visite.giorno`, nessuna ora, nessuna coordinata).
 - Registrazione minima: email (solo login), nickname, conferma 14+ anni, versioni dei documenti accettati.
