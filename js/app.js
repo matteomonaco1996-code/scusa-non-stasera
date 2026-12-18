@@ -708,7 +708,7 @@
   // ---------- Mappa: i punti sempre, lo sfondo solo su richiesta ----------
   const mappa = (() => {
     const el = $("#mappa");
-    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, sfondoSempre() {} }; }
+    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, legendaColori() {} }; }
     const nascostaSubito = () => el.offsetParent === null || !el.clientWidth;
     const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([41.9, 12.49], 12);
     L.control.zoom({ position: "bottomleft" }).addTo(m);   // in basso: in alto si aprono i fumetti dei posti
@@ -745,11 +745,7 @@
     };
     m.on("zoomend", mostraVie);
     let caricando = false;
-    // Con la mappa al centro lo sfondo è quello di CARTO: il disegno di Roma (e il suo file) serve solo di riserva,
-    // se le immagini di CARTO non arrivano.
-    let riserva = false;
     function caricaBase() {
-      if (alCentro() && !riserva) return;
       if (window.SNS_MAPPA && window.SNS_MAPPA.roma) return disegnaBase();
       if (caricando) return;
       caricando = true;
@@ -767,7 +763,6 @@
         attribution: '© <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
         subdomains: "abcd", maxZoom: 20, referrerPolicy: "no-referrer",
       }).addTo(m);
-      tiles.on("tileerror", () => { if (riserva) return; riserva = true; el.classList.add("riserva"); if (!nascosta()) caricaBase(); });
       gate.remove();
       if (ricorda) memoria.set("sns-sfondo-mappa", "si");
       $("#spegni-mappa").hidden = false;
@@ -780,10 +775,9 @@
     }
     gate.addEventListener("click", (e) => { if (e.target.closest("[data-sfondo]")) accendi(true); });
     $("#spegni-mappa").addEventListener("click", spegni);
-    // Mappa al centro: lo sfondo di CARTO sempre acceso, senza pulsante per accenderlo o spegnerlo
+    // Mappa al centro: lo sfondo resta il disegno di Roma (CARTO solo con «Nomi vie», come prima); in più la legenda
     let legenda = null;
-    function sfondoSempre() {
-      accendi(false); $("#spegni-mappa").hidden = true;
+    function legendaColori() {
       if (legenda) return;
       // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
       legenda = L.control({ position: "topleft" });
@@ -915,13 +909,13 @@
     let anticipata = false;
     function anticipa() {
       const rete = navigator.connection || {};
-      if (ospite() || alCentro() || anticipata || caricando || (window.SNS_MAPPA && window.SNS_MAPPA.roma) || rete.saveData || /2g/.test(rete.effectiveType || "")) return;
+      if (ospite() || anticipata || caricando || (window.SNS_MAPPA && window.SNS_MAPPA.roma) || rete.saveData || /2g/.test(rete.effectiveType || "")) return;
       anticipata = true;
       const l = document.createElement("link");
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";
       document.head.appendChild(l);
     }
-    return { aggiorna, vai, posizione, mostra, anticipa, sfondoSempre, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
+    return { aggiorna, vai, posizione, mostra, anticipa, legendaColori, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
   })();
 
   // ---------- Avvisi ----------
@@ -1762,7 +1756,7 @@
   // Mappa al centro: segue l'accesso (all'apertura e ogni volta che conto.js dice se chi guarda è entrato)
   function segnaCentro() {
     document.body.classList.toggle("centro", alCentro());
-    if (alCentro()) mappa.sfondoSempre();
+    if (alCentro()) mappa.legendaColori();
   }
   segnaCentro();
   aggiorna();

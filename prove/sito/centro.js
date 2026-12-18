@@ -1,6 +1,6 @@
 // Mappa al centro (in prova dal 18 dicembre 2026: config.js → mappaCentro: "prova", si vede solo con ?mappa=prova).
 // Per chi è entrato: dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si sceglie dalla tendina FILTRI,
-// lo sfondo è quello di CARTO (il disegno di Roma solo di riserva). Per gli ospiti, e senza ?mappa=prova, tutto come prima.
+// lo sfondo resta il disegno di Roma (CARTO solo con «Nomi vie», come prima). Per gli ospiti, e senza ?mappa=prova, tutto come prima.
 //   node centro.js <cartella foto> [indirizzo]
 const { chromium, devices } = require('playwright');
 const out = process.argv[2], BASE = (process.argv[3] || 'http://localhost:8765/').replace(/index\.html$/, '');
@@ -31,7 +31,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     let sovrapposti = 0; for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) if (Math.abs(c[i][0] - c[j][0]) < 14 && Math.abs(c[i][1] - c[j][1]) < 14) sovrapposti++;
     return { centro: document.body.classList.contains('centro'), vista: document.querySelector('.main').dataset.view, pw: !!document.querySelector('#sez-pw').offsetParent,
       puntini: pins.length - gr.length + gr.reduce((t, e) => t + Number(e.textContent), 0), gruppi: gr.length, segni: pins.length, sovrapposti, legenda: !!document.querySelector('#mappa .legenda'), mappaSu: Math.round(r.top), mappaAlta: Math.round(r.height), alto: innerHeight, largo: innerWidth,
-      bottoneCarto: !!document.querySelector('#mappa [data-sfondo]'), riserva: m.classList.contains('riserva'), filtri: d.open, tendina: [Math.round(dr.top), Math.round(dr.bottom)], freccia,
+      bottoneCarto: !!document.querySelector('#mappa [data-sfondo]'), filtri: d.open, tendina: [Math.round(dr.top), Math.round(dr.bottom)], freccia,
       lista: Math.round(document.querySelector('.list-col').getBoundingClientRect().width), colonnaMappa: Math.round(document.querySelector('.map-col').getBoundingClientRect().width) };
   });
   const zona = async (p, mondo, livello) => {
@@ -43,7 +43,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 1) Telefono, con ?mappa=prova: scelgo la zona e arrivo sulla mappa
   let { ctx, p, err, chieste } = await apri();
   let s = await stato(p);
-  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, niente pulsante «Nomi vie»', s.centro && !s.pw && /▼/.test(s.freccia) && !s.bottoneCarto, s);
+  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, pulsante «Nomi vie» come prima', s.centro && !s.pw && /▼/.test(s.freccia) && s.bottoneCarto, s);
   await p.click('#m-livelli'); await p.waitForTimeout(400);
   await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(600);
   const dopoMondo = await p.evaluate(() => { const r = document.querySelector('#livelli').getBoundingClientRect(); return { quartieriSu: Math.round(r.top), alto: innerHeight }; });
@@ -51,7 +51,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.locator('#livelli [data-livello="Trastevere"]').first().click(); await p.waitForTimeout(900);
   s = await stato(p);
   dico('dopo il quartiere si arriva sulla mappa, a tutto schermo, con i posti (' + s.puntini + ')', s.vista === 'mappa' && s.puntini > 10 && s.mappaSu >= 0 && s.mappaSu < 200 && s.mappaAlta > s.alto * 0.6, s);
-  dico('lo sfondo è quello di CARTO e il disegno di Roma non si scarica', chieste.carto > 0 && chieste.roma === 0 && !s.riserva, { chieste, riserva: s.riserva });
+  dico('lo sfondo è il disegno di Roma, come prima, e CARTO non viene chiamato', chieste.carto === 0 && chieste.roma === 1 && await p.evaluate(() => document.querySelectorAll('#mappa canvas').length > 0), { chieste });
   dico('i posti vicini sono raggruppati (' + s.gruppi + ' gruppi, ' + s.segni + ' segni per ' + s.puntini + ' posti) e nessun quadratino ne copre un altro', s.gruppi > 0 && s.segni < s.puntini && s.sovrapposti === 0, s);
   dico('c’è la legenda dei colori, chiusa', s.legenda && await p.evaluate(() => !document.querySelector('#mappa .legenda').open), s.legenda);
   const zPrima = await p.evaluate(() => document.querySelector('#mappa .leaflet-tile-pane') && true);
@@ -118,19 +118,18 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const primo = f.nome;
   await p.click('.leaflet-popup [data-sf="1"]').catch(() => {}); await p.waitForTimeout(300);
   const f2 = await fumetto();
-  dico('due posti nello stesso punto: si vede una scheda alla volta e › passa all’altra', f.sfoglia === '1 di 2' && f2.sfoglia === '2 di 2' && primo !== f2.nome && due.some((x) => x[1] === primo) && due.some((x) => x[1] === f2.nome), { f, f2 });
+  dico('due posti nello stesso punto: si vede una scheda alla volta e ▶ passa all’altra', f.sfoglia === '1 di 2' && f2.sfoglia === '2 di 2' && primo !== f2.nome && due.some((x) => x[1] === primo) && due.some((x) => x[1] === f2.nome), { f, f2 });
   if (out) await p.screenshot({ path: out + '/centro-1c-sfoglia.png' });
   dico('schede sulla mappa: nessun errore', err.length === 0, err);
   await ctx.close();
 
-  // 2) Se CARTO non risponde: il disegno di Roma fa da riserva
-  ({ ctx, p, err, chieste } = await apri({ carto: 'giù' }));
-  await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(1500);
-  s = await stato(p);
-  const disegno = await p.evaluate(() => !!(window.SNS_MAPPA && window.SNS_MAPPA.roma) && document.querySelectorAll('#mappa canvas').length > 0);
-  dico('CARTO giù: si scarica il disegno di Roma e la mappa ha lo sfondo lo stesso', s.riserva && chieste.roma === 1 && disegno, { riserva: s.riserva, roma: chieste.roma, disegno });
-  if (out) await p.screenshot({ path: out + '/centro-3-riserva.png' });
-  dico('CARTO giù: nessun errore oltre alle immagini mancanti', err.length === 0, err);
+  // 2) «Nomi vie»: CARTO arriva solo se lo chiedi, come prima
+  ({ ctx, p, err, chieste } = await apri());
+  await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(1200);
+  const primaCarto = chieste.carto;
+  await p.click('#mappa [data-sfondo]'); await p.waitForTimeout(1200);
+  dico('toccando «Nomi vie» arriva CARTO (prima no)', primaCarto === 0 && chieste.carto > 0, { primaCarto, dopo: chieste.carto });
+  dico('«Nomi vie»: nessun errore', err.length === 0, err);
   await ctx.close();
 
   // 3) Vicino a me, e una città con una zona sola

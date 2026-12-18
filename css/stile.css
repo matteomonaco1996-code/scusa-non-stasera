@@ -799,8 +799,6 @@ dialog.termini { width: min(640px, 100vw); max-width: 100vw; margin: auto auto 0
 body.centro #sez-pw { display: none; }
 body.centro #apri-filtri span::after { content: " ▼"; }   /* il nome per chi legge con la sintesi vocale resta l'aria-label */
 @media (min-width: 961px) { body.centro .main .wrap { grid-template-columns: minmax(300px, .55fr) minmax(0, 1.45fr); } }
-body.centro #mappa .leaflet-tile-pane { filter: sepia(.3) saturate(1.15); }   /* CARTO un po' più caldo, come la carta del sito */
-body.centro #mappa:not(.riserva) .base-fiume { display: none; }   /* il Tevere disegnato serve solo se CARTO non arriva */
 /* La tendina FILTRI scende dall'alto e lascia vedere la mappa che cambia mentre accendi i power-up */
 body.centro #dlg-filtri { margin: 8px auto auto; max-height: min(78dvh, calc(100dvh - 16px)); box-shadow: 0 0 0 4px var(--oro), 0 0 0 9999px rgb(0 0 0 / .25); }
 /* I posti vicini raggruppati: un riquadro crema con il numero (con il bordo d'oro se dentro c'è un posto con LA DRITTA) */
