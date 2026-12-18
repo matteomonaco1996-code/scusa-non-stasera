@@ -39,6 +39,12 @@ window.SNS_CONFIG = {
   // Servono il database (supabaseUrl e supabaseKey qui sopra) e supabase/comitive.sql già eseguito.
   // Resta false finché non lo accendi tu: prima vanno aggiornati privacy e termini (vedi LEGALE_E_SICUREZZA.md).
   comitive: false,
+  // Mappa al centro (dal 18 dicembre 2026, in prova): dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si
+  // sceglie dalla tendina FILTRI e lo sfondo di CARTO è sempre acceso. Solo per chi ha fatto l'accesso.
+  //   mappaCentro: "prova" → solo aprendo il sito con ?mappa=prova in fondo all'indirizzo
+  //   mappaCentro: true    → per tutti (prima aggiorna privacy.html: oggi dice che CARTO si carica solo se lo accendi)
+  //   mappaCentro: false   → come prima
+  mappaCentro: "prova",
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
   versionePrivacy: "1.7",

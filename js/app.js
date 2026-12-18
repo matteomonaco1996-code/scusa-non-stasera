@@ -143,6 +143,13 @@
   // Chi ha già una sessione nel browser parte «dentro»: così il muro non lampeggia mentre conto.js controlla l'accesso.
   let dentro = OSPITI === null || !!memoria.get("sns-sessione");
   const ospite = () => OSPITI !== null && !dentro;
+  // Mappa al centro (in prova dal 18 dicembre 2026). In config.js  mappaCentro: "prova" = solo per chi apre il sito con
+  // ?mappa=prova in fondo all'indirizzo · true = per tutti · false o assente = come prima. Vale solo per chi è entrato:
+  // per gli ospiti la mappa resta chiusa dal muro e il sito è quello di sempre. Con la mappa al centro, dopo «vicino a me»
+  // o la zona si arriva sulla mappa, il power-up si sceglie dalla tendina FILTRI e lo sfondo di CARTO è sempre acceso
+  // (prima di accenderla per tutti va aggiornata privacy.html, che oggi dice: CARTO solo se premi il pulsante).
+  const MAPPA_CENTRO = CFG.mappaCentro === "prova" ? /[?&]mappa=prova(&|$)/.test(location.search) : CFG.mappaCentro === true;
+  const alCentro = () => MAPPA_CENTRO && !ospite();
   function accedi() { if (SNS.accedi) SNS.accedi(); else toast("L’accesso non si è caricato: ricarica la pagina."); }
   if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.";
   // Da dove arriva la visita: solo una categoria tra poche, mai l'indirizzo della pagina di provenienza.
@@ -700,7 +707,7 @@
   // ---------- Mappa: i punti sempre, lo sfondo solo su richiesta ----------
   const mappa = (() => {
     const el = $("#mappa");
-    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {} }; }
+    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, sfondoSempre() {} }; }
     const nascostaSubito = () => el.offsetParent === null || !el.clientWidth;
     const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([41.9, 12.49], 12);
     L.control.zoom({ position: "bottomleft" }).addTo(m);   // in basso: in alto si aprono i fumetti dei posti
@@ -737,7 +744,11 @@
     };
     m.on("zoomend", mostraVie);
     let caricando = false;
+    // Con la mappa al centro lo sfondo è quello di CARTO: il disegno di Roma (e il suo file) serve solo di riserva,
+    // se le immagini di CARTO non arrivano.
+    let riserva = false;
     function caricaBase() {
+      if (alCentro() && !riserva) return;
       if (window.SNS_MAPPA && window.SNS_MAPPA.roma) return disegnaBase();
       if (caricando) return;
       caricando = true;
@@ -755,6 +766,7 @@
         attribution: '© <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
         subdomains: "abcd", maxZoom: 20, referrerPolicy: "no-referrer",
       }).addTo(m);
+      tiles.on("tileerror", () => { if (riserva) return; riserva = true; el.classList.add("riserva"); if (!nascosta()) caricaBase(); });
       gate.remove();
       if (ricorda) memoria.set("sns-sfondo-mappa", "si");
       $("#spegni-mappa").hidden = false;
@@ -767,6 +779,8 @@
     }
     gate.addEventListener("click", (e) => { if (e.target.closest("[data-sfondo]")) accendi(true); });
     $("#spegni-mappa").addEventListener("click", spegni);
+    // Mappa al centro: lo sfondo di CARTO sempre acceso, senza pulsante per accenderlo o spegnerlo
+    function sfondoSempre() { accendi(false); $("#spegni-mappa").hidden = true; }
     if (memoria.get("sns-sfondo-mappa") === "si") accendi(false); else el.appendChild(gate);
 
     // Finché la mappa vera non è caricata: Tevere disegnato. Sempre: nomi dei quartieri.
@@ -842,13 +856,13 @@
     let anticipata = false;
     function anticipa() {
       const rete = navigator.connection || {};
-      if (ospite() || anticipata || caricando || (window.SNS_MAPPA && window.SNS_MAPPA.roma) || rete.saveData || /2g/.test(rete.effectiveType || "")) return;
+      if (ospite() || alCentro() || anticipata || caricando || (window.SNS_MAPPA && window.SNS_MAPPA.roma) || rete.saveData || /2g/.test(rete.effectiveType || "")) return;
       anticipata = true;
       const l = document.createElement("link");
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";
       document.head.appendChild(l);
     }
-    return { aggiorna, vai, posizione, mostra, anticipa, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
+    return { aggiorna, vai, posizione, mostra, anticipa, sfondoSempre, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
   })();
 
   // ---------- Avvisi ----------
@@ -1004,7 +1018,7 @@
     cerco = false; voce.textContent = prima;
     $("#toast").hidden = true;
     if (err) return finestraPosizione(err);
-    versoPosti();
+    versoRisultati();
     percorso.avanza();
   }
   // I tre passi, in ordine: mondo → power-up → livello → posti. A ogni scelta la pagina scende da sola al passo dopo,
@@ -1023,11 +1037,18 @@
   }
   // C'è ancora un livello da scegliere? No se il mondo ne ha uno solo, se è già scelto o se si gioca "vicino a me".
   const livelloDaScegliere = () => !stato.vicino && !stato.livello && (LIVELLI[stato.mondo] || []).length > 0;
+  // Dopo la zona o «vicino a me»: con la mappa al centro i posti si guardano sulla mappa (la lista resta a un tocco)
+  function versoRisultati() {
+    if (alCentro()) impostaVista("mappa", false);
+    versoPosti();
+  }
   function scegliMondo(id) {
     stato.mondo = id; stato.livello = ""; stato.vicino = false; gt.ovunque = false;
     aggiorna();
     if (!(LIVELLI[id] || []).length) contaZona(nomeTutto(id));   // una città con un livello solo: la zona è già scelta
-    scorri($("#sez-pw"));
+    if (!alCentro()) scorri($("#sez-pw"));
+    else if (livelloDaScegliere()) versoLivelli();   // mappa al centro: il power-up si salta, si sceglie dopo da FILTRI
+    else versoRisultati();
     percorso.avanza();
   }
   // Nella pagina: toccare un power-up lo accende e porta avanti (al livello se c'è da sceglierlo, altrimenti ai posti),
@@ -1080,7 +1101,7 @@
   }
   function scegliLivello(lv) {
     if (lv && lv !== stato.livello && !perLivello[lv]) return toast("Qui non ce n’è: scegli un’altra zona o cambia tipo di posto.");
-    stato.livello = lv; stato.vicino = false; aggiorna(); versoPosti(); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.avanza(); if (stato.mondo === "roma") mappa.anticipa();
+    stato.livello = lv; stato.vicino = false; aggiorna(); versoRisultati(); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.avanza(); if (stato.mondo === "roma") mappa.anticipa();
   }
   // Su telefono lista e mappa si alternano e sono alte in modo diverso: senza questo, passando alla mappa
   // dopo aver scorso la lista, la mappa restava quasi tutta fuori schermo. Porta l'inizio subito sotto la barra.
@@ -1088,11 +1109,11 @@
     const bar = $(".bar"), fermo = parseFloat(getComputedStyle(bar).top) || 0;
     scrollBy(0, Math.round($(".main").getBoundingClientRect().top - bar.getBoundingClientRect().height - fermo));
   }
-  function impostaVista(v) {
+  function impostaVista(v, conAllinea = true) {
     const cambia = stato.vista !== v;
     stato.vista = v; $(".main").dataset.view = v;
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === v));
-    if (cambia && mobile()) allinea();
+    if (cambia && mobile() && conAllinea) allinea();
     if (v === "mappa" && !ospite()) mappa.mostra();
   }
   function lampeggia(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
@@ -1466,6 +1487,7 @@
     // «vero» = è entrato davvero, con il suo profilo (non: account spenti o profilo che non si legge)
     accesso(si, vero) {
       dentro = OSPITI === null || !!si;
+      segnaCentro();
       if (vero && muroVisto && !muroEntrato) { muroEntrato = true; conta("muro_entrato"); }
     },
     // conto.js avvisa quando si apre la finestra per entrare, da qualunque tasto ACCEDI: conta se prima si era visto il muro
@@ -1615,6 +1637,12 @@
   $("#filtri-ok").addEventListener("click", () => chiudiFiltri());
   $("#filtri-chiudi").addEventListener("click", () => chiudiFiltri());
   $("#dlg-filtri").addEventListener("cancel", (e) => { e.preventDefault(); chiudiFiltri(); });   // tasto Esc
+  // Con la mappa al centro FILTRI è una tendina sopra la mappa: toccando fuori (la mappa, la barra) si chiude
+  $("#dlg-filtri").addEventListener("click", (e) => {
+    if (!alCentro() || e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) chiudiFiltri();
+  });
   $("#q-f").addEventListener("input", (e) => { $("#q").value = e.target.value; clearTimeout(tCerca); tCerca = setTimeout(() => { if (!$("#dlg-filtri").open) return; stato.q = norm(e.target.value.trim()); aggiorna(); percorso.segna(); }, 160); });
   $("#q-f").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#filtri-ok").click(); } });
   document.addEventListener("click", (e) => { if (e.target.closest("[data-togli-filtri]")) togliFiltri(); });
@@ -1666,6 +1694,12 @@
   $("#fonte").href = META.fonte || "https://www.google.com/maps";
   $("#agg").textContent = META.aggiornato ? fmtGiorno.format(new Date(META.aggiornato + "T12:00:00")) : "";
   document.querySelectorAll("svg[data-ico]").forEach((s) => { s.outerHTML = svg(s.dataset.ico); });
+  // Mappa al centro: segue l'accesso (all'apertura e ogni volta che conto.js dice se chi guarda è entrato)
+  function segnaCentro() {
+    document.body.classList.toggle("centro", alCentro());
+    if (alCentro()) mappa.sfondoSempre();
+  }
+  segnaCentro();
   aggiorna();
   if (COMITIVE) { const sc = document.createElement("script"); sc.src = "js/comitiva.js"; document.body.appendChild(sc); }
   if (!percorso.avvio()) accogli();   // se si riprende da dove si era, niente finestra in mezzo

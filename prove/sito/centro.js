@@ -1,0 +1,122 @@
+// Mappa al centro (in prova dal 18 dicembre 2026: config.js → mappaCentro: "prova", si vede solo con ?mappa=prova).
+// Per chi è entrato: dopo «vicino a me» o la zona si arriva sulla mappa, il power-up si sceglie dalla tendina FILTRI,
+// lo sfondo è quello di CARTO (il disegno di Roma solo di riserva). Per gli ospiti, e senza ?mappa=prova, tutto come prima.
+//   node centro.js <cartella foto> [indirizzo]
+const { chromium, devices } = require('playwright');
+const out = process.argv[2], BASE = (process.argv[3] || 'http://localhost:8765/').replace(/index\.html$/, '');
+let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
+const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
+// Un quadratino PNG trasparente al posto delle immagini di CARTO: la prova non esce mai verso CARTO
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+(async () => {
+  const b = await chromium.launch();
+  const apri = async ({ url = BASE + '?mappa=prova', dispositivo = devices['iPhone 13'], carto = 'finto', vero = false } = {}) => {
+    global.SNS_CONTO_VERO = vero;   // vero: la configurazione così com'è (account accesi, muro per chi non è entrato)
+    const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
+    global.SNS_CONTO_VERO = false;
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    const chieste = { carto: 0, roma: 0 };
+    await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return carto === 'finto' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort(); });
+    const p = await ctx.newPage(); const err = [];
+    p.on('pageerror', (e) => err.push(String(e).slice(0, 160))); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 204/.test(m.text())) err.push(m.text().slice(0, 160)); });
+    p.on('request', (r) => { if (/mappa\/roma\.js/.test(r.url())) chieste.roma++; });
+    await p.goto(url); await p.waitForTimeout(900);
+    return { ctx, p, err, chieste };
+  };
+  const stato = (p) => p.evaluate(() => {
+    const m = document.querySelector('#mappa'), r = m.getBoundingClientRect(), d = document.querySelector('#dlg-filtri'), dr = d.getBoundingClientRect();
+    const freccia = getComputedStyle(document.querySelector('#apri-filtri span'), '::after').content;
+    return { centro: document.body.classList.contains('centro'), vista: document.querySelector('.main').dataset.view, pw: !!document.querySelector('#sez-pw').offsetParent,
+      puntini: document.querySelectorAll('#mappa .pin').length, mappaSu: Math.round(r.top), mappaAlta: Math.round(r.height), alto: innerHeight, largo: innerWidth,
+      bottoneCarto: !!document.querySelector('#mappa [data-sfondo]'), riserva: m.classList.contains('riserva'), filtri: d.open, tendina: [Math.round(dr.top), Math.round(dr.bottom)], freccia,
+      lista: Math.round(document.querySelector('.list-col').getBoundingClientRect().width), colonnaMappa: Math.round(document.querySelector('.map-col').getBoundingClientRect().width) };
+  });
+  const zona = async (p, mondo, livello) => {
+    await p.click('#m-livelli'); await p.waitForTimeout(400);
+    await p.click(`#mondi [data-mondo="${mondo}"]`); await p.waitForTimeout(600);
+    if (livello) { await p.locator(`#livelli [data-livello="${livello}"]`).first().click(); await p.waitForTimeout(900); }
+  };
+
+  // 1) Telefono, con ?mappa=prova: scelgo la zona e arrivo sulla mappa
+  let { ctx, p, err, chieste } = await apri();
+  let s = await stato(p);
+  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, niente pulsante «Nomi vie»', s.centro && !s.pw && /▼/.test(s.freccia) && !s.bottoneCarto, s);
+  await p.click('#m-livelli'); await p.waitForTimeout(400);
+  await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(600);
+  const dopoMondo = await p.evaluate(() => { const r = document.querySelector('#livelli').getBoundingClientRect(); return { quartieriSu: Math.round(r.top), alto: innerHeight }; });
+  dico('dopo il mondo si va all’elenco dei quartieri (il power-up si salta)', dopoMondo.quartieriSu < dopoMondo.alto && dopoMondo.quartieriSu > -200, dopoMondo);
+  await p.locator('#livelli [data-livello="Trastevere"]').first().click(); await p.waitForTimeout(900);
+  s = await stato(p);
+  dico('dopo il quartiere si arriva sulla mappa, a tutto schermo, con i posti (' + s.puntini + ')', s.vista === 'mappa' && s.puntini > 10 && s.mappaSu >= 0 && s.mappaSu < 200 && s.mappaAlta > s.alto * 0.6, s);
+  dico('lo sfondo è quello di CARTO e il disegno di Roma non si scarica', chieste.carto > 0 && chieste.roma === 0 && !s.riserva, { chieste, riserva: s.riserva });
+  if (out) await p.screenshot({ path: out + '/centro-1-mappa.png' });
+  // La tendina FILTRI
+  await p.click('#apri-filtri'); await p.waitForTimeout(400);
+  s = await stato(p);
+  dico('FILTRI apre la tendina in alto, e sotto si vede ancora la mappa', s.filtri && s.tendina[0] <= 16 && s.tendina[1] < s.alto - 40, s.tendina.concat(s.alto));
+  const prima = s.puntini;
+  await p.click('#filtri-pw [data-voglia="vino"]'); await p.waitForTimeout(400);
+  s = await stato(p);
+  dico('accendendo «Un calice» i puntini cambiano subito e la tendina resta aperta', s.filtri && s.puntini > 0 && s.puntini < prima, { prima, dopo: s.puntini, aperta: s.filtri });
+  if (out) await p.screenshot({ path: out + '/centro-2-tendina.png' });
+  const fuori = Math.round((s.tendina[1] + s.alto) / 2);
+  await p.mouse.click(Math.round(s.largo / 2), fuori); await p.waitForTimeout(400);
+  const chiusa = await stato(p);
+  dico('toccando la mappa sotto la tendina si chiude, e il filtro resta', !chiusa.filtri && chiusa.vista === 'mappa' && chiusa.puntini === s.puntini, chiusa);
+  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(400);
+  const lista = await stato(p);
+  await p.goBack(); await p.waitForTimeout(600);
+  const indietro = await stato(p);
+  dico('la lista resta a un tocco, e INDIETRO riporta alla mappa', lista.vista === 'lista' && indietro.vista === 'mappa', { lista: lista.vista, indietro: indietro.vista });
+  dico('nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  // 2) Se CARTO non risponde: il disegno di Roma fa da riserva
+  ({ ctx, p, err, chieste } = await apri({ carto: 'giù' }));
+  await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(1500);
+  s = await stato(p);
+  const disegno = await p.evaluate(() => !!(window.SNS_MAPPA && window.SNS_MAPPA.roma) && document.querySelectorAll('#mappa canvas').length > 0);
+  dico('CARTO giù: si scarica il disegno di Roma e la mappa ha lo sfondo lo stesso', s.riserva && chieste.roma === 1 && disegno, { riserva: s.riserva, roma: chieste.roma, disegno });
+  if (out) await p.screenshot({ path: out + '/centro-3-riserva.png' });
+  dico('CARTO giù: nessun errore oltre alle immagini mancanti', err.length === 0, err);
+  await ctx.close();
+
+  // 3) Vicino a me, e una città con una zona sola
+  ({ ctx, p, err } = await apri());
+  await p.click('#m-start'); await p.waitForTimeout(1500);
+  s = await stato(p);
+  dico('«Vicino a me» porta sulla mappa', s.vista === 'mappa' && s.puntini > 10 && s.mappaSu < 200, s);
+  await ctx.close();
+  ({ ctx, p, err } = await apri());
+  await zona(p, 'firenze');
+  s = await stato(p);
+  dico('Firenze (una zona sola): dal mondo dritti sulla mappa', s.vista === 'mappa' && s.puntini > 10 && s.mappaSu < 200, s);
+  dico('nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  // 4) Computer: la mappa è la parte grande dello schermo
+  ({ ctx, p, err } = await apri({ dispositivo: { viewport: { width: 1366, height: 820 } } }));
+  await zona(p, 'roma', 'Monti');
+  s = await stato(p);
+  dico('computer: la mappa è larga più del doppio della lista', s.colonnaMappa > 2 * s.lista && s.puntini > 3, { mappa: s.colonnaMappa, lista: s.lista });
+  if (out) await p.screenshot({ path: out + '/centro-4-computer.png' });
+  await ctx.close();
+
+  // 5) Senza ?mappa=prova: il sito di sempre
+  ({ ctx, p, err, chieste } = await apri({ url: BASE }));
+  s = await stato(p);
+  await p.click('#m-livelli'); await p.waitForTimeout(400);
+  await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(600);
+  const pw = await p.evaluate(() => { const r = document.querySelector('#sez-pw').getBoundingClientRect(); return { su: Math.round(r.top), alto: innerHeight }; });
+  dico('senza ?mappa=prova: niente mappa al centro, pulsante «Nomi vie», dopo il mondo il power-up, nessuna richiesta a CARTO', !s.centro && s.bottoneCarto && !/▼/.test(s.freccia) && pw.su < pw.alto && pw.su > -200 && chieste.carto === 0, { s, pw, chieste });
+  await ctx.close();
+
+  // 6) Con ?mappa=prova ma senza accesso (configurazione vera: muro per chi non è entrato): il sito di sempre
+  ({ ctx, p, err, chieste } = await apri({ vero: true }));
+  await p.waitForTimeout(800);
+  s = await stato(p);
+  dico('ospite con ?mappa=prova: tutto come prima, mappa chiusa e nessuna richiesta a CARTO', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0, { s, chieste });
+  await ctx.close();
+
+  await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;
+})();

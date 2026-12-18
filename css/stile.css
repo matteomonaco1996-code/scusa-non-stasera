@@ -793,3 +793,15 @@ dialog.termini { width: min(640px, 100vw); max-width: 100vw; margin: auto auto 0
 .zoom-lontano .base-quartiere { display: none; }
 .zoom-lontano .pin { width: 7px; height: 7px; }
 .zoom-lontano .pin.nota, .zoom-lontano .pin.visto { width: 9px; height: 9px; }
+
+/* ---------- Mappa al centro (in prova: mappaCentro in config.js, solo per chi è entrato) ----------
+   Dopo la zona si arriva sulla mappa; il power-up si sceglie dalla tendina FILTRI; lo sfondo è quello di CARTO. */
+body.centro #sez-pw { display: none; }
+body.centro #apri-filtri span::after { content: " ▼"; }   /* il nome per chi legge con la sintesi vocale resta l'aria-label */
+@media (min-width: 961px) { body.centro .main .wrap { grid-template-columns: minmax(300px, .55fr) minmax(0, 1.45fr); } }
+body.centro #mappa .leaflet-tile-pane { filter: sepia(.3) saturate(1.15); }   /* CARTO un po' più caldo, come la carta del sito */
+body.centro #mappa:not(.riserva) .base-fiume { display: none; }   /* il Tevere disegnato serve solo se CARTO non arriva */
+/* La tendina FILTRI scende dall'alto e lascia vedere la mappa che cambia mentre accendi i power-up */
+body.centro #dlg-filtri { margin: 8px auto auto; max-height: min(78dvh, calc(100dvh - 16px)); box-shadow: 0 0 0 4px var(--oro), 0 0 0 9999px rgb(0 0 0 / .25); }
+@media (prefers-reduced-motion: no-preference) { body.centro #dlg-filtri[open] { animation: tendina .2s steps(4) both; } }
+@keyframes tendina { from { transform: translateY(-28px); opacity: 0; } }
