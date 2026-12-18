@@ -803,16 +803,6 @@ body.centro #mappa .leaflet-tile-pane { filter: sepia(.3) saturate(1.15); }   /*
 body.centro #mappa:not(.riserva) .base-fiume { display: none; }   /* il Tevere disegnato serve solo se CARTO non arriva */
 /* La tendina FILTRI scende dall'alto e lascia vedere la mappa che cambia mentre accendi i power-up */
 body.centro #dlg-filtri { margin: 8px auto auto; max-height: min(78dvh, calc(100dvh - 16px)); box-shadow: 0 0 0 4px var(--oro), 0 0 0 9999px rgb(0 0 0 / .25); }
-/* Tendina corta: i power-up su due righe che scorrono di lato, così sotto resta la mappa */
-body.centro #dlg-filtri .testa { padding: 8px 14px; }
-body.centro #dlg-filtri .testa h2 { font-size: 24px; }
-body.centro #dlg-filtri .corpo { gap: 10px; padding: 10px 14px 0; }
-body.centro #dlg-filtri .fil-nota { font-size: 14px; }
-body.centro #dlg-filtri .powerups { grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: max-content;
-  overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 2px 8px; scrollbar-width: thin; }
-body.centro #dlg-filtri .pw { min-height: 40px; padding: 5px 10px; font-size: 17px; }
-body.centro #dlg-filtri .pw[data-voglia=""] { grid-column: auto; }
-body.centro #dlg-filtri .piede { padding: 8px 0 12px; }
 /* I posti vicini raggruppati: un riquadro crema con il numero (con il bordo d'oro se dentro c'è un posto con LA DRITTA) */
 .pin.gruppo { width: auto; height: 22px; min-width: 22px; padding: 0 5px; background: #FFF8E8; color: #250E10; box-shadow: 0 0 0 2px #250E10;
   font: 400 16px/22px var(--f-title); text-align: center; }

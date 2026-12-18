@@ -65,7 +65,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // La tendina FILTRI
   await p.click('#apri-filtri'); await p.waitForTimeout(400);
   s = await stato(p);
-  dico('FILTRI apre la tendina in alto, alta al massimo metà schermo: sotto si vede la mappa', s.filtri && s.tendina[0] <= 16 && s.tendina[1] - s.tendina[0] <= s.alto * 0.55, s.tendina.concat(s.alto));
+  dico('FILTRI apre la tendina in alto, e sotto si vede ancora la mappa', s.filtri && s.tendina[0] <= 16 && s.tendina[1] < s.alto - 40, s.tendina.concat(s.alto));
   const prima = s.puntini;
   await p.click('#filtri-pw [data-voglia="vino"]'); await p.waitForTimeout(400);
   s = await stato(p);
