@@ -540,6 +540,7 @@
     : x.dr ? `<div class="say breve"><b>IN BREVE</b>${esc(x.dr)}</div>` : "") + canzone(x);
   // pin: la stessa scheda dentro il fumetto del puntino (mappa al centro): senza id, e il nome non rimanda alla mappa
   function scheda(x, pin) {
+    pin = pin === true;   // l'elenco la chiama con .map(scheda), che passa anche la posizione: conta solo un true esplicito
     const extra = SNS.extraScheda ? SNS.extraScheda(x) : "";
     return `<article class="card${pin ? " in-pin" : " px"}"${pin ? "" : ` id="p${x.i}"`}>
       <div class="card-top">
