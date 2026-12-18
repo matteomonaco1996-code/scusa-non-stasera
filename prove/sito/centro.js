@@ -83,6 +83,46 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   dico('nessun errore', err.length === 0, err);
   await ctx.close();
 
+  // 1b) Si tocca un puntino: la scheda si apre lì, sulla mappa, e non si passa dall'elenco
+  ({ ctx, p, err } = await apri());
+  await zona(p, 'roma', 'Pantheon'); await p.waitForTimeout(1200);
+  const fumetto = () => p.evaluate(() => {
+    const f = document.querySelector('#mappa .leaflet-popup'), r = f && f.getBoundingClientRect(), mr = document.querySelector('#mappa').getBoundingClientRect();
+    return { aperto: !!f, scheda: !!(f && f.querySelector('.card.in-pin')), nome: f && f.querySelector('.card h4') ? f.querySelector('.card h4').textContent.trim() : '',
+      vai: !!(f && f.querySelector('.acts a.vai')), sfoglia: f && f.querySelector('.sfoglia span') ? f.querySelector('.sfoglia span').textContent : '',
+      dentro: !!r && r.top >= mr.top - 1 && r.bottom <= mr.bottom + 1 && r.left >= mr.left - 1 && r.right <= mr.right + 1,
+      vista: document.querySelector('.main').dataset.view, doppi: document.querySelectorAll('.leaflet-popup [id^="p"]').length };
+  });
+  const solo = p.locator('#mappa .leaflet-marker-pane .pin-area:has(.pin:not(.gruppo):not(.io))');
+  const n1 = await solo.count();
+  if (n1) await solo.nth(Math.floor(n1 / 2)).click();
+  await p.waitForTimeout(700);
+  let f = await fumetto();
+  dico('toccando un puntino si apre la sua scheda lì sopra (' + f.nome + '), intera dentro la mappa, e si resta sulla mappa', n1 > 0 && f.scheda && f.nome && f.vai && f.dentro && f.vista === 'mappa' && f.doppi === 0, f);
+  if (out) await p.screenshot({ path: out + '/centro-1b-scheda.png' });
+  // Dal gettone, dalla bolla o dal profilo: la scheda si apre sul puntino, non nell'elenco
+  const due = await p.evaluate(() => window.RISTOMAT.filter((x) => /^RETRO/.test(x.n)).map((x) => [x.id, x.n]));
+  await p.evaluate((id) => window.SNS.mostraScheda(id), due[0] && due[0][0]); await p.waitForTimeout(700);
+  f = await fumetto();
+  dico('«apri la scheda» da fuori la mappa la apre sul puntino', due.length === 2 && f.scheda && f.nome === due[0][1] && f.vista === 'mappa', { due, f });
+  // Due posti nello stesso punto: si sfogliano con ◀ ▶
+  await p.locator('#mappa .leaflet-popup-close-button').click(); await p.waitForTimeout(300);
+  for (let k = 0; k < 3 && !(await fumetto()).sfoglia; k++) {
+    const c = await p.evaluate(() => { const mr = document.querySelector('#mappa').getBoundingClientRect(), cx = mr.left + mr.width / 2, cy = mr.top + mr.height / 2;
+      let best = null, d = 1e9; document.querySelectorAll('#mappa .pin.gruppo').forEach((e) => { const q = e.getBoundingClientRect(), dd = Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy); if (dd < d) { d = dd; best = [q.left + q.width / 2, q.top + q.height / 2]; } });
+      return best; });
+    if (!c) break;
+    await p.mouse.click(c[0], c[1]); await p.waitForTimeout(900);
+  }
+  f = await fumetto();
+  const primo = f.nome;
+  await p.click('.leaflet-popup [data-sf="1"]').catch(() => {}); await p.waitForTimeout(300);
+  const f2 = await fumetto();
+  dico('due posti nello stesso punto: si vede una scheda alla volta e › passa all’altra', f.sfoglia === '1 di 2' && f2.sfoglia === '2 di 2' && primo !== f2.nome && due.some((x) => x[1] === primo) && due.some((x) => x[1] === f2.nome), { f, f2 });
+  if (out) await p.screenshot({ path: out + '/centro-1c-sfoglia.png' });
+  dico('schede sulla mappa: nessun errore', err.length === 0, err);
+  await ctx.close();
+
   // 2) Se CARTO non risponde: il disegno di Roma fa da riserva
   ({ ctx, p, err, chieste } = await apri({ carto: 'giù' }));
   await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(1500);

@@ -538,11 +538,12 @@
     : `<div class="say canzone"><b>LA CANZONE</b>${brano(x.mu)}</div>`;
   const nota = (x) => (x.nt ? `<div class="say"><b>LA DRITTA</b>${esc(x.nt)}</div>`
     : x.dr ? `<div class="say breve"><b>IN BREVE</b>${esc(x.dr)}</div>` : "") + canzone(x);
-  function scheda(x) {
+  // pin: la stessa scheda dentro il fumetto del puntino (mappa al centro): senza id, e il nome non rimanda alla mappa
+  function scheda(x, pin) {
     const extra = SNS.extraScheda ? SNS.extraScheda(x) : "";
-    return `<article class="card px" id="p${x.i}">
+    return `<article class="card${pin ? " in-pin" : " px"}"${pin ? "" : ` id="p${x.i}"`}>
       <div class="card-top">
-        <h4${stato.pos ? "" : ' aria-level="3"'}><button type="button" data-mappa="${x.i}" title="Mostra sulla mappa">${esc(x.n)}</button></h4>
+        <h4${stato.pos ? "" : ' aria-level="3"'}>${pin ? esc(x.n) : `<button type="button" data-mappa="${x.i}" title="Mostra sulla mappa">${esc(x.n)}</button>`}</h4>
         ${stato.pos ? `<span class="dist">${distanza(x)}</span>` : ""}
       </div>
       <div class="meta"><span class="tipo">${svg(PW[x.t][1])}${esc(PW[x.t][0])}</span><span class="quart">${esc(luogo(x))}</span></div>
@@ -815,8 +816,12 @@
     m.createPane("aree").style.zIndex = 590;
     const icona = (cls, s) => L.divIcon({ className: "pin-area", html: `<span class="pin ${cls}"></span>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2], popupAnchor: [0, -6] });
     const I = { base: icona("", 14), nota: icona("nota", 16), breve: icona("breve", 14), visto: icona("visto", 14), io: icona("io", 18) };
+    // Il fumetto del puntino: più largo quando dentro c'è la scheda intera
+    const fumetto = () => (alCentro() ? { maxWidth: 320, minWidth: 260, className: "fumetto-scheda", autoPanPaddingTopLeft: [12, 56], autoPanPaddingBottomRight: [12, 16] }
+      : { maxWidth: 290, minWidth: 200, autoPanPaddingTopLeft: [16, 56], autoPanPaddingBottomRight: [16, 24] });
     const AREA = L.divIcon({ className: "pin-hit", iconSize: [36, 36], iconAnchor: [18, 18] });
     function popup(x) {
+      if (alCentro()) return scheda(x, true) + moneta();   // mappa al centro: si tocca il puntino e si apre la scheda lì, senza passare dall'elenco
       return `<strong>${esc(x.n)}</strong><div>${esc(PW[x.t][0])} · ${esc(luogo(x))}${stato.pos ? " · " + distTesto(x) : ""}</div>` +
         nota(x) +
         `<div class="popup-acts"><a href="${linkVai(x)}" ${EXT}>▶ Portami lì</a><a href="${linkMaps(x)}" ${EXT}>Orari su Maps</a><a href="#p${x.i}" data-scheda="${x.i}">Scheda</a></div>` + moneta();
@@ -857,13 +862,23 @@
       }
       return out;
     }
+    // Più posti nello stesso punto: una scheda alla volta, con ◀ ▶ per passare alla prossima
+    function sfoglia(g, c) {
+      let k = 0;
+      const pop = L.popup(fumetto()).setLatLng(c);
+      const vedi = () => pop.setContent(`<div class="sfoglia"><button type="button" data-sf="-1" aria-label="Posto precedente">◀</button><span>${k + 1} di ${g.length}</span><button type="button" data-sf="1" aria-label="Posto successivo">▶</button></div>` + popup(g[k]));
+      vedi(); pop.openOn(m);
+      pop.getElement().addEventListener("click", (e) => { const b = e.target.closest("[data-sf]"); if (!b) return;
+        e.stopPropagation();   // il pulsante sparisce col nuovo contenuto: senza questo la mappa crederebbe a un tocco fuori e chiuderebbe il fumetto
+        k = (k + +b.dataset.sf + g.length) % g.length; vedi(); });
+    }
     function gruppo(g) {
       const b = L.latLngBounds(g.map((x) => [x.la, x.lo])), c = b.getCenter(), n = g.length;
       const ic = L.divIcon({ className: "pin-area", html: `<span class="pin gruppo${g.some((x) => x.nt) ? " con-nota" : ""}">${n}</span>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -8] });
       const mk = L.marker(c, { icon: ic, title: `${n} posti qui vicino: tocca per avvicinarti`, alt: `${n} posti qui vicino`, zIndexOffset: 300 }).addTo(strato);
       mk.on("click", () => {
         if (m.getZoom() >= 18 || b.getNorthEast().equals(b.getSouthWest())) {   // stesso palazzo: avvicinarsi non li separa
-          L.popup({ maxWidth: 290, minWidth: 200 }).setLatLng(c).setContent(`<strong>${n} posti qui</strong><div class="popup-gruppo">${g.map((x) => `<a href="#p${x.i}" data-scheda="${x.i}">${esc(x.n)}</a>`).join("")}</div>`).openOn(m);
+          sfoglia(g, c);
         } else m.fitBounds(b.pad(0.5), { maxZoom: Math.min(18, m.getZoom() + 3) });
       });
     }
@@ -875,7 +890,7 @@
       for (const x of soli) {
         const ic = visti.has(x.id) ? I.visto : x.nt ? I.nota : x.dr ? I.breve : I.base;
         const mk = L.marker([x.la, x.lo], { icon: ic, title: x.n, alt: x.n, riseOnHover: true, zIndexOffset: x.nt ? 200 : x.dr ? 100 : 0 })
-          .bindPopup(() => popup(x), { maxWidth: 290, minWidth: 200, autoPanPaddingTopLeft: [16, 56], autoPanPaddingBottomRight: [16, 24] }).addTo(strato);
+          .bindPopup(() => popup(x), fumetto()).addTo(strato);
         L.marker([x.la, x.lo], { icon: AREA, pane: "aree", keyboard: false, title: x.n }).on("click", () => mk.openPopup()).addTo(strato);
         punti.set(x.i, mk);
       }
@@ -886,13 +901,12 @@
       const x = DATA[i]; daAdattare = false; m.invalidateSize(); pronta();
       m.setView([x.la, x.lo], Math.max(m.getZoom(), 16), { animate: false });
       const mk = punti.get(i);
-      if (mk) mk.openPopup(); else L.popup().setLatLng([x.la, x.lo]).setContent(popup(x)).openOn(m);
+      if (mk) mk.openPopup(); else L.popup(fumetto()).setLatLng([x.la, x.lo]).setContent(popup(x)).openOn(m);
     }
     function posizione(p) { if (io) { m.removeLayer(io); io = null; } if (p) io = L.marker([p.la, p.lo], { icon: I.io, keyboard: false, zIndexOffset: 1000 }).bindTooltip("Tu").addTo(m); }
     m.on("popupopen", (e) => {
       const el = e.popup.getElement(), a = el.querySelector("[data-scheda]");
       if (a) a.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+a.dataset.scheda); });
-      el.querySelectorAll(".popup-gruppo [data-scheda]").forEach((g, k) => { if (k) g.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+g.dataset.scheda); }); });
       el.addEventListener("click", suClic);   // moneta e link a Maps: suClic li gestisce una volta sola, da qui o dal documento
     });
     addEventListener("resize", () => { m.invalidateSize(); if (!nascosta()) { pronta(); if (daAdattare) { adattaA(ultima); daAdattare = false; } } });
@@ -1163,6 +1177,12 @@
   }
   function lampeggia(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   function mostraScheda(i) {
+    if (alCentro()) {   // mappa al centro: la scheda si apre sul suo puntino (dal gettone, dalla bolla, dal profilo)
+      if (!ultimi.some((x) => x.i === i)) { const x = DATA[i]; Object.assign(stato, { mondo: x.m, livello: "", vicino: false, voglia: "", q: "" }); $("#q").value = ""; aggiorna({ adatta: false }); }
+      const prima = stato.vista; impostaVista("mappa", false); mappa.vai(i);
+      if (prima !== stato.vista) percorso.avanza();
+      return;
+    }
     impostaVista("lista");
     if (ospite() && !ultimi.slice(0, OSPITI).some((x) => x.i === i)) return versoMuro();   // è tra i posti chiusi: si arriva al muro
     let idx = ultimi.findIndex((x) => x.i === i);

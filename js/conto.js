@@ -245,7 +245,7 @@
     </article>`;
   }
   async function leggi(id, bottone) {
-    const box = document.getElementById("rec-" + id);
+    const box = (bottone.closest(".card") && bottone.closest(".card").querySelector(".recensioni")) || document.getElementById("rec-" + id);   // anche la scheda nel fumetto della mappa ha il suo riquadro
     if (!box) return;
     if (!box.hidden) { box.hidden = true; bottone.setAttribute("aria-expanded", "false"); return; }
     box.hidden = false; bottone.setAttribute("aria-expanded", "true");
