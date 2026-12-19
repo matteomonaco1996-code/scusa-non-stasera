@@ -10,8 +10,10 @@ const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
 const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building', 'transportation', 'boundary', 'water_name', 'transportation_name', 'place'];
 (async () => {
   const b = await chromium.launch();
-  const apri = async (url, dispositivo = devices['iPhone 13']) => {
+  const apri = async (url, dispositivo = devices['iPhone 13'], vero = false) => {
+    global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = vero;   // vero: config.js così com'è
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
+    global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = false;
     await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => r.abort());
     await ctx.route(/tiles\.openfreemap\.org/, (r) => {
@@ -131,6 +133,17 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   s = await stato(p);
   dico('scelto Trastevere: ' + s.bottone + ' posti', /Trastevere/.test(s.dove) && s.bottone > 0, s);
   await p.screenshot({ path: out + '/zona-7-computer.png' });
+  dico('nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  console.log('\n8. config.js così com’è, da ospite, senza niente nell’indirizzo');
+  ({ ctx, p, err } = await apri(BASE, undefined, true));
+  await p.click('#m-livelli'); await p.waitForTimeout(1500);
+  s = await stato(p);
+  dico('«Scegli la zona» apre FILTRI con la zona dentro, sulla mappa; le sezioni della pagina non ci sono', s.finestra && s.zona && !s.sezMondi && !s.sezLivelli && s.vista === 'mappa', s);
+  await p.click('#fil-livello [data-fil-livello="Trastevere"]'); await p.waitForTimeout(1200); await p.click('#filtri-ok'); await p.waitForTimeout(1500);
+  s = await stato(p);
+  dico('scelto Trastevere e chiuso: «' + s.dove + '», da ospite 3 posti sulla mappa e il pulsante ' + s.seg.join(','), /Trastevere/.test(s.dove) && s.somma === 3 && s.seg.join() === 'LISTA', s);
   dico('nessun errore', err.length === 0, err);
   await ctx.close();
 

@@ -58,13 +58,13 @@ window.SNS_CONFIG = {
   //   mappaOspiti: true  → ospiti sulla mappa (vale solo con mappaCentro acceso)
   //   mappaOspiti: false → come prima: da ospite elenco e mappa chiusa
   mappaOspiti: true,
-  // Zona dentro FILTRI (in prova dal 19 dicembre 2026): con la mappa al centro, città e quartiere si scelgono
+  // Zona dentro FILTRI (dal 19 dicembre 2026): con la mappa al centro, città e quartiere si scelgono
   // nella finestra FILTRI insieme ai power-up; le sezioni «scegli il mondo / il quartiere» della pagina spariscono
   // e sul telefono l'elenco è un solo pulsante (LISTA) accanto alla mappa.
   //   zonaFiltri: "prova" → solo aprendo il sito con ?zona=prova in fondo all'indirizzo
   //   zonaFiltri: true    → per tutti quelli con la mappa al centro
   //   zonaFiltri: false   → come prima
-  zonaFiltri: "prova",
+  zonaFiltri: true,   // per tutti dal 19 dicembre 2026 (prima, lo stesso giorno, in prova con ?zona=prova)
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
   versionePrivacy: "1.9",

@@ -32,17 +32,17 @@ pw.chromium.launch = async (...a) => {
     // Lo stesso per la mappa al centro (config.js → mappaCentro: true): le prove di base guardano il percorso di sempre,
     // quindi per loro vale come "prova" (solo con ?mappa=prova nell'indirizzo). centro.js la prova così com'è scrivendo
     //   global.SNS_CENTRO_VERO = true;
-    const conto = !global.SNS_CONTO_VERO, centro = !global.SNS_CENTRO_VERO, gesti = !global.SNS_GESTI_VERO;   // lo stesso per mappaGesti: true (dal 19 dicembre 2026): global.SNS_GESTI_VERO = true
-    if (conto || centro || gesti) await c.addInitScript(([conto, centro, gesti]) => {
+    const conto = !global.SNS_CONTO_VERO, centro = !global.SNS_CENTRO_VERO, gesti = !global.SNS_GESTI_VERO, zona = !global.SNS_ZONA_VERO;   // lo stesso per mappaGesti: true (dal 19 dicembre 2026): global.SNS_GESTI_VERO = true
+    if (conto || centro || gesti || zona) await c.addInitScript(([conto, centro, gesti, zona]) => {
       if (!/\/(index\.html)?$/.test(location.pathname)) return;
       let cfg;
       try { Object.defineProperty(window, 'SNS_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: (x) => { cfg = x;
         if (conto && x && x.conto === true) x.conto = false;
         if (centro && x && x.mappaCentro === true) x.mappaCentro = 'prova';
         if (gesti && x && x.mappaGesti === true) x.mappaGesti = 'prova';
-        if (centro && x && x.zonaFiltri === true) x.zonaFiltri = 'prova'; } }); } catch (e) {}   // zona dentro FILTRI: come la mappa al centro
+        if (zona && x && x.zonaFiltri === true) x.zonaFiltri = 'prova'; } }); } catch (e) {}   // zona dentro FILTRI (per tutti dal 19 dicembre 2026): global.SNS_ZONA_VERO = true
 
-    }, [conto, centro, gesti]);
+    }, [conto, centro, gesti, zona]);
     return c;
   };
   return b;
