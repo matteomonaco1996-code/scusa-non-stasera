@@ -11,8 +11,10 @@ const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
 const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building', 'transportation', 'boundary', 'water_name', 'transportation_name', 'place'];
 (async () => {
   const b = await chromium.launch();
-  const apri = async ({ url = BASE + '?mappa=prova&gesti=prova', dispositivo = devices['iPhone 13'], ofm = 'finto' } = {}) => {
+  const apri = async ({ url = BASE + '?mappa=prova&gesti=prova', dispositivo = devices['iPhone 13'], ofm = 'finto', vero = false } = {}) => {
+    global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = vero;   // vero: config.js così com'è
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
+    global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = false;
     await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
     const chieste = { ofm: 0, roma: 0, maplibre: 0, carto: 0 };
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return r.abort(); });
@@ -183,6 +185,18 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   dico('computer: mappa viva con i posti (' + a.posti + '), un clic apre la scheda', a.posti > 3 && u2 && f && f.nome.includes(u2.nome), { posti: a.posti, u2, f });
   if (out) await p.screenshot({ path: out + '/gesti-5-computer.png' });
   dico('computer: nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  // 6) La configurazione vera, indirizzo normale, senza accesso: mappa viva anche per l'ospite, con i suoi 3 posti e la riga che invita a entrare
+  ({ ctx, p, err, chieste } = await apri({ url: BASE, vero: true }));
+  await zona(p, 'roma', 'Trastevere');
+  a = await segni(p);
+  const g6 = await p.evaluate(() => { const g = document.querySelector('#gancio-mappa'); return { viva: document.querySelector('#mappa').classList.contains('viva'), gancio: !!g && g.offsetParent !== null, testo: g ? g.querySelector('p').textContent : '' }; });
+  const u6 = a.tutti[0]; if (u6) await tocca(p, u6);
+  f = await scheda(p);
+  const g6b = await p.evaluate(() => document.querySelector('#gancio-mappa').offsetParent !== null);
+  dico('config.js vera, ospite: mappa viva con i 3 posti dell’elenco, la riga «' + g6.testo + '», e toccando un posto la scheda (la riga si toglie)', g6.viva && a.posti === 3 && g6.gancio && /^3 posti su \d+: è solo l’antipasto/.test(g6.testo) && f && f.nome.includes(u6.nome) && !g6b, { g6, posti: a.posti, f, g6b });
+  dico('ospite con la mappa viva: nessun errore', err.length === 0, err);
   await ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;

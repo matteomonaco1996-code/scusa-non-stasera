@@ -32,14 +32,15 @@ pw.chromium.launch = async (...a) => {
     // Lo stesso per la mappa al centro (config.js → mappaCentro: true): le prove di base guardano il percorso di sempre,
     // quindi per loro vale come "prova" (solo con ?mappa=prova nell'indirizzo). centro.js la prova così com'è scrivendo
     //   global.SNS_CENTRO_VERO = true;
-    const conto = !global.SNS_CONTO_VERO, centro = !global.SNS_CENTRO_VERO;
-    if (conto || centro) await c.addInitScript(([conto, centro]) => {
+    const conto = !global.SNS_CONTO_VERO, centro = !global.SNS_CENTRO_VERO, gesti = !global.SNS_GESTI_VERO;   // lo stesso per mappaGesti: true (dal 19 dicembre 2026): global.SNS_GESTI_VERO = true
+    if (conto || centro || gesti) await c.addInitScript(([conto, centro, gesti]) => {
       if (!/\/(index\.html)?$/.test(location.pathname)) return;
       let cfg;
       try { Object.defineProperty(window, 'SNS_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: (x) => { cfg = x;
         if (conto && x && x.conto === true) x.conto = false;
-        if (centro && x && x.mappaCentro === true) x.mappaCentro = 'prova'; } }); } catch (e) {}
-    }, [conto, centro]);
+        if (centro && x && x.mappaCentro === true) x.mappaCentro = 'prova';
+        if (gesti && x && x.mappaGesti === true) x.mappaGesti = 'prova'; } }); } catch (e) {}
+    }, [conto, centro, gesti]);
     return c;
   };
   return b;

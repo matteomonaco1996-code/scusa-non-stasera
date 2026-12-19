@@ -52,7 +52,7 @@ window.SNS_CONFIG = {
   //   mappaGesti: "prova" → solo aprendo il sito con ?gesti=prova in fondo all'indirizzo
   //   mappaGesti: true    → per tutti quelli con la mappa al centro
   //   mappaGesti: false   → come prima
-  mappaGesti: "prova",
+  mappaGesti: true,   // per tutti dal 19 dicembre 2026 (prima, lo stesso giorno, in prova con ?gesti=prova)
   // Ospiti sulla mappa (dal 19 dicembre 2026): anche chi non ha fatto l'accesso arriva sulla mappa invece che
   // sull'elenco. Ci vede solo i posti che vede nell'elenco (i primi «ospiti», oggi 3) e una riga che invita a entrare.
   //   mappaOspiti: true  → ospiti sulla mappa (vale solo con mappaCentro acceso)
