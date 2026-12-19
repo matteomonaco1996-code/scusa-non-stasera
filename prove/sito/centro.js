@@ -66,6 +66,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   dico('la mappa vera si chiede a OpenFreeMap (con MapLibre del sito); se non arriva c’è il disegno di Roma; CARTO mai', chieste.maplibre === 1 && chieste.ofm > 0 && riserva && chieste.roma === 1 && chieste.carto === 0 && await p.evaluate(() => document.querySelectorAll('#mappa canvas').length > 0), { chieste, riserva });
   dico('i posti vicini sono raggruppati (' + s.gruppi + ' gruppi, ' + s.segni + ' segni per ' + s.puntini + ' posti) e nessun quadratino ne copre un altro', s.gruppi > 0 && s.segni < s.puntini && s.sovrapposti === 0, s);
   dico('c’è la legenda dei colori, chiusa', s.legenda && await p.evaluate(() => !document.querySelector('#mappa .legenda').open), s.legenda);
+  // Sul telefono la mappa è da bordo a bordo e arriva in fondo allo schermo; + e − grandi; la legenda ha una riga per colore
+  const geo = await p.evaluate(() => { const r = document.querySelector('#mappa').getBoundingClientRect(), z = document.querySelector('#mappa .leaflet-control-zoom-in').getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect();
+    return { sx: Math.round(r.left), dx: Math.round(innerWidth - r.right), sotto: Math.round(r.top - b.bottom), giu: Math.round(innerHeight - r.bottom), piu: Math.round(Math.min(z.width, z.height)), legenda: [...document.querySelectorAll('#mappa .legenda li')].map((l) => l.textContent.trim()) }; });
+  dico('telefono: la mappa va da bordo a bordo, da sotto la barra fino in fondo allo schermo, con + e − da ' + geo.piu + ' punti', geo.sx === 0 && geo.dx === 0 && Math.abs(geo.sotto) <= 1 && Math.abs(geo.giu) <= 1 && geo.piu >= 44, geo);
+  dico('legenda: «Con IN BREVE», «Gli altri posti», «Check-in effettuato», gruppi', geo.legenda.join('|') === 'Con IN BREVE|Gli altri posti|Check-in effettuato|3Più posti vicini: tocca', geo.legenda);
+  // Con due dita la mappa si ingrandisce di quanto allarghi (prima tornava allo scatto intero: un gesto piccolo non bastava)
+  const zoomOra = () => p.evaluate(() => { const t = document.querySelector('#mappa .leaflet-proxy').style.transform; return Math.log2(+(/scale\(([\d.e+]+)\)/.exec(t) || [])[1]); });
+  const z0 = await zoomOra(), cdp = await ctx.newCDPSession(p);
+  await cdp.send('Input.synthesizePinchGesture', { x: 195, y: 450, scaleFactor: 1.2, relativeSpeed: 300, gestureSourceType: 'touch' }); await p.waitForTimeout(1200);
+  const z1 = await zoomOra(), passo = z1 - z0;
+  dico('con due dita la mappa si ingrandisce di quanto allarghi, senza scatti a livelli interi (' + z0.toFixed(2) + ' → ' + z1.toFixed(2) + ')', passo > 0.1 && Math.abs(passo - Math.round(passo)) > 0.1, { z0, z1 });
   const zPrima = await p.evaluate(() => document.querySelector('#mappa .leaflet-tile-pane') && true);
   const segniPrima = s.segni;
   await p.locator('#mappa .leaflet-marker-pane .pin.gruppo').first().click(); await p.waitForTimeout(900);

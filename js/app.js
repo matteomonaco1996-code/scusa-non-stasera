@@ -736,7 +736,7 @@
     // Spessori in base allo zoom: da lontano poche linee sottili, da vicino tutte le vie
     const strati = {};
     const SPESSORI = { fiume: [2.5, 4, 6, 9, 12], grandi: [.8, 1.4, 2.4, 3.6, 4.6], medie: [0, .7, 1.5, 2.4, 3.2], vie: [0, 0, .9, 1.6, 2.2] };
-    const livello = () => Math.max(0, Math.min(4, m.getZoom() - 11));
+    const livello = () => Math.max(0, Math.min(4, Math.round(m.getZoom()) - 11));   // con la mappa al centro lo zoom può essere 15,4
     const mostraVie = () => {
       const k = livello();
       Object.entries(strati).forEach(([n, l]) => l.setStyle({ weight: SPESSORI[n][k], opacity: SPESSORI[n][k] ? 1 : 0 }));
@@ -807,9 +807,28 @@
       } catch (e) { console.warn("Mappa vera non disponibile, uso il disegno di Roma:", e && e.message); aRiserva(); }
     }
     let legenda = null;
+    // Sul telefono, con la mappa al centro, la mappa va da sotto la barra fino in fondo allo schermo: la barra cambia
+    // altezza (nomi lunghi, caratteri che arrivano), quindi si misura e si passa al foglio di stile
+    let barraMisurata = false;
+    function sottoBarra() {
+      if (barraMisurata) return; barraMisurata = true;
+      const bar = $(".bar");
+      const misura = () => {
+        const h = Math.round(bar.getBoundingClientRect().height + (parseFloat(getComputedStyle(bar).top) || 0));
+        if (document.documentElement.style.getPropertyValue("--sotto-barra") === h + "px") return;
+        document.documentElement.style.setProperty("--sotto-barra", h + "px");
+        if (!nascosta()) m.invalidateSize();
+      };
+      misura();
+      if (window.ResizeObserver) new ResizeObserver(misura).observe(bar); else addEventListener("resize", misura);
+    }
     function modoCentro() {
       gate.remove(); $("#spegni-mappa").hidden = true;
       if (tiles) { m.removeLayer(tiles); tiles = null; }
+      // Con due dita la mappa si ingrandisce di quanto allarghi, senza tornare indietro allo scatto intero (prima un
+      // gesto piccolo non cambiava niente); i pulsanti + e − fanno sempre un passo intero
+      m.options.zoomSnap = 0; m.options.zoomDelta = 1;
+      sottoBarra();
       mappaVera();
       if (legenda) return;
       // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
@@ -818,7 +837,7 @@
         const d = L.DomUtil.create("details", "legenda px");
         d.innerHTML = `<summary>COLORI</summary><ul>
           <li><span class="pin breve"></span>Con IN BREVE</li>
-          <li><span class="pin"></span>Gli altri posti</li><li><span class="pin visto"></span>Ci hai fatto check-in</li>
+          <li><span class="pin"></span>Gli altri posti</li><li><span class="pin visto"></span>Check-in effettuato</li>
           <li><span class="pin gruppo">3</span>Più posti vicini: tocca</li></ul>`;
         L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
         return d;

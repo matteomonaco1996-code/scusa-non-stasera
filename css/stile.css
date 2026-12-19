@@ -816,6 +816,15 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 .sfoglia { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 20px 8px 0; padding-bottom: 6px; border-bottom: 2px dashed var(--riga); font: 400 18px/1 var(--f-title); }
 .sfoglia button { all: unset; cursor: pointer; min-width: 40px; min-height: 36px; display: grid; place-items: center; font: 400 18px/1 var(--f-title); color: var(--ocra); background: var(--panel-2); }
 .sfoglia button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 2px; }
+/* Sul telefono la mappa va da bordo a bordo e fino in fondo allo schermo, come nelle app di mappe; + e − più grandi */
+@media (max-width: 960px) {
+  body.centro .main[data-view="mappa"] { padding-block: 0; }
+  body.centro .main[data-view="mappa"] > .wrap { padding-inline: 0; }
+  body.centro .main[data-view="mappa"] .map-col { padding: 0; }
+  body.centro #mappa { margin: 0; box-shadow: none; height: calc(100dvh - var(--sotto-barra, 120px)); min-height: 360px; }
+  body.centro #mappa .leaflet-bar a { width: 48px; height: 48px; line-height: 48px; font-size: 26px; }
+  body.centro #mappa .leaflet-bottom.leaflet-left { margin-bottom: env(safe-area-inset-bottom, 0px); }
+}
 /* La legenda dei colori, in alto a sinistra sulla mappa */
 .legenda { background: #FFF8E8; color: #250E10; box-shadow: 0 0 0 2px #250E10; font-size: 14px; max-width: 220px; }
 .legenda summary { cursor: pointer; padding: 6px 10px; font: 400 17px/1.2 var(--f-title); min-height: 32px; }
