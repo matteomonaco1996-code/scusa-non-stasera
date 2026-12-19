@@ -910,3 +910,10 @@ body.zona-filtri #sez-mondi, body.zona-filtri #sez-livelli { display: none; }
 #dlg-filtri .fil-tasto:focus-visible, #dlg-filtri .fil-apri:focus-visible { outline: 3px solid var(--ocra); outline-offset: 1px; }
 /* l'elenco è facoltativo: sul telefono resta un pulsante solo, quello della vista dove non sei */
 body.zona-filtri .seg button[aria-pressed="true"] { display: none; }
+/* Bussola della mappa viva: l'ago segna il nord mentre la mappa gira; toccata, la rimette dritta */
+#mappa .viva-bussola { margin: 12px; }
+#mappa .viva-bussola a { display: grid; place-items: center; width: 48px; height: 48px; text-decoration: none; background: var(--panel); color: var(--ink); }
+#mappa .viva-bussola .ago { display: grid; justify-items: center; font: 400 17px/1 var(--f-title); transition: none; }
+#mappa .viva-bussola .ago::before { content: ""; width: 0; height: 0; border: 7px solid transparent; border-top: 0; border-bottom: 11px solid var(--oro); margin-bottom: 2px; }
+#mappa .viva-bussola.girata a { box-shadow: inset 0 0 0 3px var(--oro); }
+#mappa .viva-bussola a:focus-visible { outline: 3px solid var(--oro); outline-offset: -3px; }

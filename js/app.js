@@ -898,8 +898,18 @@
         L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);   // Leaflet, sotto, non deve sentire i tocchi
         const c = m.getCenter();
         const gl = new maplibregl.Map({ container: box, style: "mappa/stile.json", center: [c.lng, c.lat], zoom: m.getZoom() - 1, minZoom: 3, maxZoom: 19,
-          dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: 0 });
-        gl.touchZoomRotate.disableRotation(); gl.keyboard.disableRotation();   // il nord resta in alto, come la legenda e i nomi
+          dragRotate: true, pitchWithRotate: false, touchPitch: false, maxPitch: 0, attributionControl: false, fadeDuration: 0 });
+        // La mappa si gira con due dita (sul computer: tasto destro e trascina), per metterla nel verso in cui si cammina.
+        // La bussola in alto a destra segna il nord e, toccata, la rimette dritta.
+        gl.addControl({ onAdd() {
+          const d = document.createElement("div");
+          d.className = "maplibregl-ctrl leaflet-bar viva-bussola";
+          d.innerHTML = `<a href="#" role="button" title="Rimetti il nord in alto" aria-label="Bussola: rimetti il nord in alto"><span class="ago" aria-hidden="true"><b>N</b></span></a>`;
+          const ago = d.querySelector(".ago"), gira = () => { const g = gl.getBearing(); ago.style.transform = `rotate(${-g}deg)`; d.classList.toggle("girata", Math.abs(g) > 0.5); };
+          d.addEventListener("click", (e) => { e.preventDefault(); gl.easeTo({ bearing: 0, duration: ridotto() ? 0 : 300 }); });
+          gl.on("rotate", gira); gira();
+          return d;
+        }, onRemove() {} }, "top-right");
         gl.addControl({ onAdd() {
           const d = document.createElement("div");
           d.className = "maplibregl-ctrl leaflet-bar viva-zoom";
@@ -1203,12 +1213,18 @@
   // ---------- Azioni ----------
   // Chiede la posizione al browser e aggiorna il gioco. Risolve con "" se va bene, altrimenti con il motivo:
   // "assente" (il browser non la offre), "bloccata" (permesso negato o posizione spenta), "errore" (non ti trova).
-  const POS_ERR = { assente: "Questo browser non sa dirmi dove sei.", bloccata: "La posizione è bloccata o spenta.", errore: "Non riesco a trovarti in questo momento." };
+  const POS_ERR = { assente: "Questo browser non sa dirmi dove sei.", bloccata: "La posizione è bloccata o spenta.", errore: "Non riesco a trovarti in questo momento.", muta: "Il telefono non mi ha risposto." };
+  const POS_LIMITE = 25000;   // oltre questo tempo senza nessuna risposta si smette di aspettare
   // Prima si prova la via rapida (reti e Wi-Fi: risponde in un attimo e in città basta per i minuti a piedi).
   // Il GPS vero, che può metterci parecchi secondi, si usa solo se la via rapida non risponde o è troppo vaga.
   function trovami() {
-    return new Promise((fatto) => {
-      if (!navigator.geolocation) return fatto("assente");
+    return new Promise((risolvi) => {
+      if (!navigator.geolocation) return risolvi("assente");
+      // Il browser può anche non rispondere affatto (richiesta chiusa senza scegliere, posizione spenta a metà): i tempi
+      // massimi qui sotto contano solo dopo il permesso. Senza questo limite «Vicino a me» restava su «Ti cerco…» per sempre.
+      let chiuso = false;
+      const fatto = (esito) => { if (chiuso) return; chiuso = true; clearTimeout(limite); risolvi(esito); };
+      const limite = setTimeout(() => { conta("posizione_no", "posizione_persa"); fatto("muta"); }, POS_LIMITE);
       // Perché non arriva, per i contatori: «bloccata» se il browser dice no senza nemmeno chiedere (era già negata,
       // oppure risponde in meno di un attimo: nessuno legge una richiesta così in fretta), «rifiutata» se la persona ha
       // visto la richiesta e ha detto no, «persa» se il telefono non l'ha trovata.
@@ -1217,6 +1233,7 @@
       const SVELTA = { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 };
       const PRECISA = { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 };
       const usa = (p) => {
+        if (chiuso) return;   // arrivata dopo il limite: si è già detto che non arriva, non si cambia la pagina sotto le dita
         stato.pos = { la: p.coords.latitude, lo: p.coords.longitude };
         DATA.forEach((x) => { x.km = km(stato.pos, x); });
         const vicino = DATA.reduce((a, b) => (a.km < b.km ? a : b));
@@ -1230,6 +1247,7 @@
         fatto("");
       };
       const no = (e) => {
+        if (chiuso) return;
         const negata = !!e && e.code === 1;
         conta("posizione_no", !negata ? "posizione_persa" : permessoPrima === "denied" || Date.now() - t0 < 700 ? "posizione_bloccata" : "posizione_rifiutata", ...(IN_APP ? ["app_posizione_no"] : []));
         fatto(negata ? "bloccata" : "errore");
@@ -1276,23 +1294,32 @@
   function finestraPosizione(fase) {
     const d = $("#dlg-posizione"), c = $("#pos-corpo");
     const cosa = apparecchio();
-    const scelte = (si, no) => `<div class="get-acts in-colonna">${si ? `<button class="btn" type="button" data-pos="attiva">${si}</button>` : ""}<button class="btn alt" type="button" data-pos="no">${no}</button></div>`;
+    const ancora = fase === "bloccata" && d.dataset.fase === "bloccata" && d.open;   // «Riprova» ha dato lo stesso esito: lo si dice, sennò sembra che il tasto non faccia niente
+    if (fase !== "cerco") d.dataset.fase = fase;
+    if (!d.open) d.addEventListener("close", () => { d.dataset.fase = ""; }, { once: true });
+    // Rifiutata per sbaglio: spesso basta ricaricare la pagina perché il telefono lo richieda. Dopo una ricarica già fatta non si ripropone.
+    const ricarica = fase === "bloccata" && !ricaricata ? `<button class="btn" type="button" data-pos="ricarica">Ricarica e richiedimelo</button>` : "";
+    const scelte = (si, no) => `<div class="get-acts in-colonna">${ricarica}${si ? `<button class="btn${ricarica ? " alt" : ""}" type="button" data-pos="attiva">${si}</button>` : ""}<button class="btn alt" type="button" data-pos="no">${no}</button></div>`;
     // Questa finestra non si apre più da sola all'arrivo: la domanda «Da dove partiamo?» la fanno i due tasti della
     // pagina, e una finestra con le stesse due scelte copriva proprio la scena d'apertura. Resta per quando si è
     // toccato «Vicino a me»: mentre il telefono cerca, e se la posizione è bloccata o non arriva.
     $("#pos-t").textContent = fase === "cerco" ? "TI CERCO…" : "ATTIVA LA POSIZIONE";
     if (fase === "cerco") c.innerHTML = `<p class="get-dom">Ti cerco…</p><p>Se il ${cosa} te lo chiede, scegli <b>Consenti</b>.</p>`;
-    else if (fase === "bloccata") c.innerHTML = `<p class="errore" role="alert">La posizione è bloccata per questo sito, oppure è spenta sul ${cosa}.</p>
-      <p>Il sito non può riaccenderla da solo. Si fa così:</p>${guidaPosizione()}${scelte("Riprova", "Scelgo io la zona")}`;
+    else if (fase === "bloccata") c.innerHTML = `<p class="errore" role="alert">${ancora ? "<b>È ancora bloccata.</b> " : ""}La posizione è bloccata per questo sito, oppure è spenta sul ${cosa}.</p>
+      ${ricarica ? `<p><b>Hai detto di no per sbaglio?</b> Ricarica la pagina: di solito il ${cosa} te lo richiede, e scegli <b>Consenti</b>.</p><p>Se non basta:</p>` : `<p>Il sito non può riaccenderla da solo. Si fa così:</p>`}${guidaPosizione()}${scelte("Riprova", "Scelgo io la zona")}`;
     else c.innerHTML = `<p class="errore" role="alert">${POS_ERR[fase] || POS_ERR.errore}</p>
-      <p>${fase === "assente" ? "Puoi comunque scegliere tu il quartiere." : `Controlla che la posizione del ${cosa} sia accesa, poi riprova. Oppure scegli tu la zona.`}</p>
+      <p>${fase === "assente" ? "Puoi comunque scegliere tu il quartiere." : fase === "muta" ? `Forse la richiesta del ${cosa} si è chiusa senza una scelta. Riprova e scegli <b>Consenti</b>, oppure scegli tu la zona.` : `Controlla che la posizione del ${cosa} sia accesa, poi riprova. Oppure scegli tu la zona.`}</p>
       ${scelte(fase === "assente" ? "" : "Riprova", "Scelgo io la zona")}`;
     if (!d.open) d.showModal();
     const primo = c.querySelector("[data-pos]");   // il fuoco sul pulsante principale, non su "Chiudi"
     if (primo) primo.focus();
   }
+  // Dopo «Ricarica e richiedimelo» la pagina riparte e chiede subito la posizione, una volta sola
+  let ricaricata = false;
+  try { ricaricata = sessionStorage.getItem("sns-pos-riprova") === "1"; sessionStorage.removeItem("sns-pos-riprova"); } catch (e) {}
   async function azionePosizione(cosa) {
     const d = $("#dlg-posizione");
+    if (cosa === "ricarica") { try { sessionStorage.setItem("sns-pos-riprova", "1"); } catch (e) {} return location.reload(); }
     if (cosa === "no") { d.close(); if (!$("#dlg-gettone").open) versoZona(); return; }
     finestraPosizione("cerco");
     const err = await trovami();
@@ -1952,6 +1979,7 @@
 
   // ---------- Eventi ----------
   $("#m-start").addEventListener("click", start);
+  if (ricaricata) setTimeout(() => { if (!document.querySelector("dialog[open]")) start(); }, 700);
   $("#m-livelli").addEventListener("click", versoZona);
   $("#fil-mondo").addEventListener("click", (e) => { const b = e.target.closest("[data-fil-mondo]"); if (!b) return; if (b.dataset.filMondo === "vicino") vicinoDaiFiltri(b); else if (stato.vicino || stato.mondo !== b.dataset.filMondo) mondoDaiFiltri(b.dataset.filMondo); });
   $("#fil-livello-apri").addEventListener("click", () => apriLivelli(!livelliAperti));
