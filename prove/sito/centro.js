@@ -222,7 +222,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     return { c: !!g && g.offsetParent !== null, testo: g ? g.querySelector('p').textContent : '', pulsante: g ? g.querySelector('[data-accedi]').textContent : '', dentro: !!r && r.top > mr.top && r.bottom <= mr.bottom && r.left >= mr.left && r.right <= mr.right,
       muro: !!document.querySelector('#muro-mappa'), inerte: m.inert, schede: document.querySelectorAll('#cards .card').length, muroLista: !!document.querySelector('#muro') }; });
   dico('ospite, scelta la zona: sulla mappa i 3 posti che vede nell’elenco (non gli altri), la mappa si tocca, niente muro sopra', s.vista === 'mappa' && s.puntini === 3 && !og.muro && !og.inerte && og.schede === 3 && og.muroLista && chieste.maplibre === 1, { s, og, chieste });
-  dico('…e in basso la riga che invita a entrare: «' + og.testo + '»', og.c && og.dentro && /Qui ne vedi 3 su \d+\. Gli altri \d+\? Scusa, non stasera… a meno che tu non entri: è gratis\./.test(og.testo) && /ACCEDI O REGISTRATI/.test(og.pulsante), og);
+  dico('…e in basso la riga che invita a entrare: «' + og.testo + '»', og.c && og.dentro && /^3 posti su \d+: è solo l’antipasto\. Entra e ti apro tutta la mappa, è gratis\.$/.test(og.testo) && /ACCEDI O REGISTRATI/.test(og.pulsante), og);
   if (out) await p.screenshot({ path: out + '/centro-7-ospite.png' });
   // tocco un posto: la scheda si apre e la riga le lascia il posto; chiusa la scheda, torna
   const po = await p.evaluate(() => { const e = [...document.querySelectorAll('#mappa .leaflet-marker-pane .pin-area')].map((d) => d.getBoundingClientRect()).find((q) => q.width < 40); return e && { x: e.left + e.width / 2, y: e.top + e.height / 2 }; });

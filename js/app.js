@@ -625,7 +625,7 @@
     if (!gancio) return;
     const chiusi = Math.max(0, ultimi.length - OSPITI);
     gancio.querySelector("p").innerHTML = !ultimi.length ? "Con l’account: tutti i posti, gettone senza limite e Coin."
-      : chiusi ? `Qui ne vedi <b>${ultimi.length - chiusi} su ${ultimi.length}</b>. ${chiusi === 1 ? "L’altro" : `Gli altri ${chiusi}`}? Scusa, non stasera… a meno che tu non entri: è gratis.`
+      : chiusi ? `<b>${ultimi.length - chiusi} posti su ${ultimi.length}</b>: è solo l’antipasto. Entra e ti apro tutta la mappa, è gratis.`
       : "Questi li vedi tutti. Altrove ce ne sono molti di più: entra, è gratis.";
   }
   function versoGancio() { if (mobile()) impostaVista("mappa"); if (gancio) lampeggia(gancio); else accedi(); }
