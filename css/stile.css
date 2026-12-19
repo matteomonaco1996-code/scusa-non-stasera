@@ -884,9 +884,27 @@ body.zona-filtri #sez-mondi, body.zona-filtri #sez-livelli { display: none; }
 #dlg-filtri .fil-zona { display: grid; gap: 12px; }
 #dlg-filtri .fil-zona[hidden] { display: none; }
 #dlg-filtri .fil-capo { margin: 0 0 -6px; font: 400 18px/1.2 var(--f-title); color: var(--dim); letter-spacing: .04em; }
-#dlg-filtri .campo { margin-inline: 4px; }
-#dlg-filtri .campo select { width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 0; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 18px;
+/* città: tasti in fila che si toccano; quartiere: una riga che si apre sul posto con i tasti divisi per zona */
+#dlg-filtri .fil-mondi { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 4px; scroll-snap-type: x proximity; }
+#dlg-filtri .fil-mondi::-webkit-scrollbar { display: none; }
+#dlg-filtri .fil-mondi .fil-tasto { flex: none; white-space: nowrap; scroll-snap-align: start; }
+#dlg-filtri .fil-tasto { cursor: pointer; border: 0; min-height: 44px; padding: 7px 12px; background: var(--panel-2); color: var(--ink); font: 400 18px/1.1 var(--f-title); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; min-width: 0; }
+#dlg-filtri .fil-tasto .ct { font: 400 14px/1 var(--f-text); color: var(--pino-txt); }
+#dlg-filtri .fil-tasto[aria-pressed="true"] { background: var(--vino); color: #FFF8E8; }
+#dlg-filtri .fil-tasto[aria-pressed="true"] .ct { color: inherit; }
+#dlg-filtri .fil-tasto[disabled] { opacity: .35; cursor: default; }
+#dlg-filtri .fil-apri { cursor: pointer; border: 0; min-height: 48px; padding: 8px 12px; margin: 4px; background: var(--panel-2); color: var(--ink); display: flex; align-items: baseline; gap: 10px; text-align: left; font: 400 16px/1.2 var(--f-text);
   box-shadow: 0 -4px 0 0 var(--edge), 0 4px 0 0 var(--edge), -4px 0 0 0 var(--edge), 4px 0 0 0 var(--edge); }
-#dlg-filtri .campo select:focus-visible { outline: none; box-shadow: 0 -4px 0 0 var(--ocra), 0 4px 0 0 var(--ocra), -4px 0 0 0 var(--ocra), 4px 0 0 0 var(--ocra); }
+#dlg-filtri .fil-apri[hidden] { display: none; }
+#dlg-filtri .fil-apri span { color: var(--dim); }
+#dlg-filtri .fil-apri b { flex: 1 1 auto; min-width: 0; font: 400 22px/1.1 var(--f-title); }
+#dlg-filtri .fil-apri i { font-style: normal; font-size: 13px; }
+#dlg-filtri .fil-apri[aria-expanded="true"] i { transform: rotate(180deg); }
+#dlg-filtri .fil-livelli { display: grid; gap: 6px; }
+#dlg-filtri .fil-livelli[hidden] { display: none; }
+#dlg-filtri .fil-livelli h4 { margin: 6px 0 0; font: 400 15px/1.2 var(--f-title); color: var(--pompei-txt); letter-spacing: .04em; }
+#dlg-filtri .fil-livelli .fila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#dlg-filtri .fil-livelli .fil-tasto.tutto { grid-column: 1 / -1; }
+#dlg-filtri .fil-tasto:focus-visible, #dlg-filtri .fil-apri:focus-visible { outline: 3px solid var(--ocra); outline-offset: 1px; }
 /* l'elenco è facoltativo: sul telefono resta un pulsante solo, quello della vista dove non sei */
 body.zona-filtri .seg button[aria-pressed="true"] { display: none; }

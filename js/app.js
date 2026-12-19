@@ -522,28 +522,47 @@
   // La zona dentro FILTRI: due tendine (città, quartiere) con gli stessi numeri delle tessere della pagina,
   // cioè contati con i power-up e la ricerca accesi. Si riscrivono solo le voci: la tendina resta la stessa e tiene il fuoco.
   const zonaNeiFiltri = () => ZONA_FILTRI && alCentro();
+  let livelliAperti = false;
   function disegnaZonaFiltri() {
     const aree = LIVELLI[stato.mondo] || [];
-    $("#fil-mondo").innerHTML = (stato.vicino ? `<option value="" selected>Vicino a me</option>` : "") +
-      MONDI.map((m) => `<option value="${m.id}"${!stato.vicino && stato.mondo === m.id ? " selected" : ""}>${esc(m.nome)} · ${m.n} posti</option>`).join("");
-    $("#fil-campo-livello").hidden = stato.vicino || !aree.length;
+    $("#fil-mondo").innerHTML = `<button type="button" class="fil-tasto" data-fil-mondo="vicino" aria-pressed="${stato.vicino}">Vicino a me</button>` +
+      MONDI.map((m) => `<button type="button" class="fil-tasto" data-fil-mondo="${m.id}" aria-pressed="${!stato.vicino && stato.mondo === m.id}">${esc(m.nome)} <span class="ct">${m.n}</span></button>`).join("");
+    const ha = !stato.vicino && aree.length > 0, apri = $("#fil-livello-apri");
+    apri.hidden = !ha; apri.setAttribute("aria-expanded", ha && livelliAperti);
     $("#fil-livello-et").textContent = stato.mondo === "roma" ? "Quartiere" : stato.mondo === "fuori" ? "Località" : "Zona";
-    $("#fil-livello").innerHTML = `<option value=""${stato.livello ? "" : " selected"}>${esc(nomeTutto(stato.mondo))} · ${nelMondo}</option>` + aree.map((a) =>
-      `<optgroup label="${esc(a.nome)}">${a.livelli.map((z) => `<option value="${esc(z.n)}"${stato.livello === z.n ? " selected" : ""}${!quanti(z) && stato.livello !== z.n ? " disabled" : ""}>${esc(z.n)} · ${quanti(z)}</option>`).join("")}</optgroup>`).join("");
+    $("#fil-livello-nome").textContent = stato.livello || nomeTutto(stato.mondo);
+    const tasto = (n, quanti, cl = "") => `<button type="button" class="fil-tasto${cl}" data-fil-livello="${esc(n)}" aria-pressed="${stato.livello === n}"${!quanti && stato.livello !== n ? " disabled" : ""}>${esc(n || nomeTutto(stato.mondo))} <span class="ct">${quanti}</span></button>`;
+    $("#fil-livello").hidden = !ha || !livelliAperti;
+    $("#fil-livello").innerHTML = `<div class="fila">${tasto("", nelMondo, " tutto")}</div>` + aree.map((a) => `<h4>${esc(a.nome.toUpperCase())}</h4><div class="fila">${a.livelli.map((z) => tasto(z.n, quanti(z))).join("")}</div>`).join("");
+  }
+  function apriLivelli(si) {
+    livelliAperti = si; disegnaZonaFiltri();
+    if (si) $("#fil-livello").scrollIntoView({ block: "nearest", behavior: ridotto() ? "auto" : "smooth" });
+  }
+  async function vicinoDaiFiltri(b) {
+    if (stato.vicino || cerco) return;
+    cerco = true; const prima = b.textContent; b.textContent = "Ti cerco…";
+    const err = await trovami();
+    cerco = false; b.textContent = prima;
+    if (err) { chiudiFiltri(); return finestraPosizione(err); }
+    conta("start"); percorso.segna();
+    const t = document.querySelector('#fil-mondo [data-fil-mondo="vicino"]'); if (t) t.focus({ preventScroll: true });
   }
   function mondoDaiFiltri(id) {
     if (!id) return;
     stato.mondo = id; stato.livello = ""; stato.vicino = false; gt.ovunque = false;
+    livelliAperti = (LIVELLI[id] || []).length > 0;   // cambiata città: i suoi quartieri si aprono da soli, è il passo dopo
     aggiorna(); if (!(LIVELLI[id] || []).length) contaZona(nomeTutto(id)); percorso.segna();
+    const t = document.querySelector(`#fil-mondo [data-fil-mondo="${id}"]`); if (t) t.focus({ preventScroll: true });
   }
   function livelloDaiFiltri(lv) {
-    stato.livello = lv; stato.vicino = false;
-    aggiorna(); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.segna(); if (stato.mondo === "roma") mappa.anticipa();
+    stato.livello = lv; stato.vicino = false; livelliAperti = false;   // scelto: l'elenco si richiude e resta il nome
+    aggiorna(); $("#fil-livello-apri").focus({ preventScroll: true }); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.segna(); if (stato.mondo === "roma") mappa.anticipa();
   }
   // «Scegli la zona» quando la zona sta nei FILTRI: si va alla mappa e la finestra si apre da sola
   function versoZona() {
     if (!zonaNeiFiltri()) return scorri($("#sez-mondi"));
-    versoRisultati(); percorso.avanza(); apriFiltri();
+    versoRisultati(); percorso.avanza(); apriFiltri(livelloDaScegliere());
   }
   // Che cosa è filtrato adesso: il pulsante FILTRI si accende, e in cima ai posti c'è scritto che cosa si sta vedendo
   function disegnaFiltri() {
@@ -1390,8 +1409,9 @@
   }
   let qPrimaDeiFiltri = "", vogliaPrimaDeiFiltri = "", zonaPrimaDeiFiltri = "";
   const zonaOra = () => [stato.mondo, stato.livello, stato.vicino].join("|");
-  function apriFiltri() {
+  function apriFiltri(conLivelli) {
     const d = $("#dlg-filtri"); if (d.open) return;
+    livelliAperti = conLivelli === true; disegnaZonaFiltri();
     conta("filtri");
     $("#q-f").value = $("#q").value; qPrimaDeiFiltri = stato.q; vogliaPrimaDeiFiltri = stato.voglia; zonaPrimaDeiFiltri = zonaOra();
     const zona = zonaNeiFiltri();
@@ -1611,7 +1631,7 @@
     if (cosa === "invita") return proponi(gt.x);
     if (cosa === "ovunque") { gt.ovunque = true; return gettone(); }
     if (cosa === "ora") { gt.ora = !gt.ora; return gettone(); }
-    if (cosa === "livello" && zonaNeiFiltri()) { d.close(); apriFiltri(); return $("#fil-livello").focus(); }
+    if (cosa === "livello" && zonaNeiFiltri()) { d.close(); return apriFiltri(true); }
     if (cosa === "livello") { d.close(); versoLivelli(); return toast(stato.mondo === "roma" ? "Tocca un quartiere, poi rimetti il gettone." : "Scegli una località, poi rimetti il gettone."); }
     if (cosa === "accedi") { d.close(); return accedi(); }
     if (cosa === "mappa") { d.close(); mostraSuMappa(gt.x.i); if (!mobile()) scorri($(".bar")); return; }
@@ -1934,8 +1954,9 @@
   // ---------- Eventi ----------
   $("#m-start").addEventListener("click", start);
   $("#m-livelli").addEventListener("click", versoZona);
-  $("#fil-mondo").addEventListener("change", (e) => mondoDaiFiltri(e.target.value));
-  $("#fil-livello").addEventListener("change", (e) => livelloDaiFiltri(e.target.value));
+  $("#fil-mondo").addEventListener("click", (e) => { const b = e.target.closest("[data-fil-mondo]"); if (!b) return; if (b.dataset.filMondo === "vicino") vicinoDaiFiltri(b); else if (stato.vicino || stato.mondo !== b.dataset.filMondo) mondoDaiFiltri(b.dataset.filMondo); });
+  $("#fil-livello-apri").addEventListener("click", () => apriLivelli(!livelliAperti));
+  $("#fil-livello").addEventListener("click", (e) => { const b = e.target.closest("[data-fil-livello]"); if (b && !b.disabled) livelloDaiFiltri(b.dataset.filLivello); });
   $("#m-gettone").addEventListener("click", gettone);
   $("#gettone").addEventListener("click", gettone);
   $("#mondi").addEventListener("click", (e) => { const b = e.target.closest("[data-mondo]"); if (b) scegliMondo(b.dataset.mondo); });

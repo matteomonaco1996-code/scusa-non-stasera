@@ -187,8 +187,9 @@
   <div class="corpo">
     <div class="fil-zona" id="fil-zona" hidden>
       <h3 class="fil-capo" id="fil-dove">DOVE</h3>
-      <label class="campo"><span class="sr">Città</span><select id="fil-mondo"></select></label>
-      <label class="campo" id="fil-campo-livello"><span class="sr" id="fil-livello-et">Quartiere</span><select id="fil-livello"></select></label>
+      <div class="fil-mondi" id="fil-mondo" role="group" aria-labelledby="fil-dove"></div>
+      <button class="fil-apri" type="button" id="fil-livello-apri" aria-expanded="false" aria-controls="fil-livello"><span id="fil-livello-et">Quartiere</span><b id="fil-livello-nome"></b><i aria-hidden="true">▼</i></button>
+      <div class="fil-livelli" id="fil-livello" role="group" aria-labelledby="fil-livello-et" hidden></div>
       <h3 class="fil-capo">CHE COSA</h3>
     </div>
     <p class="fil-nota" id="fil-nota">Puoi accenderne più di uno: tocca di nuovo per spegnerlo.</p>
