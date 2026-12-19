@@ -200,17 +200,46 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   dico('config.js vera: nessun errore', err.length === 0, err);
   await ctx.close();
 
-  // 7) Configurazione vera e senza accesso (muro per chi non è entrato): il sito di sempre, mappa chiusa
+  // 7) Configurazione vera e senza accesso (config.js → mappaOspiti: true): anche l'ospite arriva sulla mappa, con i
+  //    soli 3 posti che vede nell'elenco e una riga che invita a entrare; niente muro sopra la mappa
   ({ ctx, p, err, chieste } = await apri({ url: BASE, vero: true, centroVero: true }));
   await p.waitForTimeout(800);
   s = await stato(p);
-  dico('ospite: tutto come prima, mappa chiusa, niente MapLibre e nessuna richiesta a CARTO o OpenFreeMap', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && chieste.ofm === 0 && chieste.maplibre === 0 && !s.legenda, { s, chieste });
-  // L'ospite sceglie la zona (elenco, come sempre), poi fa l'accesso: conto.js lo dice al sito e si passa alla mappa
-  await zona(p, 'roma', 'Trastevere');
-  const daOspite = (await stato(p)).vista;
+  // Prima visita (termini non ancora accettati): finché non li accetti la mappa vera non si chiede a nessuno
+  let versoOfm = 0, lib = 0;
+  global.SNS_CONTO_VERO = true; global.SNS_CENTRO_VERO = true; const nuovo2 = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' }); global.SNS_CONTO_VERO = false; global.SNS_CENTRO_VERO = false;
+  await nuovo2.route(/tiles\.openfreemap\.org/, (r) => { versoOfm++; return r.abort(); });
+  const pn = await nuovo2.newPage(); pn.on('request', (r) => { if (/maplibre-gl-csp\.js/.test(r.url())) lib++; });
+  await pn.goto(BASE); await pn.waitForTimeout(1500);
+  const primaDi = { versoOfm, lib, termini: await pn.evaluate(() => document.querySelector('#dlg-termini').open) };
+  await pn.click('#termini-ok'); await pn.waitForTimeout(1500);
+  dico('prima visita da ospite: finché non accetti i termini niente MapLibre e nessuna richiesta a OpenFreeMap; accettati, la mappa si chiede', primaDi.termini && primaDi.versoOfm === 0 && primaDi.lib === 0 && lib === 1 && versoOfm > 0, { primaDi, versoOfm, lib });
+  await nuovo2.close();
+  dico('ospite: mappa al centro anche per lui, si parte dalla mappa, nessuna richiesta a CARTO', s.centro && !s.pw && s.vista === 'mappa' && chieste.carto === 0, { s, chieste });
+  await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(600);
+  s = await stato(p);
+  const og = await p.evaluate(() => { const g = document.querySelector('#gancio-mappa'), m = document.querySelector('#mappa'), r = g && g.getBoundingClientRect(), mr = m.getBoundingClientRect();
+    return { c: !!g && g.offsetParent !== null, testo: g ? g.querySelector('p').textContent : '', pulsante: g ? g.querySelector('[data-accedi]').textContent : '', dentro: !!r && r.top > mr.top && r.bottom <= mr.bottom && r.left >= mr.left && r.right <= mr.right,
+      muro: !!document.querySelector('#muro-mappa'), inerte: m.inert, schede: document.querySelectorAll('#cards .card').length, muroLista: !!document.querySelector('#muro') }; });
+  dico('ospite, scelta la zona: sulla mappa i 3 posti che vede nell’elenco (non gli altri), la mappa si tocca, niente muro sopra', s.vista === 'mappa' && s.puntini === 3 && !og.muro && !og.inerte && og.schede === 3 && og.muroLista && chieste.maplibre === 1, { s, og, chieste });
+  dico('…e in basso la riga che invita a entrare: «' + og.testo + '»', og.c && og.dentro && /Qui ne vedi 3 su \d+\. Gli altri \d+\? Scusa, non stasera… a meno che tu non entri: è gratis\./.test(og.testo) && /ACCEDI O REGISTRATI/.test(og.pulsante), og);
+  if (out) await p.screenshot({ path: out + '/centro-7-ospite.png' });
+  // tocco un posto: la scheda si apre e la riga le lascia il posto; chiusa la scheda, torna
+  const po = await p.evaluate(() => { const e = [...document.querySelectorAll('#mappa .leaflet-marker-pane .pin-area')].map((d) => d.getBoundingClientRect()).find((q) => q.width < 40); return e && { x: e.left + e.width / 2, y: e.top + e.height / 2 }; });
+  if (po) { await p.touchscreen.tap(po.x, po.y); await p.waitForTimeout(600); }
+  const conScheda = await p.evaluate(() => ({ scheda: !!document.querySelector('.leaflet-popup .card.in-pin'), gancio: document.querySelector('#gancio-mappa').offsetParent !== null }));
+  await p.evaluate(() => document.querySelector('.leaflet-popup-close-button').click()); await p.waitForTimeout(400);
+  dico('ospite: toccando un posto si apre la sua scheda, e la riga si toglie finché è aperta', conScheda.scheda && !conScheda.gancio && await p.evaluate(() => document.querySelector('#gancio-mappa').offsetParent !== null), conScheda);
+  // il pulsante della riga apre l'accesso
+  await p.click('#gancio-mappa [data-accedi]'); await p.waitForTimeout(500);
+  const dlg = await p.evaluate(() => { const d = document.querySelector('dialog[open]'); return d ? d.id : ''; });
+  dico('il pulsante della riga apre la finestra per entrare (' + dlg + ')', !!dlg, dlg);
+  await p.evaluate(() => document.querySelector('dialog[open]').close()); await p.waitForTimeout(300);
+  dico('ospite sulla mappa: nessun errore', err.length === 0, err);
+  const daOspite = (await stato(p)).puntini;
   await p.evaluate(() => { window.SNS.accesso(true, true); window.SNS.ridisegna(); }); await p.waitForTimeout(1200);   // come fa conto.js dopo l'accesso
   s = await stato(p);
-  dico('da ospite l’elenco; appena fatto l’accesso i posti si vedono sulla mappa', daOspite === 'lista' && s.centro && s.vista === 'mappa' && s.puntini > 10 && chieste.maplibre === 1, { daOspite, s, chieste });
+  dico('appena fatto l’accesso: sulla mappa ci sono tutti i posti (' + s.puntini + ') e la riga non c’è più', daOspite === 3 && s.centro && s.vista === 'mappa' && s.puntini > 10 && chieste.maplibre === 1 && await p.evaluate(() => document.querySelector('#gancio-mappa').hidden), { daOspite, s, chieste });
   // conto.js lo ripete a ogni rinnovo della sessione: chi intanto ha scelto LISTA ci resta
   await p.click('.seg button[data-view="lista"]'); await p.waitForTimeout(400);
   await p.evaluate(() => { window.SNS.accesso(true, true); window.SNS.ridisegna(); }); await p.waitForTimeout(400);

@@ -9,11 +9,16 @@
 
 **Privacy by design**
 - Senza account il sito non raccoglie nulla: niente analytics, niente cookie di terze parti, niente banner.
+- Ospiti sulla mappa (dal 19 dicembre 2026, privacy 1.9, `mappaOspiti: true`): anche chi non è entrato vede la mappa
+  vera, con i soli primi 3 posti. Quindi **ogni visitatore**, non più solo chi ha un account, manda il proprio IP a
+  OpenFreeMap aprendo il sito (alla prima visita solo dopo aver accettato i termini). Prima un ospite non contattava
+  nessun servizio esterno. Scelta di Matteo; da far valutare nella revisione legale (base giuridica, informativa).
+  Per tornare indietro: `mappaOspiti: false`.
 - Caratteri e librerie ospitati sul sito: nessuna chiamata a Google Fonts o CDN all’apertura.
 - Mappa (dal 18 dicembre 2026, privacy 1.8): per chi è entrato, con la mappa al centro (`mappaCentro` in `config.js`),
   i pezzi di mappa arrivano da OpenFreeMap (IP e zona guardata vanno a loro; nessuna chiave, nessun cookie secondo il
   loro README; servizio gratuito «così com'è», senza garanzie). MapLibre è ospitato in `vendor/maplibre` e si scarica
-  solo allora. Chi non è entrato ha la mappa chiusa e non contatta OpenFreeMap. CARTO non si usa più: dal 25 settembre
+  solo allora. Fino al 18 dicembre chi non era entrato aveva la mappa chiusa e non contattava OpenFreeMap (dal 19 vedi sopra). CARTO non si usa più: dal 25 settembre
   2026 senza chiave mostra solo «API KEY REQUIRED». Se `mappaCentro` torna false, il vecchio pulsante «Nomi vie · CARTO»
   ricompare ma non funziona senza chiave: va tolto o va messa una chiave, e la privacy va riscritta.
 - Posizione GPS: usata nel browser; inviata al server solo al check-in, confrontata e scartata.

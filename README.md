@@ -3,8 +3,8 @@
 **~~Scusa, non stasera.~~ ANZI SÌ!** Un sito in stile videogioco retrò per uscire
 senza programmare. I posti sono i 673 della lista Google Maps **“RistoMat”** di
 Matteo. Chi si registra guadagna **Coin** (i punti del gioco) con check-in e recensioni: funzione aperta a tutti
-dal 9 dicembre 2026 (prima, dal 6 dicembre, in prova). Senza accesso si vedono solo i primi 3 posti di ogni elenco
-e la mappa è chiusa (`ospiti: 3` in `config.js`); gli inviti restano liberi, il gettone si può usare 3 volte per
+dal 9 dicembre 2026 (prima, dal 6 dicembre, in prova). Senza accesso si vedono solo i primi 3 posti di ogni elenco,
+anche sulla mappa (`ospiti: 3` e, dal 19 dicembre 2026, `mappaOspiti: true` in `config.js`; prima la mappa era chiusa); gli inviti restano liberi, il gettone si può usare 3 volte per
 visita (`gettoniOspiti: 3`, dal 9 dicembre 2026), poi chiede di entrare.
 
 > Prima di andare online leggi **[LEGALE_E_SICUREZZA.md](LEGALE_E_SICUREZZA.md)**:

@@ -382,6 +382,14 @@ a.say.canzone:focus-visible { outline: 3px solid var(--ocra); outline-offset: 2p
 .muro.flash, .muro-mappa.flash { animation: flash .25s steps(2) 6; }
 .muro-mappa { position: absolute; inset: calc(2 * var(--px)); z-index: 2; align-content: center; padding: 20px; }   /* sopra la mappa, dentro il suo bordo */
 .muro-mappa[hidden] { display: none; }
+/* Ospiti sulla mappa: la riga che invita a entrare, in basso, accanto a + e −; sparisce mentre una scheda è aperta */
+.gancio-mappa { position: absolute; z-index: 2; left: 76px; right: 12px; bottom: 34px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; background: var(--carta); color: #250E10; box-shadow: 0 0 0 4px var(--edge), 4px 4px 0 4px rgb(37 14 16 / .35); font-size: 15px; line-height: 1.35; }
+.gancio-mappa p { margin: 0; flex: 1 1 180px; }
+.gancio-mappa .btn { flex: none; }
+.gancio-mappa[hidden], .map-col:has(#mappa.con-scheda) .gancio-mappa { display: none; }
+.gancio-mappa.flash { animation: flash .25s steps(2) 6; }
+@media (min-width: 961px) { .gancio-mappa { left: auto; max-width: 420px; } }
 .next-lv { display: grid; gap: 10px; margin-top: 8px; }
 .next-lv h3 { margin: 0; font: 400 25px/1.3 var(--f-title); color: var(--ocra); }
 

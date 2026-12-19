@@ -16,7 +16,8 @@ window.SNS_CONFIG = {
   conto: true,   // aperti a tutti dal 9 dicembre 2026 (prima, dal 6 dicembre, in prova: si vedevano solo con ?conto=prova)
   statistiche: true,
   // Muro dell'accesso: vale solo dove gli account sono accesi (dal 9 dicembre 2026: per tutti).
-  //   ospiti: 3 → chi non ha fatto l'accesso vede i primi 3 posti di ogni elenco e non la mappa (0 = nessun posto);
+  //   ospiti: 3 → chi non ha fatto l'accesso vede i primi 3 posti di ogni elenco (0 = nessun posto); sulla mappa
+  //               vede gli stessi 3 se mappaOspiti è acceso, altrimenti la mappa è chiusa;
   //               gli inviti restano liberi. Togli la riga per lasciare tutto aperto anche senza accesso.
   //   gettoniOspiti: 3 → chi non ha fatto l'accesso usa il gettone 3 volte per visita, poi il gettone chiede di entrare
   //               (0 = gettone solo con l'account). «Per visita» vuol dire finché la pagina non viene ricaricata o
@@ -52,7 +53,12 @@ window.SNS_CONFIG = {
   //   mappaGesti: true    → per tutti quelli con la mappa al centro
   //   mappaGesti: false   → come prima
   mappaGesti: "prova",
+  // Ospiti sulla mappa (dal 19 dicembre 2026): anche chi non ha fatto l'accesso arriva sulla mappa invece che
+  // sull'elenco. Ci vede solo i posti che vede nell'elenco (i primi «ospiti», oggi 3) e una riga che invita a entrare.
+  //   mappaOspiti: true  → ospiti sulla mappa (vale solo con mappaCentro acceso)
+  //   mappaOspiti: false → come prima: da ospite elenco e mappa chiusa
+  mappaOspiti: true,
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
-  versionePrivacy: "1.8",
+  versionePrivacy: "1.9",
 };

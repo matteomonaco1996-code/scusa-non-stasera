@@ -149,7 +149,9 @@
   // o la zona si arriva sulla mappa, il power-up si sceglie dalla tendina FILTRI e lo sfondo di CARTO è sempre acceso
   // (prima di accenderla per tutti va aggiornata privacy.html, che oggi dice: CARTO solo se premi il pulsante).
   const MAPPA_CENTRO = CFG.mappaCentro === "prova" ? /[?&]mappa=prova(&|$)/.test(location.search) : CFG.mappaCentro === true;
-  const alCentro = () => MAPPA_CENTRO && !ospite();
+  // mappaOspiti: anche chi non ha fatto l'accesso arriva sulla mappa, con i soli posti che vede nell'elenco e una riga che invita a entrare
+  const CENTRO_OSPITI = CFG.mappaOspiti === true;
+  const alCentro = () => MAPPA_CENTRO && (CENTRO_OSPITI || !ospite());
   // Gesti della mappa vera (in prova dal 19 dicembre 2026). Con la mappa al centro la mappa la muove MapLibre da sé, con i
   // gesti delle app di mappe (un dito, due dita, inerzia, doppio tocco); puntini, gruppi e schede sono suoi elementi.
   // In config.js  mappaGesti: "prova" = solo aprendo il sito con ?gesti=prova · true = per tutti · false o assente = no.
@@ -616,12 +618,34 @@
   }
   // Si chiude una finestra: se sotto c'era il muro, adesso si vede
   document.addEventListener("close", () => { if (muroVisto || !occhio) return; for (const g of guardati) { occhio.unobserve(g); occhio.observe(g); } }, true);
-  let muroSu = null, muroMappa = null;
+  let muroSu = null, muroMappa = null, gancio = null;
+  const apertiOspite = () => ultimi.slice(0, OSPITI);   // i posti che un ospite vede: i primi dell'elenco
+  // Ospiti sulla mappa (mappaOspiti): niente muro sopra la mappa, ma una riga in basso che dice quanti posti mancano e invita a entrare
+  function scriviGancio() {
+    if (!gancio) return;
+    const chiusi = Math.max(0, ultimi.length - OSPITI);
+    gancio.querySelector("p").innerHTML = !ultimi.length ? "Con l’account: tutti i posti, gettone senza limite e Coin."
+      : chiusi ? `Qui ne vedi <b>${ultimi.length - chiusi} su ${ultimi.length}</b>. ${chiusi === 1 ? "L’altro" : `Gli altri ${chiusi}`}? Scusa, non stasera… a meno che tu non entri: è gratis.`
+      : "Questi li vedi tutti. Altrove ce ne sono molti di più: entra, è gratis.";
+  }
+  function versoGancio() { if (mobile()) impostaVista("mappa"); if (gancio) lampeggia(gancio); else accedi(); }
   function applicaMuro() {
     const su = ospite();
+    if (su && alCentro()) scriviGancio();
     if (su === muroSu) return false;
     muroSu = su;
     document.body.classList.toggle("ospite", su);
+    if (su && alCentro()) {
+      if (!gancio) {
+        gancio = document.createElement("div");
+        gancio.className = "gancio-mappa"; gancio.id = "gancio-mappa";
+        gancio.innerHTML = `<p></p><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button>`;
+        $(".map-col").appendChild(gancio);
+      }
+      gancio.hidden = false; scriviGancio(); guardaMuro(gancio);
+      return true;
+    }
+    if (gancio) gancio.hidden = true;
     if (su && !muroMappa) {
       muroMappa = document.createElement("div");
       muroMappa.className = "muro-mappa"; muroMappa.id = "muro-mappa";
@@ -635,7 +659,7 @@
     $("#mappa").inert = su;   // sotto il muro la mappa non si tocca e non prende il fuoco della tastiera
     return true;
   }
-  const perMappa = () => (ospite() ? [] : ultimi);
+  const perMappa = () => (!ospite() ? ultimi : alCentro() ? apertiOspite() : []);
   function versoMuro() { const el = $("#muro"); if (el) { scorri(el, "center"); lampeggia(el); } else accedi(); }
   function disegnaLista() {
     ultimi = risultati();
@@ -859,7 +883,7 @@
       if (ioDove) posizione(ioDove);
       if (!nascosta()) { m.invalidateSize(); disegna(ultima); } else sporca = true;
     }
-    let legenda = null;
+    let legenda = null, attesaTermini = false;
     // Sul telefono, con la mappa al centro, la mappa va da sotto la barra fino in fondo allo schermo: la barra cambia
     // altezza (nomi lunghi, caratteri che arrivano), quindi si misura e si passa al foglio di stile
     let barraMisurata = false;
@@ -882,7 +906,10 @@
       // gesto piccolo non cambiava niente); i pulsanti + e − fanno sempre un passo intero
       m.options.zoomSnap = 0; m.options.zoomDelta = 1;
       sottoBarra();
-      if (GESTI) mappaViva(); else mappaVera();
+      // La mappa vera chiama OpenFreeMap: alla prima visita si aspetta che i termini (con il rimando alla privacy) siano accettati
+      const via = () => (GESTI ? mappaViva() : mappaVera());
+      if (memoria.get("sns-termini") === ((window.SNS_CONFIG || {}).versioneTermini || "1")) via();
+      else if (!vettori && !attesaTermini) { attesaTermini = true; $("#termini-ok").addEventListener("click", via, { once: true }); }
       if (legenda) return;
       // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
       legenda = L.control({ position: "topleft" });
@@ -1073,7 +1100,8 @@
       const scegli = (i) => { if (!viva) return; const v = viva.scelto === undefined ? null : viva.perId.get(viva.scelto); if (v) v.getElement().classList.remove("scelto");
         viva.scelto = i; const n = i === undefined ? null : viva.perId.get(i); if (n) n.getElement().classList.add("scelto"); };
       scegli(x.i);   // il segno del posto aperto si alza e saltella
-      pop.on("close", () => { if (viva && viva.pop === pop) { viva.pop = null; scegli(undefined); } });
+      el.classList.add("con-scheda");
+      pop.on("close", () => { if (viva && viva.pop === pop) { viva.pop = null; scegli(undefined); el.classList.remove("con-scheda"); } });
       const e = pop.getElement();   // come i fumetti di Leaflet (popupopen): la scheda completa e i pulsanti (moneta, Maps)
       e.addEventListener("click", (ev) => { const a = ev.target.closest("[data-scheda]"); if (a) { ev.preventDefault(); mostraScheda(+a.dataset.scheda); } });
       e.addEventListener("click", suClic);
@@ -1098,6 +1126,7 @@
       pop.getElement().addEventListener("click", (e) => { const b = e.target.closest("[data-sf]"); if (!b) return;
         e.stopPropagation(); k = (k + +b.dataset.sf + g.length) % g.length; pop.setHTML(html()); });
     }
+    m.on("popupopen", () => el.classList.add("con-scheda")); m.on("popupclose", () => el.classList.remove("con-scheda"));
     m.on("popupopen", (e) => {
       const el = e.popup.getElement(), a = el.querySelector("[data-scheda]");
       if (a) a.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+a.dataset.scheda); });
@@ -1367,11 +1396,12 @@
     stato.vista = v; $(".main").dataset.view = v;
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === v));
     if (cambia && mobile() && conAllinea) allinea();
-    if (v === "mappa" && !ospite()) mappa.mostra();
+    if (v === "mappa" && (alCentro() || !ospite())) mappa.mostra();
   }
   function lampeggia(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   function mostraScheda(i) {
     if (alCentro()) {   // mappa al centro: la scheda si apre sul suo puntino (dal gettone, dalla bolla, dal profilo)
+      if (ospite() && !apertiOspite().some((x) => x.i === i)) return versoGancio();   // è tra i posti chiusi: si mostra l'invito a entrare
       if (!ultimi.some((x) => x.i === i)) { const x = DATA[i]; Object.assign(stato, { mondo: x.m, livello: "", vicino: false, voglia: "", q: "" }); $("#q").value = ""; aggiorna({ adatta: false }); }
       const prima = stato.vista; impostaVista("mappa", false); mappa.vai(i);
       if (prima !== stato.vista) percorso.avanza();
@@ -1387,7 +1417,8 @@
     percorso.avanza({ p: i });
   }
   function mostraSuMappa(i) {
-    if (ospite()) { if (mobile()) { impostaVista("mappa"); allinea(); } else if (muroMappa) lampeggia(muroMappa); return; }   // mappa chiusa: si mostra il muro
+    if (ospite() && alCentro() && !apertiOspite().some((x) => x.i === i)) return versoGancio();
+    if (ospite() && !alCentro()) { if (mobile()) { impostaVista("mappa"); allinea(); } else if (muroMappa) lampeggia(muroMappa); return; }   // mappa chiusa: si mostra il muro
     if (mobile()) { impostaVista("mappa"); allinea(); } mappa.vai(i); const el = document.getElementById("p" + i); if (el && !mobile()) lampeggia(el); if (mobile()) percorso.avanza({ p: i });   // sul computer la mappa è già lì: non è un passo
   }
 
@@ -1534,7 +1565,7 @@
       segnaInCorso();
       // Mappa al centro: la mappa, dietro la finestra, va sul posto pescato con la sua scheda aperta. Chiusa la
       // finestra, è lì. Sul telefono solo se stai guardando la mappa: se hai scelto la lista, resti sulla lista.
-      if (alCentro() && (!mobile() || stato.vista === "mappa")) mappa.vai(x.i);
+      if (alCentro() && (!mobile() || stato.vista === "mappa") && (!ospite() || apertiOspite().some((y) => y.i === x.i))) mappa.vai(x.i);   // da ospite solo se è tra i posti che vede
     };
     if (ridotto() || n < 2) return fine();
     let k = 0;
@@ -1756,7 +1787,7 @@
     accessoAperto() { if (muroVisto && !muroAccedi && ospite()) { muroAccedi = true; if (VISITA_NUOVA) conta("muro_accedi"); } },
     ridisegna() {
       const m = stato.mostrati; disegnaLista(); if (m > PAGINA) { stato.mostrati = m; disegnaLista(); } disegnaOverworld();
-      if (applicaMuro()) { mappa.aggiorna(perMappa(), true); if (!ospite() && (!mobile() || stato.vista === "mappa")) mappa.mostra(); } else mappa.ridisegna();
+      if (applicaMuro()) { mappa.aggiorna(perMappa(), true); if ((alCentro() || !ospite()) && (!mobile() || stato.vista === "mappa")) mappa.mostra(); } else mappa.ridisegna();
     },
     start: () => start(),
     mostraScheda: (id) => { const x = perId.get(id); if (x) mostraScheda(x.i); },
