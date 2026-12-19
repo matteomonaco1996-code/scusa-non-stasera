@@ -46,6 +46,12 @@ window.SNS_CONFIG = {
   //   mappaCentro: "prova" → solo aprendo il sito con ?mappa=prova in fondo all'indirizzo
   //   mappaCentro: false   → come prima
   mappaCentro: true,
+  // Mappa con i gesti suoi (in prova dal 19 dicembre 2026): con la mappa al centro, a muoversi e ingrandirsi è
+  // direttamente la mappa vera (MapLibre), come nelle app di mappe; il disegno di Roma resta di riserva.
+  //   mappaGesti: "prova" → solo aprendo il sito con ?gesti=prova in fondo all'indirizzo
+  //   mappaGesti: true    → per tutti quelli con la mappa al centro
+  //   mappaGesti: false   → come prima
+  mappaGesti: "prova",
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
   versionePrivacy: "1.8",

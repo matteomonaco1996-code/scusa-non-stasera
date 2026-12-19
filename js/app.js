@@ -150,6 +150,10 @@
   // (prima di accenderla per tutti va aggiornata privacy.html, che oggi dice: CARTO solo se premi il pulsante).
   const MAPPA_CENTRO = CFG.mappaCentro === "prova" ? /[?&]mappa=prova(&|$)/.test(location.search) : CFG.mappaCentro === true;
   const alCentro = () => MAPPA_CENTRO && !ospite();
+  // Gesti della mappa vera (in prova dal 19 dicembre 2026). Con la mappa al centro la mappa la muove MapLibre da sé, con i
+  // gesti delle app di mappe (un dito, due dita, inerzia, doppio tocco); puntini, gruppi e schede sono suoi elementi.
+  // In config.js  mappaGesti: "prova" = solo aprendo il sito con ?gesti=prova · true = per tutti · false o assente = no.
+  const GESTI = CFG.mappaGesti === "prova" ? /[?&]gesti=prova(&|$)/.test(location.search) : CFG.mappaGesti === true;
   function accedi() { if (SNS.accedi) SNS.accedi(); else toast("L’accesso non si è caricato: ricarica la pagina."); }
   if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.";
   // Da dove arriva la visita: solo una categoria tra poche, mai l'indirizzo della pagina di provenienza.
@@ -784,27 +788,76 @@
     let vettori = null;
     function aRiserva() { if (riserva) return; riserva = true; el.classList.add("riserva"); if (!nascosta()) caricaBase(); }
     function carica(src) { return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+    async function caricaMapLibre(perLeaflet) {
+      if (!document.querySelector('link[href="vendor/maplibre/maplibre-gl.css"]')) {
+        const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/maplibre/maplibre-gl.css"; document.head.appendChild(css);
+      }
+      if (!window.maplibregl) await carica("vendor/maplibre/maplibre-gl-csp.js");
+      if (!window.maplibregl || !window.maplibregl.setWorkerUrl) throw new Error("MapLibre non caricato");
+      window.maplibregl.setWorkerUrl("vendor/maplibre/maplibre-gl-csp-worker.js");   // il worker è un file del sito: la CSP non deve aprire blob:
+      if (perLeaflet && !L.maplibreGL) await carica("vendor/maplibre/leaflet-maplibre-gl.js");
+    }
+    // Si torna al disegno di Roma solo se OpenFreeMap non risponde: errore sull'elenco della mappa (un errore senza
+    // tassello) o 3 tasselli persi prima che ne arrivi uno. Un tassello perso per strada (capita con la rete del
+    // telefono) lascia un buco che si riempie muovendo la mappa: non deve togliere la mappa vera per tutta la visita.
+    function guarda(gl, seNo) {
+      let pezzi = 0, errori = 0;
+      gl.on("error", (e) => { console.warn("Mappa vera:", e && e.error && e.error.message); errori++; if (!pezzi && (!(e && e.tile) || errori >= 3)) seNo(); });
+      gl.on("data", (e) => { if (e.dataType === "source" && (e.tile || e.isSourceLoaded)) pezzi++; });
+      gl.on("webglcontextlost", seNo);
+    }
     async function mappaVera() {
       if (vettori) return;
       vettori = true;
       try {
-        if (!document.querySelector('link[href="vendor/maplibre/maplibre-gl.css"]')) {
-          const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/maplibre/maplibre-gl.css"; document.head.appendChild(css);
-        }
-        if (!window.maplibregl) await carica("vendor/maplibre/maplibre-gl-csp.js");
-        if (!window.maplibregl || !window.maplibregl.setWorkerUrl) throw new Error("MapLibre non caricato");
-        window.maplibregl.setWorkerUrl("vendor/maplibre/maplibre-gl-csp-worker.js");   // il worker è un file del sito: la CSP non deve aprire blob:
-        if (!L.maplibreGL) await carica("vendor/maplibre/leaflet-maplibre-gl.js");
+        await caricaMapLibre(true);
         vettori = L.maplibreGL({ style: "mappa/stile.json", interactive: false }).addTo(m);
-        // Si torna al disegno di Roma solo se OpenFreeMap non risponde: errore sull'elenco della mappa (un errore senza
-        // tassello) o 3 tasselli persi prima che ne arrivi uno. Un tassello perso per strada (capita con la rete del
-        // telefono) lascia un buco che si riempie muovendo la mappa: non deve togliere la mappa vera per tutta la visita.
-        let pezzi = 0, errori = 0;
-        const gl = vettori.getMaplibreMap();
-        gl.on("error", (e) => { console.warn("Mappa vera:", e && e.error && e.error.message); errori++; if (!pezzi && (!(e && e.tile) || errori >= 3)) aRiserva(); });
-        gl.on("data", (e) => { if (e.dataType === "source" && (e.tile || e.isSourceLoaded)) pezzi++; });
-        gl.on("webglcontextlost", aRiserva);
+        guarda(vettori.getMaplibreMap(), aRiserva);
       } catch (e) { console.warn("Mappa vera non disponibile, uso il disegno di Roma:", e && e.message); aRiserva(); }
+    }
+    // ---- Mappa viva (GESTI): la mappa vera fa tutto da sé; Leaflet resta sotto, pronto se la mappa vera non arriva ----
+    let viva = null;   // { gl, box, segni, pop, io }
+    async function mappaViva() {
+      if (vettori) return;
+      vettori = true;
+      try {
+        await caricaMapLibre(false);
+        const box = document.createElement("div");
+        box.className = "mappa-viva";
+        el.appendChild(box);
+        L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);   // Leaflet, sotto, non deve sentire i tocchi
+        const c = m.getCenter();
+        const gl = new maplibregl.Map({ container: box, style: "mappa/stile.json", center: [c.lng, c.lat], zoom: m.getZoom() - 1, minZoom: 3, maxZoom: 19,
+          dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: 0 });
+        gl.touchZoomRotate.disableRotation(); gl.keyboard.disableRotation();   // il nord resta in alto, come la legenda e i nomi
+        gl.addControl({ onAdd() {
+          const d = document.createElement("div");
+          d.className = "maplibregl-ctrl leaflet-bar viva-zoom";
+          d.innerHTML = `<a href="#" role="button" class="viva-piu" title="Avvicina" aria-label="Avvicina">+</a><a href="#" role="button" class="viva-meno" title="Allontana" aria-label="Allontana">−</a>`;
+          d.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); if (a.classList.contains("viva-piu")) gl.zoomIn(); else gl.zoomOut(); });
+          return d;
+        }, onRemove() {} }, "bottom-left");
+        gl.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }), "bottom-right");
+        viva = { gl, box, segni: [], perId: new Map(), pop: null, io: null };
+        el.classList.add("viva");
+        maniLeaflet(false);
+        strato.clearLayers(); punti.clear(); m.closePopup();   // i segni di Leaflet disegnati mentre la mappa vera arrivava
+        guarda(gl, lasciaViva);
+        gl.on("zoomend", () => { if (viva && !nascosta()) disegnaViva(ultima); });   // i gruppi dipendono dallo zoom
+        if (ioDove) posizione(ioDove);
+        if (!nascosta()) { gl.resize(); sporca = false; disegnaViva(ultima); if (daAdattare) { daAdattare = false; adattaA(ultima); } } else sporca = true;
+      } catch (e) { console.warn("Mappa viva non disponibile, uso il disegno di Roma:", e && e.message); lasciaViva(); }
+    }
+    // Leaflet, sotto la mappa viva, non si muove: niente trascinamenti o frecce su una mappa che non si vede
+    function maniLeaflet(si) { ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom", "boxZoom", "keyboard"].forEach((h) => m[h] && m[h][si ? "enable" : "disable"]()); }
+    // La mappa vera non arriva: si torna a Leaflet con il disegno di Roma, con i posti e il punto dove sei
+    function lasciaViva() {
+      if (viva) { const { gl, box } = viva; viva = null; try { gl.remove(); } catch (e) { /* già via */ } box.remove(); }
+      el.classList.remove("viva");
+      maniLeaflet(true);
+      aRiserva();
+      if (ioDove) posizione(ioDove);
+      if (!nascosta()) { m.invalidateSize(); disegna(ultima); } else sporca = true;
     }
     let legenda = null;
     // Sul telefono, con la mappa al centro, la mappa va da sotto la barra fino in fondo allo schermo: la barra cambia
@@ -817,7 +870,7 @@
         const h = Math.round(bar.getBoundingClientRect().height + (parseFloat(getComputedStyle(bar).top) || 0));
         if (document.documentElement.style.getPropertyValue("--sotto-barra") === h + "px") return;
         document.documentElement.style.setProperty("--sotto-barra", h + "px");
-        if (!nascosta()) m.invalidateSize();
+        if (!nascosta()) { m.invalidateSize(); if (viva) viva.gl.resize(); }
       };
       misura();
       if (window.ResizeObserver) new ResizeObserver(misura).observe(bar); else addEventListener("resize", misura);
@@ -829,7 +882,7 @@
       // gesto piccolo non cambiava niente); i pulsanti + e − fanno sempre un passo intero
       m.options.zoomSnap = 0; m.options.zoomDelta = 1;
       sottoBarra();
-      mappaVera();
+      if (GESTI) mappaViva(); else mappaVera();
       if (legenda) return;
       // I colori dei quadratini, spiegati: chiusa è una parola sola, si apre toccandola
       legenda = L.control({ position: "topleft" });
@@ -857,7 +910,7 @@
     if (!nascostaSubito() && !ospite()) caricaBase();   // sotto il muro lo sfondo non serve: si scarica quando la mappa si apre
     const strato = L.layerGroup().addTo(m);
     const punti = new Map();
-    let io = null, ultima = [], daAdattare = false;
+    let io = null, ioDove = null, ultima = [], daAdattare = false;
     // Due livelli: sopra i quadratini visibili (hanno sempre la precedenza), sotto un'area larga
     // e invisibile intorno a ciascuno, così col dito si prendono bene anche se manchi il centro.
     m.createPane("aree").style.zIndex = 590;
@@ -880,7 +933,12 @@
         const vicini = lista.filter((x) => minuti(x.km) <= 25);
         pts = (vicini.length >= 3 ? vicini : lista.slice(0, 8)).map((x) => [x.la, x.lo]).concat([[stato.pos.la, stato.pos.lo]]);
       }
-      if (pts.length) m.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: 16, animate: false });
+      if (!pts.length) return;
+      if (viva) {   // MapLibre conta lo zoom con un livello in meno di Leaflet (tasselli da 512 invece che da 256)
+        const lo = pts.map((q) => q[1]), la = pts.map((q) => q[0]);
+        return viva.gl.fitBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: 36, maxZoom: 15, duration: 0 });
+      }
+      m.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: 16, animate: false });
     }
     // I segnaposti si costruiscono solo quando la mappa si vede. Sul telefono la mappa parte nascosta dietro la
     // lista: farne quasi mille all'apertura, e rifarli a ogni filtro, rallentava tutto per niente.
@@ -889,17 +947,19 @@
       ultima = lista;
       if (nascosta()) { sporca = true; if (adatta) daAdattare = true; return; }
       sporca = false;
-      disegna(lista);
+      if (viva) disegnaViva(lista); else disegna(lista);
       if (adatta) { daAdattare = false; adattaA(lista); }
     }
-    function pronta() { if (sporca) { sporca = false; disegna(ultima); } }
+    function pronta() { if (sporca) { sporca = false; if (viva) disegnaViva(ultima); else disegna(ultima); } }
     // Mappa al centro: i posti troppo vicini per toccarli uno a uno diventano un riquadro con il numero. Toccandolo la
     // mappa si avvicina finché si separano; se sono nello stesso palazzo, un fumetto con i nomi. I gruppi dipendono solo
     // dallo zoom (coordinate in pixel di tutta la mappa), quindi si rifanno quando cambia lo zoom e non quando la sposti.
     const VICINI = 34;   // px: sotto questa distanza due segni si toccano (un riquadro con due cifre è largo una trentina di px)
-    function gruppi(lista) {
-      const z = m.getZoom(), peso = (x) => (x.nt ? 2 : x.dr ? 1 : 0);
-      const pts = lista.map((x) => ({ x, p: m.project([x.la, x.lo], z) })).sort((a, b) => peso(b.x) - peso(a.x));
+    const peso = (x) => (x.nt ? 2 : x.dr ? 1 : 0);
+    function gruppi(lista, proietta) {
+      const z = m.getZoom();
+      proietta = proietta || ((x) => m.project([x.la, x.lo], z));
+      const pts = lista.map((x) => ({ x, p: proietta(x) })).sort((a, b) => peso(b.x) - peso(a.x));
       const preso = new Set(), out = [];
       for (const a of pts) {
         if (preso.has(a)) continue;
@@ -910,10 +970,11 @@
       return out;
     }
     // Più posti nello stesso punto: una scheda alla volta, con ◀ ▶ per passare alla prossima
+    const testaSfoglia = (k, n) => `<div class="sfoglia"><button type="button" data-sf="-1" aria-label="Posto precedente">◀</button><span>${k + 1} di ${n}</span><button type="button" data-sf="1" aria-label="Posto successivo">▶</button></div>`;
     function sfoglia(g, c) {
       let k = 0;
       const pop = L.popup(fumetto()).setLatLng(c);
-      const vedi = () => pop.setContent(`<div class="sfoglia"><button type="button" data-sf="-1" aria-label="Posto precedente">◀</button><span>${k + 1} di ${g.length}</span><button type="button" data-sf="1" aria-label="Posto successivo">▶</button></div>` + popup(g[k]));
+      const vedi = () => pop.setContent(testaSfoglia(k, g.length) + popup(g[k]));
       vedi(); pop.openOn(m);
       pop.getElement().addEventListener("click", (e) => { const b = e.target.closest("[data-sf]"); if (!b) return;
         e.stopPropagation();   // il pulsante sparisce col nuovo contenuto: senza questo la mappa crederebbe a un tocco fuori e chiuderebbe il fumetto
@@ -929,7 +990,7 @@
         } else m.fitBounds(b.pad(0.5), { maxZoom: Math.min(18, m.getZoom() + 3) });
       });
     }
-    m.on("zoomend", () => { if (alCentro() && !nascosta() && ultima.length) disegna(ultima); });
+    m.on("zoomend", () => { if (alCentro() && !viva && !nascosta() && ultima.length) disegna(ultima); });
     function disegna(lista) {
       strato.clearLayers(); punti.clear();
       const visti = SNS.visitati || new Set();
@@ -942,21 +1003,96 @@
         punti.set(x.i, mk);
       }
     }
-    function mostra() { caricaBase(); m.invalidateSize(); pronta(); if (daAdattare) { adattaA(ultima); daAdattare = false; } }
+    function mostra() { caricaBase(); m.invalidateSize(); if (viva) viva.gl.resize(); pronta(); if (daAdattare) { adattaA(ultima); daAdattare = false; } }
     function vai(i) {
       caricaBase();
-      const x = DATA[i]; daAdattare = false; m.invalidateSize(); pronta();
+      const x = DATA[i]; daAdattare = false; m.invalidateSize();
+      if (viva) { viva.gl.resize(); pronta(); viva.gl.jumpTo({ center: [x.lo, x.la], zoom: Math.max(viva.gl.getZoom(), 15) }); return apriViva(x); }
+      pronta();
       m.setView([x.la, x.lo], Math.max(m.getZoom(), 16), { animate: false });
       const mk = punti.get(i);
       if (mk) mk.openPopup(); else L.popup(fumetto()).setLatLng([x.la, x.lo]).setContent(popup(x)).openOn(m);
     }
-    function posizione(p) { if (io) { m.removeLayer(io); io = null; } if (p) io = L.marker([p.la, p.lo], { icon: I.io, keyboard: false, zIndexOffset: 1000 }).bindTooltip("Tu").addTo(m); }
+    function posizione(p) {
+      ioDove = p || null;
+      if (io) { m.removeLayer(io); io = null; }
+      if (viva) {
+        if (viva.io) { viva.io.remove(); viva.io = null; }
+        if (p) { const d = segnoViva("io", "", "Tu"); d.classList.add("segno-io"); viva.io = new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat([p.lo, p.la]).addTo(viva.gl); }
+        return;
+      }
+      if (p) io = L.marker([p.la, p.lo], { icon: I.io, keyboard: false, zIndexOffset: 1000 }).bindTooltip("Tu").addTo(m);
+    }
+    // ---- I segni e le schede della mappa viva ----
+    function segnoViva(cls, testo, titolo) {
+      const d = document.createElement("div");
+      d.className = "pin-area segno-vivo";
+      d.innerHTML = `<span class="pin ${cls}">${testo}</span>`;
+      d.title = titolo;
+      return d;
+    }
+    function tocca(d, quando) {
+      d.setAttribute("role", "button"); d.tabIndex = 0; d.setAttribute("aria-label", d.title);
+      d.addEventListener("click", (e) => { e.stopPropagation(); quando(); });   // il tocco sul segno non è un tocco sulla mappa (che chiuderebbe la scheda)
+      d.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); quando(); } });
+    }
+    function disegnaViva(lista) {
+      viva.segni.forEach((s) => s.remove()); viva.segni = []; viva.perId = new Map();
+      const gl = viva.gl, z = gl.getZoom(), lato = 512 * 2 ** z, visti = SNS.visitati || new Set();
+      el.classList.toggle("zoom-lontano", z < 12);
+      const gg = alCentro() ? gruppi(lista, (x) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x.lo, x.la]); return { x: c.x * lato, y: c.y * lato }; }) : lista.map((x) => [x]);
+      const metti = (d, dove, quando) => { tocca(d, quando); viva.segni.push(new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat(dove).addTo(gl)); };
+      // l'ultimo aggiunto sta sopra: prima i posti senza riga, poi quelli con IN BREVE, poi i gruppi
+      gg.filter((g) => g.length === 1).map((g) => g[0]).sort((a, b) => peso(a) - peso(b)).forEach((x) => {
+        metti(segnoViva(visti.has(x.id) ? "visto" : x.nt || x.dr ? "breve" : "", "", x.n), [x.lo, x.la], () => apriViva(x));
+        viva.perId.set(x.i, viva.segni[viva.segni.length - 1]);
+      });
+      gg.filter((g) => g.length > 1).forEach((g) => {
+        const lo = g.map((x) => x.lo), la = g.map((x) => x.la), sw = [Math.min(...lo), Math.min(...la)], ne = [Math.max(...lo), Math.max(...la)];
+        const c = [(sw[0] + ne[0]) / 2, (sw[1] + ne[1]) / 2], stesso = sw[0] === ne[0] && sw[1] === ne[1];
+        const d = segnoViva("gruppo", g.length, `${g.length} posti qui vicino: tocca per avvicinarti`);
+        d.classList.add("segno-gruppo");
+        metti(d, c, () => {
+          if (gl.getZoom() >= 17 || stesso) sfogliaViva(g, c);   // stesso palazzo: avvicinarsi non li separa
+          else gl.fitBounds([sw, ne], { padding: 80, maxZoom: Math.min(17, gl.getZoom() + 3), duration: ridotto() ? 0 : 400 });
+        });
+      });
+    }
+    function apriViva(x, html) {
+      if (viva.pop) viva.pop.remove();
+      const pop = viva.pop = new maplibregl.Popup({ className: "fumetto-scheda", maxWidth: "320px", offset: 14, focusAfterOpen: false })
+        .setLngLat([x.lo, x.la]).setHTML(html || popup(x)).addTo(viva.gl);
+      pop.on("close", () => { if (viva && viva.pop === pop) viva.pop = null; });
+      const e = pop.getElement();   // come i fumetti di Leaflet (popupopen): la scheda completa e i pulsanti (moneta, Maps)
+      e.addEventListener("click", (ev) => { const a = ev.target.closest("[data-scheda]"); if (a) { ev.preventDefault(); mostraScheda(+a.dataset.scheda); } });
+      e.addEventListener("click", suClic);
+      dentroViva(pop);
+      return pop;
+    }
+    // Come i fumetti di Leaflet: se la scheda esce dalla mappa, la mappa si sposta quanto basta
+    function dentroViva(pop) {
+      requestAnimationFrame(() => {
+        const e = pop.getElement();
+        if (!viva || !e || !e.isConnected) return;
+        const r = e.getBoundingClientRect(), b = viva.box.getBoundingClientRect(), su = b.top + 56, giu = b.bottom - 28, sx = b.left + 12, dx = b.right - 12;
+        const y = r.top < su ? r.top - su : r.bottom > giu ? Math.min(r.bottom - giu, r.top - su) : 0;
+        const x = r.left < sx ? r.left - sx : r.right > dx ? r.right - dx : 0;
+        if (x || y) viva.gl.panBy([x, y], { duration: ridotto() ? 0 : 250 });
+      });
+    }
+    function sfogliaViva(g, c) {
+      let k = 0;
+      const html = () => testaSfoglia(k, g.length) + popup(g[k]);
+      const pop = apriViva({ lo: c[0], la: c[1] }, html());
+      pop.getElement().addEventListener("click", (e) => { const b = e.target.closest("[data-sf]"); if (!b) return;
+        e.stopPropagation(); k = (k + +b.dataset.sf + g.length) % g.length; pop.setHTML(html()); });
+    }
     m.on("popupopen", (e) => {
       const el = e.popup.getElement(), a = el.querySelector("[data-scheda]");
       if (a) a.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+a.dataset.scheda); });
       el.addEventListener("click", suClic);   // moneta e link a Maps: suClic li gestisce una volta sola, da qui o dal documento
     });
-    addEventListener("resize", () => { m.invalidateSize(); if (!nascosta()) { pronta(); if (daAdattare) { adattaA(ultima); daAdattare = false; } } });
+    addEventListener("resize", () => { m.invalidateSize(); if (!nascosta()) { if (viva) viva.gl.resize(); pronta(); if (daAdattare) { adattaA(ultima); daAdattare = false; } } });
     // Lo sfondo di Roma pesa: lo si scarica in anticipo, senza fretta, solo dopo che è stata scelta una zona
     // (così chi apre la mappa non aspetta) e mai con il risparmio dati acceso o una rete molto lenta.
     let anticipata = false;
@@ -968,7 +1104,7 @@
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";
       document.head.appendChild(l);
     }
-    return { aggiorna, vai, posizione, mostra, anticipa, modoCentro, chiudi: () => m.closePopup(), ridisegna: () => aggiorna(ultima, false) };
+    return { aggiorna, vai, posizione, mostra, anticipa, modoCentro, chiudi: () => { if (viva && viva.pop) viva.pop.remove(); m.closePopup(); }, ridisegna: () => aggiorna(ultima, false) };
   })();
 
   // ---------- Avvisi ----------
@@ -1385,6 +1521,9 @@
         <small>Gli orari non li conosciamo: prima di partire controlla su Maps che sia aperto.</small>`;
       rispondi(x);
       segnaInCorso();
+      // Mappa al centro: la mappa, dietro la finestra, va sul posto pescato con la sua scheda aperta. Chiusa la
+      // finestra, è lì. Sul telefono solo se stai guardando la mappa: se hai scelto la lista, resti sulla lista.
+      if (alCentro() && (!mobile() || stato.vista === "mappa")) mappa.vai(x.i);
     };
     if (ridotto() || n < 2) return fine();
     let k = 0;

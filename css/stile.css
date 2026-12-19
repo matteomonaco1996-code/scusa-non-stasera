@@ -38,14 +38,14 @@
 }
 
 /* La carta: fondo crema e inchiostro scuro, perché è lì che si legge. Ridefinisce i colori per tutto ciò che contiene. */
-.card, dialog.finestra, .overworld, .empty, .muro, .muro-mappa, .dona-fondo, .leaflet-popup, .tab, .level, .pw, .legale, .partenza-scelte button {
+.card, dialog.finestra, .overworld, .empty, .muro, .muro-mappa, .dona-fondo, .leaflet-popup, .maplibregl-popup, .tab, .level, .pw, .legale, .partenza-scelte button {
   color-scheme: light; color: var(--ink);
   --panel: var(--carta); --panel-2: #EDDEBE; --pozzo: #F2E5C9; --riga: #D9C49A;
   --ink: #250E10; --dim: #5F4642; --pompei: #F7CBC7; --pompei-txt: #913E20; --pino-txt: #1D5B2B; --cielo: #16558C;
 }
 /* Sulla carta l'accento è il bordeaux (l'oro sul crema non si legge) e sopra l'accento si scrive in crema.
    Le tessere delle zone restano fuori: stanno sul bordeaux, quindi quella scelta diventa d'oro. */
-.card, dialog.finestra, .overworld, .empty, .muro, .muro-mappa, .dona-fondo, .leaflet-popup, .legale { --ocra: var(--vino); --scuro: var(--crema); }
+.card, dialog.finestra, .overworld, .empty, .muro, .muro-mappa, .dona-fondo, .leaflet-popup, .maplibregl-popup, .legale { --ocra: var(--vino); --scuro: var(--crema); }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -767,7 +767,7 @@ dialog.termini { width: min(640px, 100vw); max-width: 100vw; margin: auto auto 0
 .termini .btn { justify-self: start; min-height: 48px; }
 .moneta .pxi { font-size: 26px; }
 .moneta:hover { background: var(--ocra); color: var(--scuro); }
-.leaflet-popup-content .moneta { display: flex; margin-top: 8px; }
+.leaflet-popup-content .moneta, .maplibregl-popup-content .moneta { display: flex; margin-top: 8px; }
 .moneta-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 4px 2px; }
 /* Il riquadro della donazione nella finestra "Prima di andare" e in fondo alla pagina */
 .dona-box { display: grid; gap: 12px; padding: 14px; margin: 3px; background: var(--pozzo); box-shadow: 0 0 0 3px var(--ocra); }
@@ -825,6 +825,26 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
   body.centro #mappa .leaflet-bar a { width: 48px; height: 48px; line-height: 48px; font-size: 26px; }
   body.centro #mappa .leaflet-bottom.leaflet-left { margin-bottom: env(safe-area-inset-bottom, 0px); }
 }
+/* Mappa con i gesti suoi (mappaGesti): la mappa vera sta sopra Leaflet e riceve lei i tocchi, come nelle app di mappe.
+   Di Leaflet resta solo la legenda; il resto ricompare se la mappa vera non arriva (disegno di Roma). */
+#mappa .mappa-viva { position: absolute; inset: 0; z-index: 750; background: var(--mappa); }   /* #mappa: vince su .maplibregl-map (position: relative), che si carica dopo */
+.mappa-viva.maplibregl-map { font: 400 15px/1.3 var(--f-text); }
+#mappa.viva > .leaflet-pane, #mappa.viva .leaflet-control-zoom, #mappa.viva .leaflet-control-attribution { display: none; }
+.mappa-viva .segno-vivo { width: 36px; height: 36px; }   /* il quadratino è piccolo, l'area da toccare no */
+#mappa .viva-zoom a { font-size: 22px; text-decoration: none; }
+#mappa .viva-zoom a:focus { background: var(--panel); }   /* dopo il tocco il pulsante resta com'è (Leaflet lo farebbe bianco) */
+#mappa .viva-zoom a:focus-visible { outline: 3px solid var(--oro); outline-offset: -3px; }
+#mappa .maplibregl-ctrl-attrib { background: rgb(34 3 7 / .85); color: var(--dim); font: 12px/18px var(--f-text); padding: 0 6px; }   /* #mappa: vince sul foglio di MapLibre */
+#mappa .maplibregl-ctrl-attrib a { color: var(--dim); }
+#mappa .mappa-viva .maplibregl-popup { z-index: 3; }   /* la scheda aperta sta sopra + e − (che stanno a 2) */
+.fumetto-scheda .maplibregl-popup-content { background: var(--panel); color: var(--ink); border-radius: 0; box-shadow: 0 0 0 4px var(--edge);
+  padding: 8px 12px 10px; min-width: 260px; max-height: calc(100dvh - 230px); overflow-y: auto; overscroll-behavior: contain; }
+.fumetto-scheda .maplibregl-popup-close-button { width: 36px; height: 36px; font-size: 26px; line-height: 1; color: var(--ink); z-index: 1; }
+.fumetto-scheda.maplibregl-popup-anchor-bottom .maplibregl-popup-tip, .fumetto-scheda.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip, .fumetto-scheda.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--edge); }
+.fumetto-scheda.maplibregl-popup-anchor-top .maplibregl-popup-tip, .fumetto-scheda.maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .fumetto-scheda.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--edge); }
+.fumetto-scheda.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--edge); }
+.fumetto-scheda.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--edge); }
+@media (max-width: 960px) { body.centro #mappa .maplibregl-ctrl-bottom-left, body.centro #mappa .maplibregl-ctrl-bottom-right { margin-bottom: env(safe-area-inset-bottom, 0px); } }
 /* La legenda dei colori, in alto a sinistra sulla mappa */
 .legenda { background: #FFF8E8; color: #250E10; box-shadow: 0 0 0 2px #250E10; font-size: 14px; max-width: 220px; }
 .legenda summary { cursor: pointer; padding: 6px 10px; font: 400 17px/1.2 var(--f-title); min-height: 32px; }
