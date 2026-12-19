@@ -878,3 +878,15 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 .legenda .pin { flex: none; }
 @media (prefers-reduced-motion: no-preference) { body.centro #dlg-filtri[open] { animation: tendina .2s steps(4) both; } }
 @keyframes tendina { from { transform: translateY(-28px); opacity: 0; } }
+
+/* Zona dentro FILTRI (config.zonaFiltri): città e quartiere si scelgono nella finestra, insieme ai power-up */
+body.zona-filtri #sez-mondi, body.zona-filtri #sez-livelli { display: none; }
+#dlg-filtri .fil-zona { display: grid; gap: 12px; }
+#dlg-filtri .fil-zona[hidden] { display: none; }
+#dlg-filtri .fil-capo { margin: 0 0 -6px; font: 400 18px/1.2 var(--f-title); color: var(--dim); letter-spacing: .04em; }
+#dlg-filtri .campo { margin-inline: 4px; }
+#dlg-filtri .campo select { width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 0; background: var(--panel-2); color: var(--ink); font: inherit; font-size: 18px;
+  box-shadow: 0 -4px 0 0 var(--edge), 0 4px 0 0 var(--edge), -4px 0 0 0 var(--edge), 4px 0 0 0 var(--edge); }
+#dlg-filtri .campo select:focus-visible { outline: none; box-shadow: 0 -4px 0 0 var(--ocra), 0 4px 0 0 var(--ocra), -4px 0 0 0 var(--ocra), 4px 0 0 0 var(--ocra); }
+/* l'elenco è facoltativo: sul telefono resta un pulsante solo, quello della vista dove non sei */
+body.zona-filtri .seg button[aria-pressed="true"] { display: none; }

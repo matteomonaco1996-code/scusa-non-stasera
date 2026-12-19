@@ -56,6 +56,7 @@ const PROVE = [
   { nome: 'coin', foto: true, cosa: 'account e Coin dall’inizio alla fine, e il muro dell’accesso su elenco e mappa' },
   { nome: 'centro', foto: true, url: 'dopo', cosa: 'mappa al centro per chi è entrato: zona → mappa, tendina FILTRI, scheda sul puntino, mappa vera OpenFreeMap' },
   { nome: 'gesti', foto: true, url: 'dopo', cosa: 'mappa con i gesti suoi (?gesti=prova): due dita, un dito, + e −, schede e gruppi; il gettone porta la mappa sul posto pescato' },
+  { nome: 'zona', foto: true, url: 'dopo', cosa: 'zona dentro FILTRI (?zona=prova): città e quartiere scelti nella finestra insieme ai power-up, elenco a un pulsante' },
   { nome: 'accesso', gruppo: 'lunghe', cosa: 'accessibilità (axe-core) e uso con la sola tastiera' },
   { nome: 'scimmia', gruppo: 'lunghe', cosa: 'centinaia di tocchi a caso' },
   { nome: 'misure', gruppo: 'lunghe', minuti: 12, cosa: 'ogni schermata su tante larghezze' },

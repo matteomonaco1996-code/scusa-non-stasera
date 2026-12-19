@@ -39,7 +39,9 @@ pw.chromium.launch = async (...a) => {
       try { Object.defineProperty(window, 'SNS_CONFIG', { configurable: true, enumerable: true, get: () => cfg, set: (x) => { cfg = x;
         if (conto && x && x.conto === true) x.conto = false;
         if (centro && x && x.mappaCentro === true) x.mappaCentro = 'prova';
-        if (gesti && x && x.mappaGesti === true) x.mappaGesti = 'prova'; } }); } catch (e) {}
+        if (gesti && x && x.mappaGesti === true) x.mappaGesti = 'prova';
+        if (centro && x && x.zonaFiltri === true) x.zonaFiltri = 'prova'; } }); } catch (e) {}   // zona dentro FILTRI: come la mappa al centro
+
     }, [conto, centro, gesti]);
     return c;
   };

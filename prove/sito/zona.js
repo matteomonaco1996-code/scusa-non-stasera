@@ -1,0 +1,127 @@
+// Zona dentro FILTRI (dal 19 dicembre 2026 in prova: config.js → zonaFiltri: "prova", solo con ?zona=prova).
+// Con la mappa al centro città e quartiere si scelgono nella finestra FILTRI insieme ai power-up: le sezioni della
+// pagina «scegli il mondo / il quartiere» spariscono, «Scegli la zona» porta alla mappa e apre la finestra, e sul
+// telefono l'elenco è un pulsante solo. Senza ?zona=prova tutto resta com'era.
+//   node zona.js <cartella foto> [indirizzo]
+const { chromium, devices } = require('playwright');
+const out = process.argv[2], BASE = (process.argv[3] || 'http://localhost:8765/').replace(/index\.html$/, '');
+let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
+const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
+const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building', 'transportation', 'boundary', 'water_name', 'transportation_name', 'place'];
+(async () => {
+  const b = await chromium.launch();
+  const apri = async (url, dispositivo = devices['iPhone 13']) => {
+    const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    await ctx.route(/basemaps\.cartocdn\.com/, (r) => r.abort());
+    await ctx.route(/tiles\.openfreemap\.org/, (r) => {
+      if (/\/planet$/.test(r.request().url())) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/prova/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14, vector_layers: STRATI.map((id) => ({ id, fields: {} })) }) });
+      return r.fulfill({ status: 200, contentType: 'application/x-protobuf', body: Buffer.alloc(0) });
+    });
+    const p = await ctx.newPage(); const err = [];
+    p.on('pageerror', (e) => err.push(String(e).slice(0, 160))); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 204/.test(m.text())) err.push(m.text().slice(0, 160)); });
+    await p.goto(url); await p.waitForTimeout(900);
+    return { ctx, p, err };
+  };
+  // Che cosa si vede: finestra, tendine, barra, mappa
+  const stato = (p) => p.evaluate(() => {
+    const v = (s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; };
+    const sm = document.querySelector('#fil-mondo'), sl = document.querySelector('#fil-livello');
+    const n = (t) => { const m = /(\d+)/.exec(t || ''); return m ? +m[1] : null; };
+    return {
+      finestra: document.querySelector('#dlg-filtri').open, titolo: document.querySelector('#fil-t').textContent, zona: v('#fil-zona'),
+      mondo: sm.selectedOptions[0] ? sm.selectedOptions[0].textContent : '', livello: sl.selectedOptions[0] ? sl.selectedOptions[0].textContent : '', campoLivello: v('#fil-livello'),
+      voci: sl.options.length, spente: [...sl.options].filter((o) => o.disabled).length,
+      sezMondi: v('#sez-mondi'), sezLivelli: v('#sez-livelli'), vista: document.querySelector('.main').dataset.view,
+      dove: document.querySelector('#titolo-ris').textContent, conteggio: n(document.querySelector('#conteggio').textContent), bottone: n(document.querySelector('#filtri-ok').textContent),
+      segni: document.querySelectorAll('.mappa-viva .segno-vivo:not(.segno-io)').length, somma: [...document.querySelectorAll('.mappa-viva .segno-vivo:not(.segno-io)')].reduce((t, d) => t + (d.classList.contains('segno-gruppo') ? Number(d.textContent) : 1), 0),
+      barra: Math.round(document.querySelector('.bar').getBoundingClientRect().top), mappaAlta: Math.round(document.querySelector('#mappa').getBoundingClientRect().height),
+      seg: [...document.querySelectorAll('.seg button')].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim()),
+      largo: document.documentElement.scrollWidth > innerWidth + 1,
+    };
+  });
+
+  console.log('\n1. «Scegli la zona» porta alla mappa e apre FILTRI con la zona dentro');
+  let { ctx, p, err } = await apri(BASE + '?mappa=prova&gesti=prova&zona=prova');
+  await p.click('#m-livelli'); await p.waitForTimeout(1500);
+  let s = await stato(p);
+  dico('la finestra si apre («' + s.titolo + '») con le tendine: ' + s.mondo + ' / ' + s.livello, s.finestra && s.zona && /DOVE/.test(s.titolo) && /Roma/.test(s.mondo) && s.campoLivello && s.voci > 5, s);
+  dico('le sezioni della pagina non ci sono più, dietro c’è la mappa con la barra in cima (a ' + s.barra + 'px)', !s.sezMondi && !s.sezLivelli && s.vista === 'mappa' && s.barra <= 8 && s.mappaAlta > 400, s);
+  dico('il pulsante in fondo conta i posti (' + s.bottone + ') come la barra (' + s.conteggio + ')', s.bottone > 0 && s.bottone === s.conteggio, s);
+  await p.screenshot({ path: out + '/zona-1-finestra.png' });
+
+  console.log('\n2. Quartiere e power-up filtrano insieme');
+  const tutta = s.bottone;
+  await p.selectOption('#fil-livello', 'Trastevere'); await p.waitForTimeout(1500);
+  s = await stato(p); const trast = s.bottone;
+  dico('scelto Trastevere: la finestra resta aperta, la barra dice «' + s.dove + '», i posti passano da ' + tutta + ' a ' + trast, s.finestra && /Trastevere/.test(s.dove) && /Trastevere/.test(s.livello) && trast > 0 && trast < tutta, s);
+  dico('sulla mappa dietro ci sono proprio quei ' + trast + ' posti', s.somma === trast, s);
+  const pw = await p.evaluate(() => { const b = [...document.querySelectorAll('#filtri-pw [data-voglia]')].find((x) => x.dataset.voglia && !x.disabled && x.getAttribute('aria-pressed') !== 'true'); return b ? b.dataset.voglia : null; });
+  await p.click(`#filtri-pw [data-voglia="${pw}"]`); await p.waitForTimeout(1200);
+  s = await stato(p); const conPw = s.bottone;
+  dico('acceso il power-up «' + pw + '»: i posti scendono a ' + conPw + ' e la mappa li segue; il quartiere resta Trastevere', conPw <= trast && s.somma === conPw && /Trastevere/.test(s.livello) && s.finestra, s);
+  dico('le voci dei quartieri contano solo quel power-up: ' + s.spente + ' sono spente perché a zero', s.spente > 0, s);
+  await p.screenshot({ path: out + '/zona-2-insieme.png' });
+  await p.click('#filtri-ok'); await p.waitForTimeout(900);
+  s = await stato(p);
+  dico('«Mostra i posti» chiude e si resta sulla mappa, senza sbordare', !s.finestra && s.vista === 'mappa' && !s.largo && s.barra <= 8, s);
+  await p.screenshot({ path: out + '/zona-3-mappa.png' });
+
+  console.log('\n3. INDIETRO e cambio città');
+  await p.click('#indietro'); await p.waitForTimeout(1200);
+  s = await stato(p);
+  dico('INDIETRO toglie in un passo le scelte fatte nella finestra (di nuovo ' + s.conteggio + ' posti)', s.conteggio === tutta && !/Trastevere/.test(s.dove), s);
+  await p.click('#apri-filtri'); await p.waitForTimeout(500);
+  const altra = await p.evaluate(() => [...document.querySelector('#fil-mondo').options].map((o) => o.value).find((v) => v && v !== 'roma'));
+  await p.selectOption('#fil-mondo', altra); await p.waitForTimeout(1500);
+  s = await stato(p);
+  dico('cambiata città («' + s.mondo + '»): la barra dice «' + s.dove + '», il quartiere riparte da «tutto» e i posti sono ' + s.bottone, s.finestra && !/Roma/.test(s.mondo) && s.bottone > 0 && s.bottone === s.somma && (!s.campoLivello || /Tutt/i.test(s.livello) || s.livello.indexOf('·') > 0), s);
+  await p.click('#filtri-chiudi'); await p.waitForTimeout(600);
+
+  console.log('\n4. L’elenco è un pulsante solo');
+  s = await stato(p);
+  dico('sulla mappa c’è solo il pulsante ' + s.seg.join(','), s.seg.length === 1 && s.seg[0] === 'LISTA', s);
+  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(700);
+  s = await stato(p); const carte = await p.locator('#cards .card').count();
+  dico('toccandolo si apre l’elenco (' + carte + ' schede) e il pulsante diventa ' + s.seg.join(','), s.vista === 'lista' && carte > 0 && s.seg.length === 1 && s.seg[0] === 'MAPPA', s);
+  await p.click('.seg [data-view="mappa"]'); await p.waitForTimeout(700);
+  s = await stato(p);
+  dico('e si torna alla mappa', s.vista === 'mappa' && s.seg[0] === 'LISTA', s);
+
+  console.log('\n5. «Vicino a me»');
+  await p.evaluate(() => scrollTo(0, 0)); await p.click('#m-start'); await p.waitForTimeout(2500);
+  await p.click('#apri-filtri'); await p.waitForTimeout(500);
+  s = await stato(p);
+  dico('la tendina dice «' + s.mondo + '» e quella dei quartieri non c’è', /Vicino a me/.test(s.mondo) && !s.campoLivello && s.finestra, s);
+  await p.selectOption('#fil-mondo', 'roma'); await p.waitForTimeout(1200);
+  s = await stato(p);
+  dico('scegliendo Roma si esce da «vicino a me» e tornano i quartieri', /Roma/.test(s.mondo) && s.campoLivello && s.bottone === tutta, s);
+  dico('nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  console.log('\n6. Senza ?zona=prova resta tutto com’era');
+  ({ ctx, p, err } = await apri(BASE + '?mappa=prova&gesti=prova'));
+  await p.click('#m-livelli'); await p.waitForTimeout(900);
+  s = await stato(p);
+  dico('«Scegli la zona» porta alle sezioni della pagina, la finestra non si apre', !s.finestra && s.sezMondi && s.sezLivelli, s);
+  await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(500); await p.locator('#livelli [data-livello="Trastevere"]').first().click(); await p.waitForTimeout(1200);
+  await p.click('#apri-filtri'); await p.waitForTimeout(400);
+  s = await stato(p);
+  dico('FILTRI ha solo i power-up («' + s.titolo + '») e i due pulsanti LISTA/MAPPA', s.finestra && !s.zona && /VOGLIA/.test(s.titolo) && s.seg.length === 2, s);
+  dico('nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  console.log('\n7. Computer');
+  ({ ctx, p, err } = await apri(BASE + '?mappa=prova&gesti=prova&zona=prova', { viewport: { width: 1280, height: 800 } }));
+  await p.click('#m-livelli'); await p.waitForTimeout(1500);
+  s = await stato(p);
+  dico('la finestra si apre con la zona; elenco e mappa restano affiancati', s.finestra && s.zona && !s.sezMondi && await p.locator('#cards .card').first().isVisible(), s);
+  await p.selectOption('#fil-livello', 'Trastevere'); await p.waitForTimeout(1200);
+  s = await stato(p);
+  dico('scelto Trastevere: ' + s.bottone + ' posti', /Trastevere/.test(s.dove) && s.bottone > 0, s);
+  await p.screenshot({ path: out + '/zona-7-computer.png' });
+  dico('nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;
+})();

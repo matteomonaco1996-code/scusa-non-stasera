@@ -155,6 +155,7 @@
   // Gesti della mappa vera (in prova dal 19 dicembre 2026). Con la mappa al centro la mappa la muove MapLibre da sé, con i
   // gesti delle app di mappe (un dito, due dita, inerzia, doppio tocco); puntini, gruppi e schede sono suoi elementi.
   // In config.js  mappaGesti: "prova" = solo aprendo il sito con ?gesti=prova · true = per tutti · false o assente = no.
+  const ZONA_FILTRI = CFG.zonaFiltri === "prova" ? /[?&]zona=prova(&|$)/.test(location.search) : CFG.zonaFiltri === true;
   const GESTI = CFG.mappaGesti === "prova" ? /[?&]gesti=prova(&|$)/.test(location.search) : CFG.mappaGesti === true;
   function accedi() { if (SNS.accedi) SNS.accedi(); else toast("L’accesso non si è caricato: ricarica la pagina."); }
   if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.";
@@ -518,6 +519,32 @@
     $("#filtri-pw").innerHTML = html;   // gli stessi pulsanti nella finestra FILTRI, che si apre dalla barra sopra i posti
     disegnaFiltri();
   }
+  // La zona dentro FILTRI: due tendine (città, quartiere) con gli stessi numeri delle tessere della pagina,
+  // cioè contati con i power-up e la ricerca accesi. Si riscrivono solo le voci: la tendina resta la stessa e tiene il fuoco.
+  const zonaNeiFiltri = () => ZONA_FILTRI && alCentro();
+  function disegnaZonaFiltri() {
+    const aree = LIVELLI[stato.mondo] || [];
+    $("#fil-mondo").innerHTML = (stato.vicino ? `<option value="" selected>Vicino a me</option>` : "") +
+      MONDI.map((m) => `<option value="${m.id}"${!stato.vicino && stato.mondo === m.id ? " selected" : ""}>${esc(m.nome)} · ${m.n} posti</option>`).join("");
+    $("#fil-campo-livello").hidden = stato.vicino || !aree.length;
+    $("#fil-livello-et").textContent = stato.mondo === "roma" ? "Quartiere" : stato.mondo === "fuori" ? "Località" : "Zona";
+    $("#fil-livello").innerHTML = `<option value=""${stato.livello ? "" : " selected"}>${esc(nomeTutto(stato.mondo))} · ${nelMondo}</option>` + aree.map((a) =>
+      `<optgroup label="${esc(a.nome)}">${a.livelli.map((z) => `<option value="${esc(z.n)}"${stato.livello === z.n ? " selected" : ""}${!quanti(z) && stato.livello !== z.n ? " disabled" : ""}>${esc(z.n)} · ${quanti(z)}</option>`).join("")}</optgroup>`).join("");
+  }
+  function mondoDaiFiltri(id) {
+    if (!id) return;
+    stato.mondo = id; stato.livello = ""; stato.vicino = false; gt.ovunque = false;
+    aggiorna(); if (!(LIVELLI[id] || []).length) contaZona(nomeTutto(id)); percorso.segna();
+  }
+  function livelloDaiFiltri(lv) {
+    stato.livello = lv; stato.vicino = false;
+    aggiorna(); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.segna(); if (stato.mondo === "roma") mappa.anticipa();
+  }
+  // «Scegli la zona» quando la zona sta nei FILTRI: si va alla mappa e la finestra si apre da sola
+  function versoZona() {
+    if (!zonaNeiFiltri()) return scorri($("#sez-mondi"));
+    versoRisultati(); percorso.avanza(); apriFiltri();
+  }
   // Che cosa è filtrato adesso: il pulsante FILTRI si accende, e in cima ai posti c'è scritto che cosa si sta vedendo
   function disegnaFiltri() {
     const tipi = voglie().length, quanti = tipi + (stato.q ? 1 : 0), b = $("#apri-filtri");
@@ -701,7 +728,7 @@
   }
   function aggiorna({ adatta = true } = {}) {
     stato.mostrati = PAGINA;
-    disegnaMondi(); disegnaOverworld(); disegnaPowerup(); disegnaLista();
+    disegnaMondi(); disegnaZonaFiltri(); disegnaOverworld(); disegnaPowerup(); disegnaLista();
     applicaMuro();
     mappa.aggiorna(perMappa(), adatta);
     rispondi();
@@ -1248,7 +1275,7 @@
   }
   async function azionePosizione(cosa) {
     const d = $("#dlg-posizione");
-    if (cosa === "no") { d.close(); if (!$("#dlg-gettone").open) scorri($("#sez-mondi")); return; }
+    if (cosa === "no") { d.close(); if (!$("#dlg-gettone").open) versoZona(); return; }
     finestraPosizione("cerco");
     const err = await trovami();
     if (!d.open) return;
@@ -1361,11 +1388,14 @@
     stato.voglia = ""; stato.q = ""; $("#q").value = ""; $("#q-f").value = "";
     aggiorna(); versoPosti(); percorso.avanza();
   }
-  let qPrimaDeiFiltri = "", vogliaPrimaDeiFiltri = "";
+  let qPrimaDeiFiltri = "", vogliaPrimaDeiFiltri = "", zonaPrimaDeiFiltri = "";
+  const zonaOra = () => [stato.mondo, stato.livello, stato.vicino].join("|");
   function apriFiltri() {
     const d = $("#dlg-filtri"); if (d.open) return;
     conta("filtri");
-    $("#q-f").value = $("#q").value; qPrimaDeiFiltri = stato.q; vogliaPrimaDeiFiltri = stato.voglia;
+    $("#q-f").value = $("#q").value; qPrimaDeiFiltri = stato.q; vogliaPrimaDeiFiltri = stato.voglia; zonaPrimaDeiFiltri = zonaOra();
+    const zona = zonaNeiFiltri();
+    $("#fil-zona").hidden = !zona; $("#fil-t").textContent = zona ? "DOVE E CHE COSA?" : "CHE VOGLIA HAI?";
     d.showModal();
   }
   // Quello che è scritto nel campo della finestra vale subito, senza aspettare la pausa della battitura
@@ -1378,7 +1408,7 @@
     cercaDaiFiltri();
     d.close();
     if (stato.q !== mostrata) aggiorna();
-    if (stato.q !== qPrimaDeiFiltri || stato.voglia !== vogliaPrimaDeiFiltri) percorso.avanza();
+    if (stato.q !== qPrimaDeiFiltri || stato.voglia !== vogliaPrimaDeiFiltri || zonaOra() !== zonaPrimaDeiFiltri) percorso.avanza();
     versoPosti();
   }
   function scegliLivello(lv) {
@@ -1581,6 +1611,7 @@
     if (cosa === "invita") return proponi(gt.x);
     if (cosa === "ovunque") { gt.ovunque = true; return gettone(); }
     if (cosa === "ora") { gt.ora = !gt.ora; return gettone(); }
+    if (cosa === "livello" && zonaNeiFiltri()) { d.close(); apriFiltri(); return $("#fil-livello").focus(); }
     if (cosa === "livello") { d.close(); versoLivelli(); return toast(stato.mondo === "roma" ? "Tocca un quartiere, poi rimetti il gettone." : "Scegli una località, poi rimetti il gettone."); }
     if (cosa === "accedi") { d.close(); return accedi(); }
     if (cosa === "mappa") { d.close(); mostraSuMappa(gt.x.i); if (!mobile()) scorri($(".bar")); return; }
@@ -1902,7 +1933,9 @@
 
   // ---------- Eventi ----------
   $("#m-start").addEventListener("click", start);
-  $("#m-livelli").addEventListener("click", () => scorri($("#sez-mondi")));
+  $("#m-livelli").addEventListener("click", versoZona);
+  $("#fil-mondo").addEventListener("change", (e) => mondoDaiFiltri(e.target.value));
+  $("#fil-livello").addEventListener("change", (e) => livelloDaiFiltri(e.target.value));
   $("#m-gettone").addEventListener("click", gettone);
   $("#gettone").addEventListener("click", gettone);
   $("#mondi").addEventListener("click", (e) => { const b = e.target.closest("[data-mondo]"); if (b) scegliMondo(b.dataset.mondo); });
@@ -1956,7 +1989,8 @@
   $("#q").addEventListener("input", (e) => { clearTimeout(tCerca); tCerca = setTimeout(() => { stato.q = norm(e.target.value.trim()); aggiorna(); percorso.segna(); }, 160); });
   $("#more").addEventListener("click", () => { stato.mostrati += PAGINA; disegnaLista(); percorso.segna(); });
   $("#bolla").addEventListener("click", (e) => { const i = e.currentTarget.dataset.i; if (i) mostraScheda(+i); else versoPartenza(); });   // "Portami fuori" → da dove partiamo? I due tasti sono lì sotto
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { const prima = stato.vista; impostaVista(b.dataset.view); if (prima !== stato.vista) percorso.avanza(); }));
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => { const prima = stato.vista; impostaVista(b.dataset.view); if (prima !== stato.vista) percorso.avanza();
+    if (zonaNeiFiltri()) { const altro = document.querySelector('.seg button[aria-pressed="false"]'); if (altro) altro.focus({ preventScroll: true }); } }));   // il pulsante toccato sparisce: il fuoco passa a quello rimasto
   document.querySelectorAll("dialog [data-chiudi]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
   // Moneta: nel fondo pagina sempre; dopo "Portami lì", al ritorno sulla pagina, un avviso che non blocca nulla.
@@ -1996,6 +2030,7 @@
   function segnaCentro() {
     const ora = alCentro();
     document.body.classList.toggle("centro", ora);
+    document.body.classList.toggle("zona-filtri", ora && ZONA_FILTRI);
     if (ora) mappa.modoCentro();
     if (ora && !centroAcceso && stato.vista !== "mappa") impostaVista("mappa", false);
     centroAcceso = ora;

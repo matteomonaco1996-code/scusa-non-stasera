@@ -185,6 +185,12 @@
 <dialog class="finestra" id="dlg-filtri" aria-labelledby="fil-t">
   <div class="testa"><h2 id="fil-t">CHE VOGLIA HAI?</h2><button class="btn alt mini" type="button" id="filtri-chiudi">CHIUDI</button></div>
   <div class="corpo">
+    <div class="fil-zona" id="fil-zona" hidden>
+      <h3 class="fil-capo" id="fil-dove">DOVE</h3>
+      <label class="campo"><span class="sr">Città</span><select id="fil-mondo"></select></label>
+      <label class="campo" id="fil-campo-livello"><span class="sr" id="fil-livello-et">Quartiere</span><select id="fil-livello"></select></label>
+      <h3 class="fil-capo">CHE COSA</h3>
+    </div>
     <p class="fil-nota" id="fil-nota">Puoi accenderne più di uno: tocca di nuovo per spegnerlo.</p>
     <div class="powerups" id="filtri-pw" role="group" aria-label="Tipo di posto" aria-describedby="fil-nota"></div>
     <label class="campo"><span class="sr">Cerca</span><input id="q-f" type="search" enterkeyhint="search" placeholder="Cerca: carbonara, enoteca, Pigneto…" autocomplete="off" maxlength="60"></label>
