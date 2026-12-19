@@ -94,7 +94,14 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   await p.evaluate(() => scrollTo(0, 0)); await p.click('#m-start'); await p.waitForTimeout(2500);
   await p.click('#apri-filtri'); await p.waitForTimeout(500);
   s = await stato(p);
-  dico('è acceso il tasto «' + s.mondo + '» e i quartieri non ci sono', /Vicino a me/.test(s.mondo) && !s.campoLivello && s.finestra, s);
+  dico('è acceso il tasto «' + s.mondo + '»; i quartieri restano a portata di mano («' + s.livello + '»)', /Vicino a me/.test(s.mondo) && s.campoLivello && /scegline uno/.test(s.livello) && s.finestra, s);
+  const fila = await p.evaluate(() => { const f = document.querySelector('#fil-mondo'), r = f.getBoundingClientRect(); return { scorre: f.scrollWidth > f.clientWidth + 1, tutti: [...f.children].every((b) => { const q = b.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }), n: f.children.length }; });
+  dico('le ' + fila.n + ' scelte di «DOVE» sono tutte in vista, senza scorrere di lato', fila.tutti && !fila.scorre && fila.n >= 5, fila);
+  await p.screenshot({ path: out + '/zona-5-vicino.png' });
+  await p.click('#fil-livello-apri'); await p.waitForTimeout(300); await p.click('#fil-livello [data-fil-livello="Trastevere"]'); await p.waitForTimeout(1200);
+  s = await stato(p);
+  dico('da «vicino a me» si passa a un quartiere in due tocchi: «' + s.dove + '»', /Trastevere/.test(s.dove) && /Roma/.test(s.mondo), s);
+  await p.click('#fil-mondo [data-fil-mondo="vicino"]'); await p.waitForTimeout(2500);
   await p.click('#fil-mondo [data-fil-mondo="roma"]'); await p.waitForTimeout(1200);
   s = await stato(p);
   dico('scegliendo Roma si esce da «vicino a me» e tornano i quartieri', /Roma/.test(s.mondo) && s.campoLivello && s.bottone === tutta, s);

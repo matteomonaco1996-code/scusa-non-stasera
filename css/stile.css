@@ -887,9 +887,8 @@ body.zona-filtri #sez-mondi, body.zona-filtri #sez-livelli { display: none; }
 #dlg-filtri .fil-zona[hidden] { display: none; }
 #dlg-filtri .fil-capo { margin: 0 0 -6px; font: 400 18px/1.2 var(--f-title); color: var(--dim); letter-spacing: .04em; }
 /* città: tasti in fila che si toccano; quartiere: una riga che si apre sul posto con i tasti divisi per zona */
-#dlg-filtri .fil-mondi { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding: 4px; scroll-snap-type: x proximity; }
-#dlg-filtri .fil-mondi::-webkit-scrollbar { display: none; }
-#dlg-filtri .fil-mondi .fil-tasto { flex: none; white-space: nowrap; scroll-snap-align: start; }
+#dlg-filtri .fil-mondi { display: flex; flex-wrap: wrap; gap: 6px; }   /* tutte in vista, su più righe: in una fila che scorre di lato le altre città non si vedevano */
+#dlg-filtri .fil-mondi .fil-tasto { flex: 1 1 auto; white-space: nowrap; padding-inline: 10px; }
 #dlg-filtri .fil-tasto { cursor: pointer; border: 0; min-height: 44px; padding: 7px 12px; background: var(--panel-2); color: var(--ink); font: 400 18px/1.1 var(--f-title); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; min-width: 0; }
 #dlg-filtri .fil-tasto .ct { font: 400 14px/1 var(--f-text); color: var(--pino-txt); }
 #dlg-filtri .fil-tasto[aria-pressed="true"] { background: var(--vino); color: #FFF8E8; }

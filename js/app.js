@@ -527,11 +527,11 @@
     const aree = LIVELLI[stato.mondo] || [];
     $("#fil-mondo").innerHTML = `<button type="button" class="fil-tasto" data-fil-mondo="vicino" aria-pressed="${stato.vicino}">Vicino a me</button>` +
       MONDI.map((m) => `<button type="button" class="fil-tasto" data-fil-mondo="${m.id}" aria-pressed="${!stato.vicino && stato.mondo === m.id}">${esc(m.nome)} <span class="ct">${m.n}</span></button>`).join("");
-    const ha = !stato.vicino && aree.length > 0, apri = $("#fil-livello-apri");
+    const ha = aree.length > 0, apri = $("#fil-livello-apri");
     apri.hidden = !ha; apri.setAttribute("aria-expanded", ha && livelliAperti);
     $("#fil-livello-et").textContent = stato.mondo === "roma" ? "Quartiere" : stato.mondo === "fuori" ? "Località" : "Zona";
-    $("#fil-livello-nome").textContent = stato.livello || nomeTutto(stato.mondo);
-    const tasto = (n, quanti, cl = "") => `<button type="button" class="fil-tasto${cl}" data-fil-livello="${esc(n)}" aria-pressed="${stato.livello === n}"${!quanti && stato.livello !== n ? " disabled" : ""}>${esc(n || nomeTutto(stato.mondo))} <span class="ct">${quanti}</span></button>`;
+    $("#fil-livello-nome").textContent = stato.vicino ? "scegline uno" : stato.livello || nomeTutto(stato.mondo);
+    const tasto = (n, quanti, cl = "") => `<button type="button" class="fil-tasto${cl}" data-fil-livello="${esc(n)}" aria-pressed="${!stato.vicino && stato.livello === n}"${!quanti && stato.livello !== n ? " disabled" : ""}>${esc(n || nomeTutto(stato.mondo))} <span class="ct">${quanti}</span></button>`;
     $("#fil-livello").hidden = !ha || !livelliAperti;
     $("#fil-livello").innerHTML = `<div class="fila">${tasto("", nelMondo, " tutto")}</div>` + aree.map((a) => `<h4>${esc(a.nome.toUpperCase())}</h4><div class="fila">${a.livelli.map((z) => tasto(z.n, quanti(z))).join("")}</div>`).join("");
   }
