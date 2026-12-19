@@ -1057,6 +1057,9 @@
         const c = [(sw[0] + ne[0]) / 2, (sw[1] + ne[1]) / 2], stesso = sw[0] === ne[0] && sw[1] === ne[1];
         const d = segnoViva("gruppo", g.length, `${g.length} posti qui vicino: tocca per avvicinarti`);
         d.classList.add("segno-gruppo");
+        const chi = "g" + g.map((x) => x.i).sort((a, b) => a - b).join("-");   // lo stesso gruppo di prima non spunta di nuovo
+        if (!prima.has(chi)) { d.classList.add("nuovo"); d.style.setProperty("--attesa", Math.round(Math.random() * 180) + "ms"); }
+        viva.perId.set(chi, null);
         metti(d, c, () => {
           if (gl.getZoom() >= 17 || stesso) sfogliaViva(g, c);   // stesso palazzo: avvicinarsi non li separa
           else gl.fitBounds([sw, ne], { padding: 80, maxZoom: Math.min(17, gl.getZoom() + 3), duration: ridotto() ? 0 : 400 });
@@ -1067,8 +1070,8 @@
       if (viva.pop) viva.pop.remove();
       const pop = viva.pop = new maplibregl.Popup({ className: "fumetto-scheda", maxWidth: "320px", offset: 14, focusAfterOpen: false })
         .setLngLat([x.lo, x.la]).setHTML(html || popup(x)).addTo(viva.gl);
-      const scegli = (i) => { if (!viva) return; const v = viva.perId.get(viva.scelto); if (v) v.getElement().classList.remove("scelto");
-        viva.scelto = i; const n = viva.perId.get(i); if (n) n.getElement().classList.add("scelto"); };
+      const scegli = (i) => { if (!viva) return; const v = viva.scelto === undefined ? null : viva.perId.get(viva.scelto); if (v) v.getElement().classList.remove("scelto");
+        viva.scelto = i; const n = i === undefined ? null : viva.perId.get(i); if (n) n.getElement().classList.add("scelto"); };
       scegli(x.i);   // il segno del posto aperto si alza e saltella
       pop.on("close", () => { if (viva && viva.pop === pop) { viva.pop = null; scegli(undefined); } });
       const e = pop.getElement();   // come i fumetti di Leaflet (popupopen): la scheda completa e i pulsanti (moneta, Maps)
