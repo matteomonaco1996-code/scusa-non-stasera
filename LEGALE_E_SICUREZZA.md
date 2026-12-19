@@ -43,9 +43,13 @@
   6 dicembre 2026) non danno premi. Se un giorno vuoi dare sconti, omaggi o buoni, o rendere i Coin spendibili
   o convertibili, serve **prima** una verifica con un consulente: è il punto in cui un gioco diventa un’operazione a premi.
 - Licenze: dati © OpenStreetMap (ODbL) citati; licenze dei componenti in `vendor/LICENZE.md`.
-- Trasparenza sui contenuti: le descrizioni “IN BREVE” sono dichiarate nel sito come scritte con l’aiuto
-  dell’intelligenza artificiale e sono distinte dalle note personali (etichetta LA DRITTA; fino al 21 novembre 2026 erano firmate MATTEO) e
-  dalle recensioni degli utenti. Togliere la firma non cambia chi risponde di ciò che c’è scritto: chi pubblica il sito.
+- Trasparenza sui contenuti: dal 19 dicembre 2026, per scelta di Matteo, le note personali (prima con l’etichetta
+  LA DRITTA, e fino al 21 novembre 2026 firmate MATTEO) e le descrizioni scritte con l’aiuto dell’intelligenza artificiale
+  hanno la stessa etichetta “IN BREVE”. Il sito lo dichiara in fondo alla pagina («poche sono consigli di chi cura la lista,
+  la maggior parte è scritta con l’aiuto dell’intelligenza artificiale»), ma su una singola riga non si capisce più quale
+  delle due è: chi legge non distingue un giudizio di Matteo da un testo generato. Da far valutare nella revisione legale
+  (trasparenza verso chi legge, obblighi di trasparenza dell’AI Act sui testi generati). Restano distinte dalle
+  recensioni degli utenti. Togliere la firma non cambia chi risponde di ciò che c’è scritto: chi pubblica il sito.
   Rileggile in `in_breve.json`: di un’informazione sbagliata su un locale risponde chi pubblica il sito.
 
 ## 2. Da fare prima di andare online (obbligatorio)

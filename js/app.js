@@ -525,10 +525,10 @@
   }
 
   // ---------- Disegno: risultati ----------
-  // La nota di Matteo, se c'è; altrimenti la descrizione breve del sito
-  // La nota di chi cura la lista: senza firma, con l'etichetta «LA DRITTA» (fino al 21 novembre 2026 era firmata MATTEO)
-  // La canzone che chi cura la lista associa al posto (campo «mu»): una riga con la sua etichetta, riconoscibile come la
-  // dritta. Se c'è il link («ml») la riga si tocca e apre il brano fuori dal sito: da qui non si carica nulla di quei servizi.
+  // La nota di chi cura la lista, se c'è; altrimenti la descrizione breve. Dal 19 dicembre 2026 tutte e due con
+  // l'etichetta «IN BREVE» (la nota prima era «LA DRITTA», e fino al 21 novembre 2026 firmata MATTEO)
+  // La canzone che chi cura la lista associa al posto (campo «mu»): una riga con la sua etichetta, riconoscibile come
+  // IN BREVE. Se c'è il link («ml») la riga si tocca e apre il brano fuori dal sito: da qui non si carica nulla di quei servizi.
   const CANZONE_LINK = /^https:\/\/(open\.spotify\.com|music\.apple\.com|music\.youtube\.com|www\.youtube\.com|youtu\.be)\//;
   // «Titolo · Artista»: il titolo sulla prima riga, l'artista sotto, più tenue (si divide all'ultimo « · »)
   const brano = (mu) => { const i = mu.lastIndexOf(" · "), t = i < 0 ? mu : mu.slice(0, i), a = i < 0 ? "" : mu.slice(i + 3);
@@ -536,8 +536,7 @@
   const canzone = (x) => !x.mu ? "" : x.ml && CANZONE_LINK.test(x.ml)
     ? `<a class="say canzone" href="${esc(x.ml)}" ${EXT}><b>LA CANZONE</b>${brano(x.mu)}<span class="ascolta">▶ ASCOLTA<span class="sr"> (apre un altro sito)</span></span></a>`
     : `<div class="say canzone"><b>LA CANZONE</b>${brano(x.mu)}</div>`;
-  const nota = (x) => (x.nt ? `<div class="say"><b>LA DRITTA</b>${esc(x.nt)}</div>`
-    : x.dr ? `<div class="say breve"><b>IN BREVE</b>${esc(x.dr)}</div>` : "") + canzone(x);
+  const nota = (x) => (x.nt || x.dr ? `<div class="say breve"><b>IN BREVE</b>${esc(x.nt || x.dr)}</div>` : "") + canzone(x);
   // pin: la stessa scheda dentro il fumetto del puntino (mappa al centro): senza id, e il nome non rimanda alla mappa
   function scheda(x, pin) {
     pin = pin === true;   // l'elenco la chiama con .map(scheda), che passa anche la posizione: conta solo un true esplicito
@@ -818,7 +817,7 @@
       legenda.onAdd = () => {
         const d = L.DomUtil.create("details", "legenda px");
         d.innerHTML = `<summary>COLORI</summary><ul>
-          <li><span class="pin nota"></span>Con LA DRITTA</li><li><span class="pin breve"></span>Con IN BREVE</li>
+          <li><span class="pin breve"></span>Con IN BREVE</li>
           <li><span class="pin"></span>Gli altri posti</li><li><span class="pin visto"></span>Ci hai fatto check-in</li>
           <li><span class="pin gruppo">3</span>Più posti vicini: tocca</li></ul>`;
         L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
@@ -844,7 +843,7 @@
     // e invisibile intorno a ciascuno, così col dito si prendono bene anche se manchi il centro.
     m.createPane("aree").style.zIndex = 590;
     const icona = (cls, s) => L.divIcon({ className: "pin-area", html: `<span class="pin ${cls}"></span>`, iconSize: [s, s], iconAnchor: [s / 2, s / 2], popupAnchor: [0, -6] });
-    const I = { base: icona("", 14), nota: icona("nota", 16), breve: icona("breve", 14), visto: icona("visto", 14), io: icona("io", 18) };
+    const I = { base: icona("", 14), breve: icona("breve", 14), visto: icona("visto", 14), io: icona("io", 18) };
     // Il fumetto del puntino: più largo quando dentro c'è la scheda intera
     const fumetto = () => (alCentro() ? { maxWidth: 320, minWidth: 260, className: "fumetto-scheda", autoPanPaddingTopLeft: [12, 56], autoPanPaddingBottomRight: [12, 16] }
       : { maxWidth: 290, minWidth: 200, autoPanPaddingTopLeft: [16, 56], autoPanPaddingBottomRight: [16, 24] });
@@ -903,7 +902,7 @@
     }
     function gruppo(g) {
       const b = L.latLngBounds(g.map((x) => [x.la, x.lo])), c = b.getCenter(), n = g.length;
-      const ic = L.divIcon({ className: "pin-area", html: `<span class="pin gruppo${g.some((x) => x.nt) ? " con-nota" : ""}">${n}</span>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -8] });
+      const ic = L.divIcon({ className: "pin-area", html: `<span class="pin gruppo">${n}</span>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -8] });
       const mk = L.marker(c, { icon: ic, title: `${n} posti qui vicino: tocca per avvicinarti`, alt: `${n} posti qui vicino`, zIndexOffset: 300 }).addTo(strato);
       mk.on("click", () => {
         if (m.getZoom() >= 18 || b.getNorthEast().equals(b.getSouthWest())) {   // stesso palazzo: avvicinarsi non li separa
@@ -917,7 +916,7 @@
       const visti = SNS.visitati || new Set();
       const soli = alCentro() ? gruppi(lista).filter((g) => (g.length > 1 ? (gruppo(g), false) : true)).map((g) => g[0]) : lista;
       for (const x of soli) {
-        const ic = visti.has(x.id) ? I.visto : x.nt ? I.nota : x.dr ? I.breve : I.base;
+        const ic = visti.has(x.id) ? I.visto : x.nt || x.dr ? I.breve : I.base;   // nota e descrizione: un colore solo (IN BREVE)
         const mk = L.marker([x.la, x.lo], { icon: ic, title: x.n, alt: x.n, riseOnHover: true, zIndexOffset: x.nt ? 200 : x.dr ? 100 : 0 })
           .bindPopup(() => popup(x), fumetto()).addTo(strato);
         L.marker([x.la, x.lo], { icon: AREA, pane: "aree", keyboard: false, title: x.n }).on("click", () => mk.openPopup()).addTo(strato);

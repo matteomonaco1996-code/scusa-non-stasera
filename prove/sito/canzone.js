@@ -1,4 +1,4 @@
-// LA CANZONE: la riga che sta sotto la dritta nei posti a cui Matteo associa una canzone.  node canzone.js [indirizzo]
+// LA CANZONE: la riga che sta sotto IN BREVE nei posti a cui Matteo associa una canzone.  node canzone.js [indirizzo]
 // I dati veri possono non averne ancora: la prova ne mette tre finte nella lista (solo in questa pagina di prova)
 // e guarda come vengono disegnate: con il link, senza link, con un link che non è di un servizio previsto.
 const { chromium, devices } = require('playwright');
@@ -49,7 +49,7 @@ const contrasto = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
     await p.evaluate(() => document.querySelector('button[data-livello="Pantheon"]').click()); await p.waitForTimeout(700);
     const pr = await p.evaluate(() => window.__prova);
     const c = await scheda(p, 'Enoteca Corsi');
-    dico(nome + ': sotto LA DRITTA c’è LA CANZONE, con titolo e artista', c && c.righe.join('|') === 'LA DRITTA|LA CANZONE' && c.testo === 'Roma capoccia / Antonello Venditti', c);
+    dico(nome + ': sotto la nota (etichetta IN BREVE) c’è LA CANZONE, con titolo e artista', c && c.righe.join('|') === 'IN BREVE|LA CANZONE' && c.testo === 'Roma capoccia / Antonello Venditti', c);
     dico(nome + ': con il link la riga si tocca, apre il brano in un’altra scheda ed è alta almeno 44 punti (' + (c && c.alta) + ')', c && c.tag === 'A' && c.href === 'https://open.spotify.com/track/esempio' && c.target === '_blank' && /noopener/.test(c.rel) && /noreferrer/.test(c.rel) && c.ascolta && c.alta >= 44, c);
     dico(nome + ': l’etichetta ha un colore suo e si legge (contrasto ' + (c && contrasto(c.colEti, c.fondo).toFixed(1)) + ')', c && c.colEti !== c.colDritta && contrasto(c.colEti, c.fondo) >= 4.5 && contrasto(c.colAscolta, c.fondo) >= 4.5, c);
     const s = await scheda(p, pr.senzaLink);
@@ -64,7 +64,7 @@ const contrasto = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
       // anche nel fumetto della mappa, dove la nota compare già
       await p.evaluate(() => document.querySelector('button[data-mappa]').click()); await p.waitForTimeout(1800);
       const m = await p.evaluate(() => { const f = document.querySelector('.leaflet-popup-content'); return { aperto: !!f, righe: f ? [...f.querySelectorAll('.say b')].map((e) => e.textContent) : [], dentro: f ? f.scrollWidth <= f.clientWidth + 1 : false }; });
-      dico(nome + ': la canzone compare anche nel fumetto sulla mappa', m.aperto && m.righe.join('|') === 'LA DRITTA|LA CANZONE' && m.dentro, m);
+      dico(nome + ': la canzone compare anche nel fumetto sulla mappa', m.aperto && m.righe.join('|') === 'IN BREVE|LA CANZONE' && m.dentro, m);
     }
     await p.context().close();
   }

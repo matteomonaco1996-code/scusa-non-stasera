@@ -1,7 +1,8 @@
 # Le descrizioni “IN BREVE”: regole e giro del lunedì
 
 Ogni posto del sito mostra, in quest’ordine: la **nota di Matteo** (se c’è, viene dalla lista di Google Maps),
-altrimenti la descrizione **IN BREVE** (da `in_breve.json`), altrimenti niente.
+altrimenti la descrizione **IN BREVE** (da `in_breve.json`), altrimenti niente. Dal 19 dicembre 2026 sul sito tutte e
+due hanno l’etichetta IN BREVE (e sulla mappa lo stesso colore): nei file restano separate (`nt` e `dr`).
 
 Le descrizioni già scritte **non si perdono mai**: l’aggiornamento del lunedì riscarica solo l’elenco dei posti
 e ci riattacca sopra `in_breve.json`. Quello che l’aggiornamento automatico di GitHub **non** sa fare è scriverne
@@ -91,8 +92,9 @@ Esempi della voce di prima (ancora validi come fatti e come gancio):
 Quando Matteo detta lui una riga su un posto (“la numero 1 per la pizza romana”), quella **non** è un IN BREVE: è una
 sua nota e va in `correzioni.json` nel campo `nt`. I giudizi sono suoi e solo suoi.
 
-### Le note di Matteo: «LA DRITTA» (regole dal 21 novembre 2026)
-- **Senza firma**: sul sito compaiono con l’etichetta LA DRITTA, non più MATTEO.
+### Le note di Matteo (regole dal 21 novembre 2026)
+- **Senza firma**: sul sito compaiono con l’etichetta IN BREVE, come le descrizioni (dal 19 dicembre 2026; prima LA DRITTA,
+  e fino al 21 novembre 2026 MATTEO).
 - **Voce alternativa, ironica, parlata**, sul modello della nota del Goccetto: una battuta su chi ci trovi o
   sull’aria che tira, come si usa davvero il posto, il trucco che non ti dice nessuno. Corta: intorno ai 140 caratteri.
 - **Pungente quanto serve.** Il 21 novembre 2026 Matteo aveva chiesto «sempre in positivo», poi ci ha ripensato
@@ -104,8 +106,8 @@ sua nota e va in `correzioni.json` nel campo `nt`. I giudizi sono suoi e solo su
 - Niente frecciate a persone (titolari, camerieri); un fatto negativo si scrive solo se è vero e l’ha visto lui.
 
 ### «LA CANZONE» (in prova dal 23 novembre 2026)
-Matteo vuole associare una canzone ad alcuni posti: serve a rendere Ristomat **riconoscibile, come la dritta**, non ad
-aiutare a scegliere. Sul sito è una riga con la sua etichetta, subito sotto LA DRITTA (o sotto IN BREVE), ovunque
+Matteo vuole associare una canzone ad alcuni posti: serve a rendere Ristomat **riconoscibile**, non ad
+aiutare a scegliere. Sul sito è una riga con la sua etichetta, subito sotto IN BREVE, ovunque
 compaia la nota: scheda, fumetto sulla mappa, gettone, invito.
 - **La canzone la sceglie Matteo**, come i giudizi delle note: chi lo aiuta può proporre, non decidere.
 - Si scrive in `correzioni.json`, sotto il nome del posto: `"mu": "Titolo · Artista"` (al massimo 80 caratteri; il sito

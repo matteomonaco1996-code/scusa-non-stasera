@@ -68,7 +68,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   dico('c’è la legenda dei colori, chiusa', s.legenda && await p.evaluate(() => !document.querySelector('#mappa .legenda').open), s.legenda);
   const zPrima = await p.evaluate(() => document.querySelector('#mappa .leaflet-tile-pane') && true);
   const segniPrima = s.segni;
-  await p.locator('#mappa .pin.gruppo').first().click(); await p.waitForTimeout(900);
+  await p.locator('#mappa .leaflet-marker-pane .pin.gruppo').first().click(); await p.waitForTimeout(900);
   const dopoGruppo = await stato(p);
   dico('toccando un gruppo la mappa si avvicina e i posti si separano', dopoGruppo.sovrapposti === 0 && (dopoGruppo.segni !== segniPrima || dopoGruppo.puntini < s.puntini), { prima: segniPrima, dopo: dopoGruppo.segni, posti: dopoGruppo.puntini, zPrima });
   await p.locator('#mappa .leaflet-control-zoom-out').click(); await p.waitForTimeout(600);
@@ -121,7 +121,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.locator('#mappa .leaflet-popup-close-button').click(); await p.waitForTimeout(300);
   for (let k = 0; k < 3 && !(await fumetto()).sfoglia; k++) {
     const c = await p.evaluate(() => { const mr = document.querySelector('#mappa').getBoundingClientRect(), cx = mr.left + mr.width / 2, cy = mr.top + mr.height / 2;
-      let best = null, d = 1e9; document.querySelectorAll('#mappa .pin.gruppo').forEach((e) => { const q = e.getBoundingClientRect(), dd = Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy); if (dd < d) { d = dd; best = [q.left + q.width / 2, q.top + q.height / 2]; } });
+      let best = null, d = 1e9; document.querySelectorAll('#mappa .leaflet-marker-pane .pin.gruppo').forEach((e) => { const q = e.getBoundingClientRect(), dd = Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy); if (dd < d) { d = dd; best = [q.left + q.width / 2, q.top + q.height / 2]; } });
       return best; });
     if (!c) break;
     await p.mouse.click(c[0], c[1]); await p.waitForTimeout(900);
