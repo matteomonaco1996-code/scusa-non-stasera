@@ -92,6 +92,18 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   s = await stato(p);
   dico('e si torna alla mappa', s.vista === 'mappa' && s.seg[0] === 'LISTA', s);
 
+  console.log('\n4b. Il gettone è una moneta sulla mappa');
+  const mon = await p.evaluate(() => { const v = (s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; const m = document.querySelector('#moneta-mappa').getBoundingClientRect(), r = document.querySelector('#mappa').getBoundingClientRect(), z = document.querySelector('.viva-zoom').getBoundingClientRect();
+    return { barra: v('.bar-actions #gettone'), moneta: v('#moneta-mappa'), lato: Math.round(Math.min(m.width, m.height)), dentro: m.right <= r.right && m.bottom <= r.bottom && m.left >= r.left, lontanaDaZoom: m.left > z.right, sopra: document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#moneta-mappa') !== null }; });
+  dico('nella barra il tasto GETTONE non c’è più; sulla mappa c’è la moneta (' + mon.lato + ' punti), in basso a destra, toccabile', !mon.barra && mon.moneta && mon.lato >= 44 && mon.dentro && mon.lontanaDaZoom && mon.sopra, mon);
+  await p.screenshot({ path: out + '/zona-4b-moneta.png' });
+  await p.click('#moneta-mappa'); await p.waitForTimeout(5000);
+  const pesca = await p.evaluate(() => ({ finestra: document.querySelector('#dlg-gettone').open, domanda: /Dove te lo pesco/.test(document.querySelector('#get-corpo').innerText), nome: (document.querySelector('#get-corpo h3, #get-corpo .get-nome') || {}).textContent, scheda: (document.querySelector('.fumetto-scheda h4, .fumetto-scheda h3') || {}).textContent }));
+  dico('toccata: pesca subito tra i posti in vista, senza chiedere dove, e la mappa va sul posto uscito («' + (pesca.scheda || '').trim() + '»)', pesca.finestra && !pesca.domanda && !!pesca.scheda, pesca);
+  await p.screenshot({ path: out + '/zona-4b-pescato.png' });
+  await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(500);
+  await p.evaluate(() => { const x = document.querySelector('.fumetto-scheda .maplibregl-popup-close-button'); if (x) x.click(); }); await p.waitForTimeout(300);
+
   console.log('\n5. «Vicino a me»');
   await p.evaluate(() => scrollTo(0, 0)); await p.click('#m-start'); await p.waitForTimeout(2500);
   await p.click('#apri-filtri'); await p.waitForTimeout(500);
@@ -144,6 +156,10 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   await p.click('#fil-livello [data-fil-livello="Trastevere"]'); await p.waitForTimeout(1200); await p.click('#filtri-ok'); await p.waitForTimeout(1500);
   s = await stato(p);
   dico('scelto Trastevere e chiuso: «' + s.dove + '», da ospite 3 posti sulla mappa e il pulsante ' + s.seg.join(','), /Trastevere/.test(s.dove) && s.somma === 3 && s.seg.join() === 'LISTA', s);
+  const mo = await p.evaluate(() => { const m = document.querySelector('#moneta-mappa').getBoundingClientRect(), g = document.querySelector('#gancio-mappa').getBoundingClientRect(), c = document.querySelector('.viva-bussola').getBoundingClientRect(); const tocca = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    return { moneta: m.width > 0, sulGancio: tocca(m, g), sullaBussola: tocca(m, c), sopra: document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#moneta-mappa') !== null }; });
+  dico('da ospite la moneta c’è e non copre né la riga che invita a entrare né la bussola', mo.moneta && !mo.sulGancio && !mo.sullaBussola && mo.sopra, mo);
+  await p.screenshot({ path: out + '/zona-8-ospite.png' });
   dico('nessun errore', err.length === 0, err);
   await ctx.close();
 

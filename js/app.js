@@ -1986,6 +1986,8 @@
   $("#fil-livello").addEventListener("click", (e) => { const b = e.target.closest("[data-fil-livello]"); if (b && !b.disabled) livelloDaiFiltri(b.dataset.filLivello); });
   $("#m-gettone").addEventListener("click", gettone);
   $("#gettone").addEventListener("click", gettone);
+  // La moneta sulla mappa (zona dentro FILTRI): pesca subito tra i posti che si stanno guardando, senza chiedere dove
+  $("#moneta-mappa").addEventListener("click", () => { gt.ovunque = true; gettone(); });
   $("#mondi").addEventListener("click", (e) => { const b = e.target.closest("[data-mondo]"); if (b) scegliMondo(b.dataset.mondo); });
   $("#ow-svg").addEventListener("keydown", (e) => { const n = e.target.closest("[data-livello]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); scegliLivello(n.dataset.livello); } });
   $("#get-corpo").addEventListener("click", (e) => { const b = e.target.closest("[data-get]"); if (b) azioneGettone(b.dataset.get, b); });

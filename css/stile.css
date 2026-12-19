@@ -916,3 +916,18 @@ body.zona-filtri .seg button[aria-pressed="true"] { display: none; }
 #mappa .viva-bussola .ago::before { content: ""; width: 0; height: 0; border: 7px solid transparent; border-top: 0; border-bottom: 11px solid var(--oro); margin-bottom: 2px; }
 #mappa .viva-bussola.girata a { box-shadow: inset 0 0 0 3px var(--oro); }
 #mappa .viva-bussola a:focus-visible { outline: 3px solid var(--oro); outline-offset: -3px; }
+
+/* Gettone sulla mappa (con la zona dentro FILTRI): una moneta appoggiata in basso a destra al posto del tasto nella barra */
+.moneta-mappa { display: none; }
+body.zona-filtri .bar-actions #gettone { display: none; }
+body.zona-filtri .moneta-mappa { display: grid; justify-items: center; align-content: center; gap: 3px; position: absolute; z-index: 2; right: 12px; bottom: 40px; width: 76px; height: 76px; padding: 0; border: 0; cursor: pointer;
+  background: var(--oro); color: #220307; font: 400 15px/1 var(--f-title); letter-spacing: .03em;
+  box-shadow: 0 -4px 0 0 #220307, 0 4px 0 0 #220307, -4px 0 0 0 #220307, 4px 0 0 0 #220307, 4px 8px 0 0 rgb(37 14 16 / .35); }
+body.zona-filtri .moneta-mappa .pxi { width: 30px; height: 30px; }
+body.zona-filtri .moneta-mappa:active { transform: translateY(3px); }
+body.zona-filtri .moneta-mappa:focus-visible { outline: 3px solid #FFF8E8; outline-offset: 5px; }
+/* da ospite in basso c'è la riga che invita a entrare: la moneta sale sotto la bussola */
+body.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .moneta-mappa { bottom: auto; top: 76px; }
+body.zona-filtri .map-col:has(#mappa.con-scheda) .moneta-mappa, body.zona-filtri .main[data-view="lista"] .moneta-mappa { display: none; }
+@media (min-width: 961px) { body.zona-filtri .main[data-view="lista"] .moneta-mappa { display: grid; } }
+@media (prefers-reduced-motion: no-preference) { body.zona-filtri .moneta-mappa .pxi { animation: saltella 1.4s steps(2) 3; } }
