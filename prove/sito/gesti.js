@@ -156,11 +156,6 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   f = await scheda(p, '.leaflet-popup');
   st = await p.evaluate(() => !!document.querySelector('.mappa-viva'));
   dico('gettone (mappa di prima, senza ?gesti=prova): chiusa la finestra si vede la scheda di «' + nome + '» sulla mappa', !!nome && f && f.nome.includes(nome) && !st, { nome, f, st });
-  // Sul telefono, chi ha scelto LISTA resta sulla lista
-  await p.click('.seg button[data-view="lista"]'); await p.waitForTimeout(400);
-  await p.click('#gettone'); await p.waitForTimeout(800);
-  await p.click('#dlg-gettone [data-chiudi]'); await p.waitForTimeout(500);
-  dico('sul telefono, con LISTA scelta, il gettone non cambia vista', await p.evaluate(() => document.querySelector('.main').dataset.view) === 'lista');
   dico('gettone con la mappa di prima: nessun errore', err.length === 0, err);
   await ctx.close();
 

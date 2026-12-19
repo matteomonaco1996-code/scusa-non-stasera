@@ -824,14 +824,21 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 .sfoglia { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 20px 8px 0; padding-bottom: 6px; border-bottom: 2px dashed var(--riga); font: 400 18px/1 var(--f-title); }
 .sfoglia button { all: unset; cursor: pointer; min-width: 40px; min-height: 36px; display: grid; place-items: center; font: 400 18px/1 var(--f-title); color: var(--ocra); background: var(--panel-2); }
 .sfoglia button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 2px; }
-/* Sul telefono la mappa va da bordo a bordo e fino in fondo allo schermo, come nelle app di mappe; + e − più grandi */
+/* Sul telefono, con la mappa al centro, la pagina è una sola: titolo, barra, MAPPA, poi la scelta della zona e
+   l'elenco dei posti sotto (dal 19 dicembre 2026; prima LISTA e MAPPA erano due viste). La mappa va da bordo a
+   bordo ma lascia vedere in basso l'inizio di quello che c'è sotto: è lì che si mette il dito per scorrere. */
 @media (max-width: 960px) {
-  body.centro .main[data-view="mappa"] { padding-block: 0; }
-  body.centro .main[data-view="mappa"] > .wrap { padding-inline: 0; }
-  body.centro .main[data-view="mappa"] .map-col { padding: 0; }
-  body.centro #mappa { margin: 0; box-shadow: none; height: calc(100dvh - var(--sotto-barra, 120px)); min-height: 360px; }
+  body.centro { display: flex; flex-direction: column; }
+  body.centro > .bar { order: 1; }
+  body.centro .main, body.centro .main > .wrap { display: contents; }
+  body.centro .main .map-col { order: 2; display: block; padding: 0; }
+  body.centro > .zona { order: 3; }
+  body.centro > .zona, body.centro #livelli, body.centro #overworld { scroll-margin-top: calc(var(--sotto-barra, 120px) + 8px); }   /* la barra resta attaccata in alto: i titoli non devono finirci sotto */
+  body.centro .main .list-col { order: 4; display: block; padding: 18px 16px 8px; }
+  body.centro > footer { order: 5; }
+  body.centro .seg { display: none; }
+  body.centro #mappa { margin: 0; box-shadow: none; height: calc(100dvh - var(--sotto-barra, 120px) - 96px); min-height: 320px; }
   body.centro #mappa .leaflet-bar a { width: 48px; height: 48px; line-height: 48px; font-size: 26px; }
-  body.centro #mappa .leaflet-bottom.leaflet-left { margin-bottom: env(safe-area-inset-bottom, 0px); }
 }
 /* Mappa con i gesti suoi (mappaGesti): la mappa vera sta sopra Leaflet e riceve lei i tocchi, come nelle app di mappe.
    Di Leaflet resta solo la legenda; il resto ricompare se la mappa vera non arriva (disegno di Roma). */
@@ -869,7 +876,6 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 .fumetto-scheda.maplibregl-popup-anchor-top .maplibregl-popup-tip, .fumetto-scheda.maplibregl-popup-anchor-top-left .maplibregl-popup-tip, .fumetto-scheda.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--edge); }
 .fumetto-scheda.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--edge); }
 .fumetto-scheda.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--edge); }
-@media (max-width: 960px) { body.centro #mappa .maplibregl-ctrl-bottom-left, body.centro #mappa .maplibregl-ctrl-bottom-right { margin-bottom: env(safe-area-inset-bottom, 0px); } }
 /* La legenda dei colori, in alto a sinistra sulla mappa */
 .legenda { background: #FFF8E8; color: #250E10; box-shadow: 0 0 0 2px #250E10; font-size: 14px; max-width: 220px; }
 .legenda summary { cursor: pointer; padding: 6px 10px; font: 400 17px/1.2 var(--f-title); min-height: 32px; }

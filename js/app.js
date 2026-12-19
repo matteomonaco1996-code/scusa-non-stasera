@@ -1311,8 +1311,10 @@
   // Il passo "posti": l'inizio dell'elenco, con la barra in cima allo schermo. La barra resta attaccata in alto
   // mentre si scorre l'elenco, quindi "scorrere fino alla barra" non basta: quando è attaccata risulta già al suo
   // posto e la pagina non si muove (succedeva con «Prossimo livello», in fondo all'elenco). Qui si calcola il punto vero.
+  // Dove cominciano i risultati: sul telefono, con la mappa al centro, è la mappa (l'elenco sta più sotto)
+  const capo = () => (alCentro() && mobile() ? $(".map-col") : $("main.main"));
   function versoPosti() {
-    const bar = $(".bar"), main = $("main.main");
+    const bar = $(".bar"), main = capo();
     const sopra = parseFloat(getComputedStyle(bar).top) || 0;
     const y = main.getBoundingClientRect().top + scrollY - bar.offsetHeight - sopra;
     scrollTo({ top: Math.max(0, Math.round(y)), behavior: ridotto() ? "auto" : "smooth" });
@@ -1389,9 +1391,10 @@
   // dopo aver scorso la lista, la mappa restava quasi tutta fuori schermo. Porta l'inizio subito sotto la barra.
   function allinea() {
     const bar = $(".bar"), fermo = parseFloat(getComputedStyle(bar).top) || 0;
-    scrollBy(0, Math.round($(".main").getBoundingClientRect().top - bar.getBoundingClientRect().height - fermo));
+    scrollBy(0, Math.round(capo().getBoundingClientRect().top - bar.getBoundingClientRect().height - fermo));
   }
   function impostaVista(v, conAllinea = true) {
+    if (alCentro() && mobile()) v = "mappa";   // sul telefono mappa ed elenco stanno nella stessa pagina: la vista è sempre la mappa
     const cambia = stato.vista !== v;
     stato.vista = v; $(".main").dataset.view = v;
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === v));

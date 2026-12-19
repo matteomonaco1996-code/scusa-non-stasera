@@ -69,7 +69,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // Sul telefono la mappa è da bordo a bordo e arriva in fondo allo schermo; + e − grandi; la legenda ha una riga per colore
   const geo = await p.evaluate(() => { const r = document.querySelector('#mappa').getBoundingClientRect(), z = document.querySelector('#mappa .leaflet-control-zoom-in').getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect();
     return { sx: Math.round(r.left), dx: Math.round(innerWidth - r.right), sotto: Math.round(r.top - b.bottom), giu: Math.round(innerHeight - r.bottom), piu: Math.round(Math.min(z.width, z.height)), legenda: [...document.querySelectorAll('#mappa .legenda li')].map((l) => l.textContent.trim()) }; });
-  dico('telefono: la mappa va da bordo a bordo, da sotto la barra fino in fondo allo schermo, con + e − da ' + geo.piu + ' punti', geo.sx === 0 && geo.dx === 0 && Math.abs(geo.sotto) <= 1 && Math.abs(geo.giu) <= 1 && geo.piu >= 44, geo);
+  dico('telefono: la mappa va da bordo a bordo, da sotto la barra, e in basso lascia vedere l’inizio di quello che c’è sotto (' + geo.giu + ' px), con + e − da ' + geo.piu + ' punti', geo.sx === 0 && geo.dx === 0 && Math.abs(geo.sotto) <= 1 && geo.giu >= 60 && geo.giu <= 140 && geo.piu >= 44, geo);
   dico('legenda: «Con IN BREVE», «Gli altri posti», «Check-in effettuato», gruppi', geo.legenda.join('|') === 'Con IN BREVE|Gli altri posti|Check-in effettuato|3Più posti vicini: tocca', geo.legenda);
   // Con due dita la mappa si ingrandisce di quanto allarghi (prima tornava allo scatto intero: un gesto piccolo non bastava)
   const zoomOra = () => p.evaluate(() => { const t = document.querySelector('#mappa .leaflet-proxy').style.transform; return Math.log2(+(/scale\(([\d.e+]+)\)/.exec(t) || [])[1]); });
@@ -98,11 +98,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.mouse.click(Math.round(s.largo / 2), fuori); await p.waitForTimeout(400);
   const chiusa = await stato(p);
   dico('toccando la mappa sotto la tendina si chiude, e il filtro resta', !chiusa.filtri && chiusa.vista === 'mappa' && chiusa.puntini === s.puntini, chiusa);
-  await p.click('.seg [data-view="lista"]'); await p.waitForTimeout(400);
-  const lista = await stato(p);
-  await p.goBack(); await p.waitForTimeout(600);
-  const indietro = await stato(p);
-  dico('la lista resta a un tocco, e INDIETRO riporta alla mappa', lista.vista === 'lista' && indietro.vista === 'mappa', { lista: lista.vista, indietro: indietro.vista });
+  // Una pagina sola: sotto la mappa la scelta della zona, poi l'elenco; LISTA/MAPPA non c'è più
+  const ordine = await p.evaluate(() => { const y = (q) => Math.round(document.querySelector(q).getBoundingClientRect().top + scrollY), v = (q) => document.querySelector(q).offsetParent !== null;
+    return { barra: y('.bar'), mappa: y('#mappa'), mondi: y('#sez-mondi'), quartieri: y('#sez-livelli'), elenco: y('#cards'), fondo: y('footer'), seg: v('.seg'), schede: document.querySelectorAll('#cards .card').length, mappaSi: v('#mappa'), elencoSi: v('#cards') }; });
+  dico('telefono, una pagina sola: mappa, sotto la scelta di mondo e quartiere, poi l’elenco (' + ordine.schede + ' schede); niente pulsanti LISTA/MAPPA', ordine.mappa < ordine.mondi && ordine.mondi < ordine.quartieri && ordine.quartieri < ordine.elenco && ordine.elenco < ordine.fondo && !ordine.seg && ordine.mappaSi && ordine.elencoSi && ordine.schede >= 1, ordine);
+  // «Scegli la zona» porta alla scelta del mondo, sotto la mappa, con il titolo fuori da sotto la barra
+  await p.evaluate(() => document.querySelector('#sez-mondi').scrollIntoView()); await p.waitForTimeout(300);
+  const sotto = await p.evaluate(() => ({ titolo: Math.round(document.querySelector('#t-mondi').getBoundingClientRect().top), barra: Math.round(document.querySelector('.bar').getBoundingClientRect().bottom) }));
+  dico('scorrendo alla scelta del mondo il titolo resta sotto la barra, non nascosto', sotto.titolo >= sotto.barra, sotto);
+  // da una scheda dell'elenco, «Vedi sulla mappa» riporta su alla mappa con la scheda aperta
+  await p.evaluate(() => document.querySelector('#cards').scrollIntoView()); await p.waitForTimeout(300);
+  const dalNome = await p.evaluate(() => document.querySelector('#cards .card [data-mappa]').textContent.trim());
+  await p.click('#cards .card [data-mappa]'); await p.waitForTimeout(900);
+  const su = await p.evaluate(() => { const m = document.querySelector('#mappa').getBoundingClientRect(), h = document.querySelector('.leaflet-popup .card h4, .maplibregl-popup .card h4'); return { mappa: Math.round(m.top), barra: Math.round(document.querySelector('.bar').getBoundingClientRect().bottom), nome: h ? h.textContent.trim() : '' }; });
+  dico('dall’elenco, toccando il nome di un posto si torna su alla mappa con la sua scheda aperta («' + su.nome + '»)', Math.abs(su.mappa - su.barra) <= 2 && su.nome.includes(dalNome), { su, dalNome });
   dico('nessun errore', err.length === 0, err);
   await ctx.close();
 
@@ -240,10 +249,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.evaluate(() => { window.SNS.accesso(true, true); window.SNS.ridisegna(); }); await p.waitForTimeout(1200);   // come fa conto.js dopo l'accesso
   s = await stato(p);
   dico('appena fatto l’accesso: sulla mappa ci sono tutti i posti (' + s.puntini + ') e la riga non c’è più', daOspite === 3 && s.centro && s.vista === 'mappa' && s.puntini > 10 && chieste.maplibre === 1 && await p.evaluate(() => document.querySelector('#gancio-mappa').hidden), { daOspite, s, chieste });
-  // conto.js lo ripete a ogni rinnovo della sessione: chi intanto ha scelto LISTA ci resta
-  await p.click('.seg button[data-view="lista"]'); await p.waitForTimeout(400);
-  await p.evaluate(() => { window.SNS.accesso(true, true); window.SNS.ridisegna(); }); await p.waitForTimeout(400);
-  dico('dopo l’accesso, chi sceglie LISTA ci resta anche quando la sessione si rinnova', (await stato(p)).vista === 'lista');
   await ctx.close();
 
   // 8) Riaprendo il sito si riparte dal punto di prima: un passo segnato con la mappa al centro spenta (da ospite, o
@@ -253,11 +258,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.evaluate(() => history.replaceState({ ...history.state, vista: 'lista', centro: undefined }, ''));
   await p.reload(); await p.waitForTimeout(1500);
   const vecchio = (await stato(p)).vista;
-  await p.click('.seg button[data-view="lista"]'); await p.waitForTimeout(400);
-  await p.evaluate(() => window.scrollBy(0, 1)); await p.waitForTimeout(500);
-  await p.reload(); await p.waitForTimeout(1500);
-  const scelta = (await stato(p)).vista;
-  dico('riaprendo: un elenco lasciato con la mappa al centro spenta riparte dalla mappa; LISTA scelta apposta resta LISTA', vecchio === 'mappa' && scelta === 'lista', { vecchio, scelta });
+  dico('riaprendo: un elenco lasciato con la mappa al centro spenta riparte dalla mappa', vecchio === 'mappa', { vecchio });
   dico('riaprendo: nessun errore', err.length === 0, err);
   await ctx.close();
 
