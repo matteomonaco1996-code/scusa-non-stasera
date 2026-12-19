@@ -242,7 +242,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('toccando i Coin si apre il profilo sulle regole, già aperte e sotto gli occhi', regole && regole.finestra && regole.aperte && regole.su >= regole.testata - 2 && regole.su < regole.schermo / 2, regole);
   dico('le regole dicono i numeri veri: +10 sul posto entro 100 m, +20 quartiere nuovo, +2 ai ritorni (fino a 5), +5 e altri +10 per la recensione, missioni da +15 a +100',
     regole && /CHECK-IN devi essere lì, entro 100 m \+10 Posto nuovo il tuo primo check-in lì \+20 Quartiere o località nuovi in più, se lì è il tuo primo posto \+2 Ritorno in un altro giorno fino a 5 volte per posto/i.test(regole.testo)
-    && /RECENSIONE dopo il check-in \+5 Una recensione \+10 Se è completa «com’è» e «dritta» insieme: almeno 80 caratteri/i.test(regole.testo) && /MISSIONI sono qui sotto ★ Da \+15 a \+100 per ogni missione compiuta/i.test(regole.testo)
+    && /RECENSIONE dopo il check-in \+5 Una recensione \+10 Se è completa «com’è» e «dritta» insieme: almeno 80 caratteri/i.test(regole.testo) && /MISSIONI sono qui sopra ★ Da \+15 a \+100 per ogni missione compiuta/i.test(regole.testo)
     && /Tra due check-in in posti diversi devono passare almeno 10 minuti\. Ogni 100 Coin sali di un livello\. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi\.$/.test(regole.testo), regole);
   // Come si leggono: un tabellone, non un blocco di testo
   const tab = await p.evaluate(() => { const d = document.querySelector('#d-regole'), px = (e) => parseFloat(getComputedStyle(e).fontSize), q = (s) => [...d.querySelectorAll(s)];
@@ -328,22 +328,38 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   console.log('Il profilo');
   await p.click('#apri-player'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
-  const nickP = await p.evaluate(() => { const e = document.querySelector('#p-nick'); return e ? { testo: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), primo: e.parentElement === document.querySelector('#player-corpo').firstElementChild } : null; });
+  const nickP = await p.evaluate(() => { const e = document.querySelector('#p-nick'); return e ? { testo: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), primo: e.closest('.pl-chi') === document.querySelector('#player-corpo').firstElementChild } : null; });
   dico('PLAYER: il nickname è la prima cosa che si legge, in grande', nickP && nickP.testo === 'matteo_prova' && nickP.px >= 30 && nickP.primo, nickP);
-  dico('PLAYER: livello, «75 Coin», missioni 2 su 7, «Come si guadagnano i Coin»', f.aperta && /Livello 1 · /.test(f.testo) && /75 ?Coin/.test(f.testo) && /Missioni \(2\/7\)/.test(f.testo) && /Come si guadagnano i Coin/.test(f.testo), f);
+  dico('PLAYER: livello, «75 Coin», missioni 2 su 7, «Come si guadagnano i Coin»', f.aperta && /Livello 1 · /.test(f.testo) && /75 ?Coin/i.test(f.testo) && /Missioni \(2 su 7\)/.test(f.testo) && /Come si guadagnano i Coin/.test(f.testo), f);
   dico('è scritto chiaro che i Coin non valgono denaro', /non sono denaro, non si comprano, non si spendono e non danno premi/.test(await p.evaluate(() => document.querySelector('#player-corpo').textContent)));
   const parole = await p.evaluate(() => [...document.querySelectorAll('.hud, nav.menu, #player-corpo, footer')].map((e) => e.textContent).join(' ').match(/[^.]{0,30}\bpunti\b[^.]{0,20}/gi) || []);
   dico('la parola «punti» resta solo dove spiega che cosa sono i Coin', parole.every((t) => /i punti del gioco/i.test(t)), parole);
   await p.screenshot({ path: FOTO + '/coin-3-profilo.png' });
-  // classifica: solo chi lo chiede
-  await p.evaluate(() => { document.querySelector('#d-classifica').open = true; }); await p.waitForTimeout(600);
-  let cl = await p.evaluate(() => document.querySelector('#classifica').textContent);
-  dico('in classifica non si compare se non lo si chiede: «' + cl + '»', /Ancora nessuno in classifica/.test(cl), cl);
+  // Il profilo nuovo: chi sei e quanti Coin, una sola «prossima mossa» con il suo pulsante, la classifica a un tocco; il resto è chiuso
+  const pl = await p.evaluate(() => {
+    const c = [...document.querySelector('#player-corpo').children], d = document.querySelector('#player'), i = (s) => c.indexOf(document.querySelector(s));
+    const m = document.querySelector('#p-mossa'), a = document.querySelector('#p-vai-classifica'), r = a.getBoundingClientRect();
+    return { cima: d.scrollTop, ordine: [i('.pl-chi'), i('#p-mossa'), i('#p-vai-classifica'), i('#d-missioni'), i('#d-regole'), i('#d-posti'), i('#d-impostazioni')],
+      chiuse: [...document.querySelectorAll('#player-corpo details')].every((x) => !x.open), mossa: m.innerText.replace(/\s+/g, ' ').trim(), pulsanti: [...m.querySelectorAll('button')].map((b) => b.innerText.trim()),
+      classifica: a.innerText.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href'), alto: Math.round(r.height), inVista: r.bottom <= innerHeight, elenco: !!document.querySelector('#player-corpo ol, #classifica, #d-classifica') };
+  });
+  dico('PLAYER si apre dall’inizio e nell’ordine: chi sei, la prossima mossa, la classifica, poi le sezioni chiuse (missioni, regole, posti, impostazioni)',
+    pl.cima === 0 && pl.ordine.every((n, k) => n >= 0 && (k === 0 || n > pl.ordine[k - 1])) && pl.chiuse, pl);
+  dico('la prossima mossa è una sola, con che cosa fare, quanto vale e un pulsante: «' + pl.mossa.slice(0, 90) + '…»', /^LA PROSSIMA MOSSA .+ \+\d+ Coin Missione «.+» · \d+ su \d+/i.test(pl.mossa) && pl.pulsanti.length === 1 && /Check-in/.test(pl.mossa), pl);
+  dico('la classifica non è più un elenco dentro il profilo: è un pulsante grande, visibile senza scorrere, che porta alla sua pagina', !pl.elenco && /^CLASSIFICA /i.test(pl.classifica) && /^classifica\.html/.test(pl.href) && pl.alto >= 44 && pl.inVista, pl);
+  difetti = await axe(p, ['#player']);
+  dico('accessibilità del profilo (axe): nessun difetto', difetti.length === 0, difetti);
+  cr = await contrasti(p, [['#p-nick', 3], ['.titolo-liv span', 4.5], ['.pl-coin b', 3], ['.pl-coin span', 4.5], ['.pl-liv small', 4.5], ['.mossa h3', 4.5], ['.mossa-cosa b', 4.5], ['.mossa-cosa .num', 4.5], ['.mossa-passi small', 4.5], ['.mossa-come', 4.5], ['.mossa .btn', 4.5], ['.pl-classifica b', 4.5], ['.pl-classifica small', 4.5]]);
+  dico('…e i suoi testi si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
+  // classifica: solo chi lo chiede. La casella sta in «Impostazioni e dati»; il pulsante dice se compari
+  await p.evaluate(() => { document.querySelector('#d-impostazioni').open = true; }); await p.waitForTimeout(200);
+  dico('in classifica non si compare se non lo si chiede: «' + pl.classifica + '»', /Tu per ora non compari/.test(pl.classifica) && (await sql(`select count(*)::int n from public.classifica()`))[0].n === 0, pl.classifica);
   await p.check('#p-classifica'); await p.waitForTimeout(900);
-  cl = await p.evaluate(() => document.querySelector('#classifica').textContent);
-  dico('spuntata la casella si compare con nickname e Coin: «' + cl + '»', /matteo_prova\s*75 Coin/.test(cl), cl);
+  let cl = await p.evaluate(() => document.querySelector('#p-vai-classifica').innerText.replace(/\s+/g, ' ').trim());
+  const inCl = await sql(`select nickname, punti from public.classifica()`);
+  dico('spuntata la casella si compare con nickname e Coin, e il pulsante lo dice: «' + cl + '»', /a che punto sei/.test(cl) && inCl.length === 1 && inCl[0].nickname === 'matteo_prova' && inCl[0].punti === 75, { cl, inCl });
   // novità per email: si accende e si spegne dal profilo
-  await p.evaluate(() => { document.querySelector('#d-novita').open = true; });
+  await p.evaluate(() => { document.querySelector('#d-impostazioni').open = true; });
   const frase = await p.evaluate(() => document.querySelector('#p-news').closest('label').innerText.trim());
   await p.check('#p-news'); await p.waitForTimeout(700);
   let nov = (await sql(`select newsletter, newsletter_testo, newsletter_revocata, now() - newsletter_dal < interval '1 minute' as ora from public.profili`))[0];
@@ -368,8 +384,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('il giorno dopo, nello stesso posto: «Check-in +2 Coin» e, accanto, la recensione', /Check-in \+2 Coin/.test(await k.innerText()) && /Modifica recensione/.test(await k.innerText()) && !/quando sei lì/.test(await k.innerText()), await k.innerText());
   // Il profilo, con dei Coin: le regole sono chiuse, subito sotto il punteggio; toccando i Coin nella barra si aprono
   await p.click('#apri-player'); await p.waitForTimeout(500);
-  let reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), c = [...document.querySelector('#player-corpo').children]; return { aperte: d.open, posto: c.indexOf(d), punteggio: c.findIndex((e) => e.classList.contains('punteggio')), missioni: c.findIndex((e) => /^Missioni/.test(e.textContent.trim())) }; });
-  dico('nel profilo di chi ha già dei Coin le regole sono chiuse, ma subito sotto il punteggio e prima delle missioni', !reg.aperte && reg.posto > reg.punteggio && reg.posto < reg.missioni && reg.posto - reg.punteggio <= 2, reg);
+  let reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), c = [...document.querySelector('#player-corpo').children]; return { aperte: d.open, posto: c.indexOf(d), missioni: c.findIndex((e) => /^Missioni/.test(e.textContent.trim())) }; });
+  dico('nel profilo le regole sono chiuse, subito dopo le missioni', !reg.aperte && reg.posto === reg.missioni + 1, reg);
   await p.evaluate(() => document.querySelector('#player').close());
   await k.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 300)); await p.waitForTimeout(300);   // per toccare PLAYER la pagina era risalita in cima
   const fissa = await p.evaluate(() => { const b = document.querySelector('#coin-bar').getBoundingClientRect(), c = document.querySelector('#apri-coin').getBoundingClientRect(); return { barra: Math.round(b.top), cima: Math.round(c.bottom), testo: document.querySelector('#coin-bar').innerText.replace(/\s+/g, ' ').trim() }; });
@@ -408,9 +424,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const PAG = BASE + 'classifica.html' + (PROVA ? '?conto=prova' : '');
     await p.reload(); await p.waitForTimeout(1300);
     await p.click('#apri-player'); await p.waitForTimeout(500);
-    await p.evaluate(() => { document.querySelector('#d-classifica').open = true; }); await p.waitForTimeout(500);
-    const vaiCl = await p.evaluate(() => { const a = document.querySelector('#d-classifica a.vai-classifica'); return a ? { testo: a.textContent.trim(), href: a.getAttribute('href') } : null; });
-    dico('nel profilo, nella sezione «Classifica», c’è il link alla pagina: «' + (vaiCl && vaiCl.testo) + '»', !!vaiCl && /pagina della classifica/.test(vaiCl.testo) && /^classifica\.html/.test(vaiCl.href), vaiCl);
+    const vaiCl = await p.evaluate(() => { const a = document.querySelector('#p-vai-classifica'), m = document.querySelector('#m-classifica'); return a ? { testo: a.innerText.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href'), menu: m ? m.innerText.replace(/\s+/g, ' ').trim() : '' } : null; });
+    dico('alla pagina si arriva con un tocco dal profilo («' + (vaiCl && vaiCl.testo) + '») e dal menu della prima schermata («' + (vaiCl && vaiCl.menu) + '»)', !!vaiCl && /^CLASSIFICA/i.test(vaiCl.testo) && /^classifica\.html/.test(vaiCl.href) && /^CLASSIFICA Chi ha raccolto più Coin/.test(vaiCl.menu), vaiCl);
     // Altri due giocatori: uno ha scelto di comparire in classifica, l'altro no (e non deve vedersi da nessuna parte)
     const ALTRI = ['22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
     await sql(`insert into auth.users (id, email) values ($1, 'gaia@example.com'), ($2, 'ale@example.com')`, ALTRI);
@@ -808,6 +823,48 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   f = await finestra(p, '#dlg-gettone');
   dico('…scelto «Ovunque», esce un posto e ne restano 2', /Da ospite ti restano 2 gettoni in questa visita\./.test(f.testo), f);
   dico('nessun errore (dal menu)', T.err.length === 0, T.err);
+  await T.ctx.close();
+
+
+  // ---------- 10) Con la mappa al centro (la disposizione vera): il check-in proposto quando sei davanti a un posto ----------
+  console.log('Il check-in sulla mappa: «Sei da…?»');
+  await sql(`delete from public.visite`); await sql(`delete from public.profili`); await sql(`delete from auth.users`);
+  global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = true;
+  T = await telefono(); p = T.p;
+  global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = undefined;
+  await vai(p, CON);
+  const qui = await p.evaluate(() => { const x = window.RISTOMAT.find((y) => y.c === 'Roma' && y.q === 'Trastevere'); return { id: x.id, n: x.n, la: x.la, lo: x.lo }; });
+  await T.ctx.setGeolocation({ latitude: qui.la + 0.0002, longitude: qui.lo });   // una ventina di metri dal posto
+  const striscia = () => p.evaluate(() => { const b = document.querySelector('#qui-vicino'), r = b.getBoundingClientRect(); return { vista: !b.hidden && r.width > 0, testo: b.innerText.replace(/\s+/g, ' ').trim(), id: b.dataset.id || '', alto: Math.round(r.height), dentro: r.left >= 0 && r.right <= innerWidth + 1 }; });
+  await p.click('#m-start'); await p.waitForTimeout(4500);
+  let st = await striscia();
+  dico('da ospite, anche davanti a un posto, la striscia del check-in non c’è', !st.vista, st);
+  await p.evaluate(() => document.querySelector('#apri-player').click()); await p.waitForTimeout(400);
+  await p.fill('#a-email', EMAIL); await p.click('#f-email [type=submit]'); await p.waitForTimeout(500);
+  await p.fill('#a-codice', CODICE); await p.click('#f-codice [type=submit]'); await p.waitForTimeout(900);
+  await p.fill('#g-nick', 'matteo_prova'); await p.check('#g-eta'); await p.check('#g-termini'); await p.click('#f-reg [type=submit]'); await p.waitForTimeout(900);
+  await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(700);
+  st = await striscia();
+  dico('entrati, sulla mappa compare «' + st.testo + '»: dice il posto e quanto vale, si tocca bene e sta nello schermo', st.vista && /^Sei da .+\? Check-in \+10 Coin ›$/i.test(st.testo) && st.alto >= 44 && st.dentro, st);
+  await p.screenshot({ path: FOTO + '/coin-7-sei-qui.png' });
+  difetti = await axe(p, ['#qui-vicino']);
+  dico('accessibilità della striscia (axe): nessun difetto', difetti.length === 0, difetti);
+  await p.click('#qui-vicino'); await p.waitForTimeout(1500);
+  let fum = await p.evaluate(() => { const c = document.querySelector('.maplibregl-popup .card'), b = c && c.querySelector('[data-checkin]'), s = document.querySelector('#qui-vicino'); if (!b) return null;
+    const d = c.querySelector('.dist'), x = document.querySelector('.maplibregl-popup-close-button'), rd = d && d.getBoundingClientRect(), rx = x.getBoundingClientRect();
+    return { nome: c.querySelector('h4').innerText.trim(), pulsante: b.innerText.trim(), largo: Math.round(b.getBoundingClientRect().width), scheda: Math.round(c.getBoundingClientRect().width), quando: /quando sei lì/.test(c.innerText),
+      striscia: s.getClientRects().length > 0, sopra: !!rd && rd.right - parseFloat(getComputedStyle(d).paddingRight) > rx.left + 1 && rd.bottom > rx.top && rd.top < rx.bottom }; });
+  dico('toccandola si apre la scheda di quel posto, con il pulsante acceso e largo quanto la scheda: «' + (fum && fum.pulsante) + '»', fum && fum.pulsante === 'Sei qui: Check-in +10 Coin' && fum.largo >= fum.scheda - 4 && !fum.quando && !fum.striscia, fum);
+  dico('nella scheda la distanza non finisce sotto la × che chiude', fum && !fum.sopra, fum);
+  await p.screenshot({ path: FOTO + '/coin-7b-scheda-qui.png' });
+  await p.evaluate(() => document.querySelector('.maplibregl-popup [data-checkin]').click()); await p.waitForTimeout(1500);
+  f = await finestra(p, '#dlg-premio');
+  dico('il check-in riesce: «CHECK-IN!» con i Coin del posto nuovo', f.aperta && /CHECK-IN!/.test(f.testo) && /\+10 ?Posto nuovo/.test(f.testo), f);
+  await p.evaluate(() => [...document.querySelectorAll('#dlg-premio [data-poi]')].pop().click()); await p.waitForTimeout(600);
+  await p.evaluate(() => { const x = document.querySelector('.maplibregl-popup-close-button'); if (x) x.click(); }); await p.waitForTimeout(500);
+  st = await striscia();
+  dico('fatto il check-in, la striscia non ripropone lo stesso posto', !st.vista || !st.testo.includes(fum.nome), st);
+  dico('nessun errore (check-in sulla mappa)', T.err.length === 0, T.err);
   await T.ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;

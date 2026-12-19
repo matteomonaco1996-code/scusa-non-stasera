@@ -931,3 +931,48 @@ body.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .moneta-mappa { botto
 body.zona-filtri .map-col:has(#mappa.con-scheda) .moneta-mappa, body.zona-filtri .main[data-view="lista"] .moneta-mappa { display: none; }
 @media (min-width: 961px) { body.zona-filtri .main[data-view="lista"] .moneta-mappa { display: grid; } }
 @media (prefers-reduced-motion: no-preference) { body.zona-filtri .moneta-mappa .pxi { animation: saltella 1.4s steps(2) 3; } }
+
+/* ---------- PLAYER: chi sei, la prossima mossa, la classifica; il resto sta chiuso sotto ---------- */
+.pl-chi { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.pl-chi p { margin: 0; }
+.pl-coin { flex: none; display: grid; justify-items: end; }
+.pl-coin b { font: 400 54px/.85 var(--f-title); color: var(--ocra); }
+.pl-coin span { font: 400 17px/1.2 var(--f-title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.pl-liv { display: grid; gap: 7px; }
+.pl-liv small { font-size: 15px; color: var(--dim); }
+.mossa { background: var(--pozzo); padding: 14px 14px 16px; display: grid; gap: 10px; box-shadow: inset 0 0 0 3px var(--ocra); }
+.mossa h3 { margin: 0; font: 400 17px/1.2 var(--f-title); letter-spacing: .08em; text-transform: uppercase; color: var(--pompei-txt); }
+.mossa-cosa { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.mossa-cosa b { font: 400 25px/1.1 var(--f-title); }
+.mossa-cosa .num { flex: none; font: 400 22px/1.1 var(--f-title); color: var(--pino-txt); white-space: nowrap; }
+.mossa-passi { display: grid; gap: 6px; }
+.mossa-passi small, .mossa-come { font-size: 14px; line-height: 1.4; color: var(--dim); }
+.mossa .btn { flex: 1 1 auto; padding-block: 13px; font-size: 19px; }
+.pl-classifica { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; min-height: 60px; background: var(--ocra); color: var(--panel); text-decoration: none; box-shadow: 4px 4px 0 0 var(--edge); }
+.pl-classifica span { display: grid; gap: 2px; }
+.pl-classifica b { font: 400 26px/1 var(--f-title); letter-spacing: .06em; text-transform: uppercase; }
+.pl-classifica small { font-size: 14px; line-height: 1.3; color: inherit; }
+.pl-classifica i { font: 400 34px/1 var(--f-title); font-style: normal; }
+.pl-classifica:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 0 var(--edge); }
+.pl-classifica:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.pl-impostazioni h3 { margin: 8px 0 0; font: 400 19px/1.2 var(--f-title); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
+.pl-impostazioni h3:first-child { margin-top: 0; }
+.finestra .pl-impostazioni .spunta { margin-top: 0; }
+.missioni li.ok small { opacity: .8; }
+
+/* ---------- Check-in: «sei qui» ---------- */
+/* Sulla scheda: quando la posizione dice che sei davanti al posto, il pulsante prende tutta la riga */
+.conto-acts .btn.qui { flex: 1 1 100%; padding: 12px 14px; font-size: 18px; }
+/* Sulla mappa: la striscia che lo propone, sotto i comandi in alto */
+.qui-vicino { display: none; }
+body.zona-filtri .qui-vicino:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: absolute; z-index: 2; left: 12px; right: 12px; top: 66px; padding: 10px 12px; min-height: 52px; border: 0; cursor: pointer; text-align: left;
+  background: #F2B632; color: #220307; box-shadow: 0 0 0 3px #2B040A, 4px 4px 0 3px rgb(0 0 0 / .35); font: 400 16px/1.25 var(--f-text); }
+body.zona-filtri .qui-vicino b { font-weight: 700; overflow-wrap: anywhere; }
+body.zona-filtri .qui-vicino .fai { flex: none; font: 400 20px/1 var(--f-title); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+body.zona-filtri .qui-vicino:focus-visible { outline: 3px solid #FFF8E8; outline-offset: 4px; }
+body.zona-filtri .map-col:has(#mappa.con-scheda) .qui-vicino, body.zona-filtri .main[data-view="lista"] .qui-vicino { display: none; }
+@media (min-width: 961px) { body.zona-filtri .main[data-view="lista"] .qui-vicino:not([hidden]) { display: flex; } }
+@media (prefers-reduced-motion: no-preference) { body.zona-filtri .qui-vicino:not([hidden]) { animation: tendina .25s steps(4); } }
+/* La scheda nel fumetto: la distanza non finisce sotto la × che chiude */
+.fumetto-scheda .card .dist { padding-right: 34px; }
+.conto-acts .btn.qui { background: var(--oro); color: #220307; }

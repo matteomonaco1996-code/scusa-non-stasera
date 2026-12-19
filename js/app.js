@@ -1249,6 +1249,7 @@
         stato.livello = ""; stato.vicino = true;
         mappa.posizione(stato.pos);
         aggiorna();
+        if (SNS.posizioneNota) SNS.posizioneNota();   // conto.js: se sei davanti a un posto, propone il check-in
         conta("posizione_si", ...(IN_APP ? ["app_posizione_si"] : []));
         mappa.anticipa();
         fatto("");
@@ -1863,6 +1864,7 @@
     pulsanteComitiva: null, comitivaAggiungi: null, arrivoComitiva: null, comitivaInAttesa: null,
     visitati: new Set(),
     extraScheda: null,
+    posizioneNota: null,   // la mette conto.js
     accedi: null,   // la mette conto.js: apre la finestra dell'accesso
     // conto.js dice se chi guarda è entrato (accesso fatto e registrazione finita): da lì dipende il muro.
     // «vero» = è entrato davvero, con il suo profilo (non: account spenti o profilo che non si legge)

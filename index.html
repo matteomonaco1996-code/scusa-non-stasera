@@ -77,7 +77,8 @@
         <button type="button" id="m-gettone"><span><span class="voce">INSERISCI GETTONE</span><small>Nel dubbio? Ti pesco io un posto a caso. È gratis</small></span></button>
         <button type="button" class="dona" id="m-dona" data-moneta hidden><span><span class="voce"><svg class="pxi" data-ico="tazza" aria-hidden="true"></svg>OFFRI UN CAFFÈ</span><small>Il sito è gratis. Se ti è utile, puoi offrire un caffè a Matteo</small></span></button>
         <button type="button" id="m-comitiva" hidden><span><span class="voce">COMITIVA</span><small>Un tavolo di amici: scegliete insieme dove andare. Senza account</small></span></button>
-        <button type="button" class="solo-conto" id="m-player"><span><span class="voce">PLAYER 1</span><small>Accedi, guadagna Coin, scala la classifica</small></span></button>
+        <button type="button" class="solo-conto" id="m-player"><span><span class="voce">PLAYER 1</span><small id="m-player-sotto">Accedi, guadagna Coin, scala la classifica</small></span></button>
+        <button type="button" class="solo-conto" id="m-classifica"><span><span class="voce">CLASSIFICA</span><small>Chi ha raccolto più Coin andando nei posti</small></span></button>
       </nav>
       <p class="privacy" id="privacy-pos">La posizione resta sul tuo telefono: al sito non arriva e non la salviamo.</p>
     </div>
@@ -144,6 +145,7 @@
     </div>
     <div class="map-col">
       <div id="mappa" class="px" role="region" aria-label="Mappa dei posti"></div>
+      <button class="qui-vicino solo-conto" type="button" id="qui-vicino" hidden></button>
       <button class="moneta-mappa" type="button" id="moneta-mappa" title="Gettone: ti pesco un posto a caso tra questi. È gratis" aria-label="Gettone: ti pesco un posto a caso tra questi. È gratis"><svg class="pxi" data-ico="moneta" aria-hidden="true"></svg><span>GETTONE</span></button>
     </div>
   </div>

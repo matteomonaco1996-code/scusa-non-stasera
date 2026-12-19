@@ -84,7 +84,7 @@
         const p = await mieiCoin(), quanti = p === null ? "" : ` Hai ${p} Coin.`;
         tu.innerHTML = io.dentro
           ? `<b>Non sei tra i primi ${righe.length}<span class="sr">.</span></b>${quanti} Ogni posto nuovo in cui fai check-in vale almeno 10 Coin.`
-          : `<b>Non compari in classifica<span class="sr">.</span></b>${quanti} Se vuoi comparire, nel gioco apri PLAYER e poi «Classifica».`;
+          : `<b>Non compari in classifica<span class="sr">.</span></b>${quanti} Se vuoi comparire, nel gioco apri PLAYER e poi «Impostazioni e dati».`;
       }
       tu.hidden = false;
     }

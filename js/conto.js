@@ -67,6 +67,7 @@
   // Novità per email (newsletter): la frase del consenso. È la stessa che si salva nel database come prova di che cosa
   // la persona aveva davanti: se la cambi, cambia anche la riga «novità per email» in privacy.html.
   const NOVITA = "Voglio ricevere per email le novità di Ristomat: posti nuovi e funzioni nuove, al massimo una email al mese. Posso disiscrivermi quando voglio.";
+  const PAGINA_CLASSIFICA = "classifica.html" + (C.conto === "prova" ? "?conto=prova" : "");   // la classifica ha una pagina sua
   const stelle = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 
   // Statistiche dal punteggio, per avanzamento missioni e badge
@@ -134,6 +135,8 @@
     $("#punti-bar").textContent = punti;
     $("#coin-bar").hidden = !io.profilo;
     $("#apri-player").textContent = io.profilo ? "PLAYER" : "ACCEDI";
+    $("#m-player-sotto").textContent = io.profilo ? "I tuoi Coin, le missioni, i tuoi posti" : "Accedi, guadagna Coin, scala la classifica";
+    quiVicino();
     // «COME FUNZIONA» c'è solo per chi è registrato: porta alle regole, che stanno nel profilo
     const come = $("#coin-come"); come.innerHTML = io.profilo ? `COME FUNZIONA <span aria-hidden="true">›</span>` : ""; come.hidden = !io.profilo;
     $("#apri-coin").classList.toggle("dentro", !!io.profilo);
@@ -160,11 +163,31 @@
     else {
       const volte = io.volte.get(x.id) || 0, visto = volte > 0, fatto = io.oggi.has(x.id);
       // +10 la prima volta, +2 per i cinque ritorni dopo (in giorni diversi), poi il check-in non vale più Coin: il pulsante non promette quello che non arriva
-      azioni = `<button class="btn mini" type="button" data-checkin="${esc(x.id)}" ${fatto ? "disabled" : ""}>${fatto ? "Check-in fatto oggi" : !visto ? "Check-in +10 Coin" : volte <= 5 ? "Check-in +2 Coin" : "Check-in"}</button>` +
-        (visto ? `<button class="btn mini alt" type="button" data-scrivi="${esc(x.id)}">${io.recensiti.has(x.id) ? "Modifica recensione" : "Recensisci +5 Coin"}</button>` : `<small class="quando">quando sei lì</small>`);
+      const qui = !fatto && sonoQui(x);   // la posizione chiesta per «Vicino a me» dice che sei lì davanti: il pulsante si accende
+      azioni = `<button class="btn mini${qui ? " qui" : ""}" type="button" data-checkin="${esc(x.id)}" ${fatto ? "disabled" : ""}>${fatto ? "Check-in fatto oggi" : (qui ? "Sei qui: " : "") + (!visto ? "Check-in +10 Coin" : volte <= 5 ? "Check-in +2 Coin" : "Check-in")}</button>` +
+        (visto ? `<button class="btn mini alt" type="button" data-scrivi="${esc(x.id)}">${io.recensiti.has(x.id) ? "Modifica recensione" : "Recensisci +5 Coin"}</button>` : qui ? "" : `<small class="quando">quando sei lì</small>`);
     }
     return `${voto}<div class="conto-acts">${azioni}</div><div class="recensioni" id="rec-${esc(x.id)}" hidden></div>`;
   };
+
+  // ---------- «Sei qui»: il check-in proposto sulla mappa ----------
+  // Vale la posizione chiesta per «Vicino a me» (app.js la tiene solo sul telefono, in x.km): se un posto è a meno di 100 m
+  // e oggi non ci hai già fatto check-in, sulla mappa compare una striscia che apre la sua scheda. Il check-in vero
+  // richiede poi la posizione di quel momento: questo è solo un invito.
+  const QUI_KM = 0.1;
+  const sonoQui = (x) => x.km !== undefined && x.km <= QUI_KM;
+  function quiVicino() {
+    const b = $("#qui-vicino");
+    if (!b) return;
+    const x = io.profilo ? SNS.DATA.filter((y) => sonoQui(y) && !io.oggi.has(y.id)).sort((a, c) => a.km - c.km)[0] : null;
+    b.hidden = !x;
+    if (!x) return;
+    const volte = io.volte.get(x.id) || 0;
+    b.dataset.id = x.id;
+    b.innerHTML = `<span>Sei da <b>${esc(x.n)}</b>?</span><span class="fai">Check-in${!volte ? " +10 Coin" : volte <= 5 ? " +2 Coin" : ""} ›</span>`;
+  }
+  SNS.posizioneNota = quiVicino;
+  $("#qui-vicino").addEventListener("click", (e) => SNS.mostraScheda(e.currentTarget.dataset.id));
 
   // ---------- Schermata premio (dopo check-in e recensioni) ----------
   // Con «guida» (appena registrati) le righe non sono Coin presi ma il modo di prenderli, e al posto del totale c'è quanto vale il primo check-in
@@ -217,7 +240,7 @@
       if (error) throw error;
       if (!data.ok) { toast(`Sei a ${data.metri} m da qui: per il check-in serve essere entro 100 m.`); bottone.disabled = false; return; }
       await caricaPunteggio();
-      aggiornaHud(); SNS.ridisegna();
+      aggiornaHud(); SNS.ridisegna();   // aggiornaHud toglie anche la striscia «Sei da…?» di questo posto
       const x = perId.get(id), totale = io.p.punti - prima.punti;
       if (!data.nuovo) { toast("Check-in già fatto oggi qui."); return; }
       if (totale <= 0) { toast("Check-in fatto. Qui hai già preso tutti i Coin dei ritorni."); return; }
@@ -342,7 +365,7 @@
   }
 
   // ---------- Player: accesso, registrazione, profilo ----------
-  function apriPlayer() { if (!io.utente && SNS.accessoAperto) SNS.accessoAperto(); disegnaPlayer(); const d = $("#player"); if (!d.open) d.showModal(); }
+  function apriPlayer() { if (!io.utente && SNS.accessoAperto) SNS.accessoAperto(); disegnaPlayer(); const d = $("#player"); if (!d.open) d.showModal(); d.scrollTop = 0; }   // si apre dall'inizio: nome, livello e Coin
   SNS.accedi = apriPlayer;   // lo usa il muro di app.js («ACCEDI» in fondo all'elenco e sopra la mappa)
   function disegnaPlayer() {
     const corpo = $("#player-corpo");
@@ -430,11 +453,31 @@
       + (nascoste.length ? `<div class="avviso-mod" role="status" id="p-nascoste"><b>${nascoste.length === 1 ? "Una tua recensione è nascosta" : `${nascoste.length} tue recensioni sono nascoste`}</b>
         <ul>${nascoste.map((r) => `<li><button class="link" type="button" data-correggi="${esc(r.luogo)}">${esc(perId.get(r.luogo).n)}</button>: «${esc(r.motivo || "motivo non indicato")}»</li>`).join("")}</ul>
         <small>${nascoste.length === 1 ? "Gli altri non la vedono e non ti vale Coin. Tocca il nome per correggerla" : "Gli altri non le vedono e non ti valgono Coin. Tocca un nome per correggerla"}; se pensi che sia un errore, <a href="termini.html#segnalazioni">ecco come contestare</a>.</small></div>` : "");
+    // La prossima mossa: una sola, con il pulsante per farla. Le missioni di recensioni portano a un posto visitato e non ancora raccontato
+    const daRaccontare = [...new Set(p.visite.map((v) => v.luogo))].find((id) => perId.get(id) && !io.recensiti.has(id));
+    const scrivi = prossima && (prossima.c === "dimmi_come" || prossima.c === "critico") && daRaccontare && !io.profilo.sospeso_dal;
+    const primo = !st.posti ? 30 + bonus("primo_passo") : 0;   // posto nuovo + quartiere nuovo + la prima missione
+    const mossa = `<section class="mossa" id="p-mossa" aria-labelledby="p-mossa-t">
+        <h3 id="p-mossa-t">La prossima mossa</h3>
+        ${prossima ? `<p class="mossa-cosa"><b>${esc(prossima.d)}</b><span class="num">+${bonus(prossima.c)} Coin</span></p>
+          <div class="mossa-passi"><div class="barra-mis"><i data-perc="${Math.round(prossima.ora / prossima.n * 100)}"></i></div><small>Missione «${esc(prossima.t)}» · ${prossima.ora} su ${prossima.n}</small></div>`
+          : `<p class="mossa-cosa"><b>Missioni finite: sei una leggenda.</b></p>`}
+        <div class="conto-acts">${scrivi ? `<button class="btn" type="button" id="p-scrivi" data-id="${esc(daRaccontare)}">Racconta ${esc(perId.get(daRaccontare).n)}</button>` : `<button class="btn" type="button" id="p-start">Trova un posto vicino a me</button>`}</div>
+        <small class="mossa-come">${scrivi ? "Una recensione vale +5 Coin, +10 se racconti com’è e lasci una dritta." : primo ? `Quando sei nel posto, apri la sua scheda e tocca <b>Check-in</b>: il primo vale ${primo} Coin.` : "Quando sei nel posto, apri la sua scheda e tocca <b>Check-in</b>: +10 Coin se è nuovo, +20 in più se è nuovo anche il quartiere."}</small>
+      </section>`;
     corpo.innerHTML = `${moderazione}
-      <p class="titolo-liv"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
-      <div class="punteggio"><div><b class="num">${p.punti}</b><span>Coin</span></div><div><b class="num">${st.posti}</b><span>posti</span></div><div><b class="num">${st.recensioni}</b><span>recensioni</span></div></div>
-      <div><small>Livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))} tra ${100 - nelLivello} Coin</small><div class="barra-liv"><i id="barra"></i></div></div>
-      <details id="d-regole" ${p.punti ? "" : "open"}><summary>Come si guadagnano i Coin</summary><div class="coin-regole">
+      <div class="pl-chi">
+        <p class="titolo-liv"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
+        <p class="pl-coin"><b class="num" id="p-coin">${p.punti}</b><span>Coin</span></p>
+      </div>
+      <div class="pl-liv"><div class="barra-liv"><i id="barra"></i></div><small>Ancora ${100 - nelLivello} Coin e sei al livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))}</small></div>
+      ${mossa}
+      <a class="pl-classifica" id="p-vai-classifica" href="${PAGINA_CLASSIFICA}"><span><b>Classifica</b><small>${io.profilo.in_classifica ? "Guarda a che punto sei tra i giocatori" : "Guarda chi ha più Coin. Tu per ora non compari"}</small></span><i aria-hidden="true">›</i></a>
+      <details id="d-missioni"><summary>Missioni (${f.size} su ${MISSIONI.length})</summary><ul class="missioni">${MISSIONI.map((m) => {
+        const ora = Math.min(m.v(st), m.n), ok = f.has(m.c);
+        return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">${ok ? "fatta · " : ""}+${bonus(m.c)}</span></div><small>${esc(m.d)}${ok || m.n === 1 ? "" : ` · ${ora} su ${m.n}`}</small>${ok ? "" : `<div class="barra-mis"><i data-perc="${Math.round(ora / m.n * 100)}"></i></div>`}</li>`;
+      }).join("")}</ul></details>
+      <details id="d-regole"><summary>Come si guadagnano i Coin</summary><div class="coin-regole">
         <h3>Check-in <small>devi essere lì, entro 100 m</small></h3>
         <ul>
           <li><b>+10</b><span>Posto nuovo<small>il tuo primo check-in lì</small></span></li>
@@ -446,26 +489,20 @@
           <li><b>+5</b><span>Una recensione</span></li>
           <li><b>+10</b><span>Se è completa<small>«com’è» e «dritta» insieme: almeno 80 caratteri</small></span></li>
         </ul>
-        <h3>Missioni <small>sono qui sotto</small></h3>
+        <h3>Missioni <small>sono qui sopra</small></h3>
         <ul>
           <li class="missione"><b aria-hidden="true">★</b><span>Da +15 a +100 per ogni missione compiuta</span></li>
         </ul>
         <p class="note">Tra due check-in in posti diversi devono passare almeno 10 minuti. Ogni 100 Coin sali di un livello.</p>
         <p class="note">I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</p>
       </div></details>
-      ${prossima ? `<div class="missione-next"><span>Prossima missione · +${bonus(prossima.c)}</span><b>${esc(prossima.t)}</b><small>${esc(prossima.d)} (${prossima.ora}/${prossima.n})</small>
-        ${prossima.c === "primo_passo" || prossima.c === "esploratore" || prossima.c === "re_di_roma" ? `<button class="btn mini" type="button" id="p-start">Vicino a me</button>` : ""}</div>` : ""}
-      <details open><summary>Missioni (${f.size}/${MISSIONI.length})</summary><ul class="missioni">${MISSIONI.map((m) => {
-        const ora = Math.min(m.v(st), m.n), ok = f.has(m.c);
-        return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">+${bonus(m.c)}</span></div><small>${esc(m.d)}</small><div class="barra-mis"><i data-perc="${ok ? 100 : Math.round(ora / m.n * 100)}"></i></div></li>`;
-      }).join("")}</ul></details>
-      <details id="d-classifica"><summary>Classifica</summary><div id="classifica"><small>Carico…</small></div>
+      <details id="d-posti"><summary>I miei posti (${st.posti}) · ${st.recensioni} ${st.recensioni === 1 ? "recensione" : "recensioni"}</summary><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓ recensito" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></details>
+      <details id="d-impostazioni"><summary>Impostazioni e dati</summary><div class="form pl-impostazioni">
+        <h3>Classifica</h3>
         <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label>
-        <a class="vai-classifica" href="classifica.html${C.conto === "prova" ? "?conto=prova" : ""}">Apri la pagina della classifica ›</a></details>
-      <details id="d-novita"><summary>Novità per email</summary>
-        <label class="spunta"><input type="checkbox" id="p-news" ${io.profilo.newsletter ? "checked" : ""}><span>${esc(NOVITA)}</span></label></details>
-      <details><summary>I miei posti (${st.posti})</summary><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></details>
-      <details><summary>I miei dati</summary><div class="form">
+        <h3>Novità per email</h3>
+        <label class="spunta"><input type="checkbox" id="p-news" ${io.profilo.newsletter ? "checked" : ""}><span>${esc(NOVITA)}</span></label>
+        <h3>I miei dati</h3>
         <small>Puoi scaricare tutto ciò che sappiamo di te (email, profilo, visite, recensioni, segnalazioni).</small>
         <div class="conto-acts"><button class="btn alt" type="button" id="p-esporta">Esporta i miei dati</button></div>
         <textarea class="esporta" id="p-json" readonly hidden></textarea><a id="p-scarica" hidden download="scusa-non-stasera-dati.json">Scarica il file</a>
@@ -478,12 +515,14 @@
     corpo.querySelectorAll(".barra-mis i").forEach((i) => { i.style.width = `${i.dataset.perc}%`; });
     const ps = $("#p-start");
     if (ps) ps.addEventListener("click", () => { $("#player").close(); SNS.start(); });
+    const pr = $("#p-scrivi");
+    if (pr) pr.addEventListener("click", () => { $("#player").close(); apriRecensione(pr.dataset.id); });
     $("#p-esci").addEventListener("click", async () => { await sb.auth.signOut(); $("#player").close(); toast("Sei uscito."); });
-    $("#d-classifica").addEventListener("toggle", caricaClassifica, { once: true });
     $("#p-classifica").addEventListener("change", async (e) => {
       const { error } = await sb.from("profili").update({ in_classifica: e.target.checked }).eq("id", io.utente.id);
       if (error) { toast(errore(error)); e.target.checked = !e.target.checked; return; }
-      io.profilo.in_classifica = e.target.checked; caricaClassifica();
+      io.profilo.in_classifica = e.target.checked;
+      $("#p-vai-classifica small").textContent = e.target.checked ? "Guarda a che punto sei tra i giocatori" : "Guarda chi ha più Coin. Tu per ora non compari";
       toast(e.target.checked ? "Sei in classifica." : "Non compari più in classifica.");
     });
     $("#p-news").addEventListener("change", async (e) => {
@@ -512,15 +551,6 @@
       await sb.auth.signOut(); $("#player").close(); toast("Account eliminato. Ciao!");
     });
   }
-  async function caricaClassifica() {
-    const box = $("#classifica");
-    if (!box) return;
-    const { data, error } = await sb.rpc("classifica");
-    if (error) { box.innerHTML = `<small class="errore">${esc(errore(error))}</small>`; return; }
-    box.innerHTML = data && data.length ? `<ol class="classifica">${data.map((r) => `<li><b>${esc(r.nickname)}</b><span class="num">${r.punti} Coin · ${esc(titolo(r.livello))}</span></li>`).join("")}</ol>`
-      : `<small>Ancora nessuno in classifica.</small>`;
-  }
-
   // ---------- Eventi ----------
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-accedi],[data-checkin],[data-scrivi],[data-leggi],[data-segnala]");
@@ -537,6 +567,7 @@
   $("#apri-coin").addEventListener("click", apriCoin);
   $("#coin-bar").addEventListener("click", apriCoin);
   $("#m-player").addEventListener("click", apriPlayer);
+  $("#m-classifica").addEventListener("click", () => { location.href = PAGINA_CLASSIFICA; });
 
   sb.auth.onAuthStateChange((evento, session) => {
     // Non bloccare il client dentro il callback: rimanda il caricamento.
