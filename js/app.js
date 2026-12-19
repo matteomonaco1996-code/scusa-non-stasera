@@ -1604,7 +1604,7 @@
     let n = 0, muto = false, soloChiusura = false, tSegna, giro = 0;
     const BASE = { sns: 1, n: 0, mondo: INIZIO.mondo, livello: "", vicino: false, voglia: "", q: "", vista: "lista", mostrati: PAGINA, y: 0 };
     const foto = (extra) => ({ sns: 1, n, mondo: stato.mondo, livello: stato.livello, vicino: stato.vicino, voglia: stato.voglia, q: $("#q").value,
-      vista: stato.vista, mostrati: stato.mostrati, y: Math.round(scrollY), ...extra });
+      vista: stato.vista, centro: alCentro(), mostrati: stato.mostrati, y: Math.round(scrollY), ...extra });
     const bottone = () => { $("#indietro").hidden = !(n > 0); };
     const scrivi = (come, s) => { try { history[come](s, ""); } catch (e) { /* cronologia non disponibile: il sito funziona lo stesso */ } bottone(); };
     const finestraDi = (s) => (s && s.dlg ? document.getElementById(s.dlg) : null);
@@ -1645,8 +1645,10 @@
         aggiorna();
       }
       if (s.mostrati > stato.mostrati) { stato.mostrati = s.mostrati; disegnaLista(); }
-      const stessaVista = stato.vista === s.vista;
-      if (!stessaVista) impostaVista(s.vista);
+      // Un passo segnato quando la mappa al centro era spenta (da ospite, o prima del 18 dicembre): si riparte dalla mappa
+      const vista = alCentro() && !s.centro ? "mappa" : s.vista;
+      const stessaVista = stato.vista === vista;
+      if (!stessaVista) impostaVista(vista);
       if (soloFinestra && !diverso && stessaVista) return;   // si è solo chiusa una finestra: la pagina non si muove
       // L'altezza di prima. Appena ricaricata la pagina i caratteri non sono ancora arrivati e tutto è un po'
       // più corto: per un paio di secondi, ogni volta che la pagina cambia altezza, si riprova. Se intanto
@@ -1789,9 +1791,15 @@
   $("#agg").textContent = META.aggiornato ? fmtGiorno.format(new Date(META.aggiornato + "T12:00:00")) : "";
   document.querySelectorAll("svg[data-ico]").forEach((s) => { s.outerHTML = svg(s.dataset.ico); });
   // Mappa al centro: segue l'accesso (all'apertura e ogni volta che conto.js dice se chi guarda è entrato)
+  // Appena la mappa al centro si accende (all'apertura per chi è già entrato, o subito dopo l'accesso) i posti si
+  // guardano sulla mappa: la lista resta a un tocco. Solo al passaggio: chi poi sceglie LISTA ci resta.
+  let centroAcceso = false;
   function segnaCentro() {
-    document.body.classList.toggle("centro", alCentro());
-    if (alCentro()) mappa.modoCentro();
+    const ora = alCentro();
+    document.body.classList.toggle("centro", ora);
+    if (ora) mappa.modoCentro();
+    if (ora && !centroAcceso && stato.vista !== "mappa") impostaVista("mappa", false);
+    centroAcceso = ora;
   }
   segnaCentro();
   aggiorna();

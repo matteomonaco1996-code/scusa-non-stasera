@@ -54,7 +54,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   // 1) Telefono, con ?mappa=prova: scelgo la zona e arrivo sulla mappa
   let { ctx, p, err, chieste } = await apri();
   let s = await stato(p);
-  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, niente «Nomi vie»', s.centro && !s.pw && /▼/.test(s.freccia) && !s.bottoneCarto, s);
+  dico('all’apertura: mappa al centro accesa, passo del power-up nascosto, FILTRI con la freccia, niente «Nomi vie», e sotto la mappa (non l’elenco)', s.centro && !s.pw && /▼/.test(s.freccia) && !s.bottoneCarto && s.vista === 'mappa', s);
   await p.click('#m-livelli'); await p.waitForTimeout(400);
   await p.click('#mondi [data-mondo="roma"]'); await p.waitForTimeout(600);
   const dopoMondo = await p.evaluate(() => { const r = document.querySelector('#livelli').getBoundingClientRect(); return { quartieriSu: Math.round(r.top), alto: innerHeight }; });
@@ -194,6 +194,31 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.waitForTimeout(800);
   s = await stato(p);
   dico('ospite: tutto come prima, mappa chiusa, niente MapLibre e nessuna richiesta a CARTO o OpenFreeMap', !s.centro && s.pw && chieste.carto === 0 && chieste.roma === 0 && chieste.ofm === 0 && chieste.maplibre === 0 && !s.legenda, { s, chieste });
+  // L'ospite sceglie la zona (elenco, come sempre), poi fa l'accesso: conto.js lo dice al sito e si passa alla mappa
+  await zona(p, 'roma', 'Trastevere');
+  const daOspite = (await stato(p)).vista;
+  await p.evaluate(() => { window.SNS.accesso(true, true); window.SNS.ridisegna(); }); await p.waitForTimeout(1200);   // come fa conto.js dopo l'accesso
+  s = await stato(p);
+  dico('da ospite l’elenco; appena fatto l’accesso i posti si vedono sulla mappa', daOspite === 'lista' && s.centro && s.vista === 'mappa' && s.puntini > 10 && chieste.maplibre === 1, { daOspite, s, chieste });
+  // conto.js lo ripete a ogni rinnovo della sessione: chi intanto ha scelto LISTA ci resta
+  await p.click('.seg button[data-view="lista"]'); await p.waitForTimeout(400);
+  await p.evaluate(() => { window.SNS.accesso(true, true); window.SNS.ridisegna(); }); await p.waitForTimeout(400);
+  dico('dopo l’accesso, chi sceglie LISTA ci resta anche quando la sessione si rinnova', (await stato(p)).vista === 'lista');
+  await ctx.close();
+
+  // 8) Riaprendo il sito si riparte dal punto di prima: un passo segnato con la mappa al centro spenta (da ospite, o
+  //    prima del 18 dicembre) riparte dalla mappa; LISTA scelta con la mappa al centro accesa resta LISTA
+  ({ ctx, p, err } = await apri());
+  await zona(p, 'roma', 'Trastevere');
+  await p.evaluate(() => history.replaceState({ ...history.state, vista: 'lista', centro: undefined }, ''));
+  await p.reload(); await p.waitForTimeout(1500);
+  const vecchio = (await stato(p)).vista;
+  await p.click('.seg button[data-view="lista"]'); await p.waitForTimeout(400);
+  await p.evaluate(() => window.scrollBy(0, 1)); await p.waitForTimeout(500);
+  await p.reload(); await p.waitForTimeout(1500);
+  const scelta = (await stato(p)).vista;
+  dico('riaprendo: un elenco lasciato con la mappa al centro spenta riparte dalla mappa; LISTA scelta apposta resta LISTA', vecchio === 'mappa' && scelta === 'lista', { vecchio, scelta });
+  dico('riaprendo: nessun errore', err.length === 0, err);
   await ctx.close();
 
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;
