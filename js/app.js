@@ -838,7 +838,7 @@
           return d;
         }, onRemove() {} }, "bottom-left");
         gl.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>' }), "bottom-right");
-        viva = { gl, box, segni: [], perId: new Map(), pop: null, io: null };
+        viva = { gl, box, segni: [], perId: new Map(), pop: null, io: null, scelto: undefined };
         el.classList.add("viva");
         maniLeaflet(false);
         strato.clearLayers(); punti.clear(); m.closePopup();   // i segni di Leaflet disegnati mentre la mappa vera arrivava
@@ -1037,14 +1037,19 @@
       d.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); quando(); } });
     }
     function disegnaViva(lista) {
-      viva.segni.forEach((s) => s.remove()); viva.segni = []; viva.perId = new Map();
+      viva.segni.forEach((s) => s.remove()); viva.segni = [];
+      const prima = viva.perId; viva.perId = new Map();   // chi c'era già non «spunta» di nuovo a ogni zoom
       const gl = viva.gl, z = gl.getZoom(), lato = 512 * 2 ** z, visti = SNS.visitati || new Set();
       el.classList.toggle("zoom-lontano", z < 12);
       const gg = alCentro() ? gruppi(lista, (x) => { const c = maplibregl.MercatorCoordinate.fromLngLat([x.lo, x.la]); return { x: c.x * lato, y: c.y * lato }; }) : lista.map((x) => [x]);
       const metti = (d, dove, quando) => { tocca(d, quando); viva.segni.push(new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat(dove).addTo(gl)); };
       // l'ultimo aggiunto sta sopra: prima i posti senza riga, poi quelli con IN BREVE, poi i gruppi
       gg.filter((g) => g.length === 1).map((g) => g[0]).sort((a, b) => peso(a) - peso(b)).forEach((x) => {
-        metti(segnoViva(visti.has(x.id) ? "visto" : x.nt || x.dr ? "breve" : "", "", x.n), [x.lo, x.la], () => apriViva(x));
+        // come in Zonzo: dentro il segno c'è il disegno del tipo di posto (lo stesso del power-up); il colore resta quello della legenda
+        const d = segnoViva(visti.has(x.id) ? "visto" : x.nt || x.dr ? "breve" : "", svg(PW[x.t][1]), x.n);
+        if (!prima.has(x.i)) { d.classList.add("nuovo"); d.style.setProperty("--attesa", Math.round(Math.random() * 180) + "ms"); }
+        if (viva.scelto === x.i) d.classList.add("scelto");
+        metti(d, [x.lo, x.la], () => apriViva(x));
         viva.perId.set(x.i, viva.segni[viva.segni.length - 1]);
       });
       gg.filter((g) => g.length > 1).forEach((g) => {
@@ -1062,7 +1067,10 @@
       if (viva.pop) viva.pop.remove();
       const pop = viva.pop = new maplibregl.Popup({ className: "fumetto-scheda", maxWidth: "320px", offset: 14, focusAfterOpen: false })
         .setLngLat([x.lo, x.la]).setHTML(html || popup(x)).addTo(viva.gl);
-      pop.on("close", () => { if (viva && viva.pop === pop) viva.pop = null; });
+      const scegli = (i) => { if (!viva) return; const v = viva.perId.get(viva.scelto); if (v) v.getElement().classList.remove("scelto");
+        viva.scelto = i; const n = viva.perId.get(i); if (n) n.getElement().classList.add("scelto"); };
+      scegli(x.i);   // il segno del posto aperto si alza e saltella
+      pop.on("close", () => { if (viva && viva.pop === pop) { viva.pop = null; scegli(undefined); } });
       const e = pop.getElement();   // come i fumetti di Leaflet (popupopen): la scheda completa e i pulsanti (moneta, Maps)
       e.addEventListener("click", (ev) => { const a = ev.target.closest("[data-scheda]"); if (a) { ev.preventDefault(); mostraScheda(+a.dataset.scheda); } });
       e.addEventListener("click", suClic);

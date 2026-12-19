@@ -831,6 +831,22 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 .mappa-viva.maplibregl-map { font: 400 15px/1.3 var(--f-text); }
 #mappa.viva > .leaflet-pane, #mappa.viva .leaflet-control-zoom, #mappa.viva .leaflet-control-attribution { display: none; }
 .mappa-viva .segno-vivo { width: 36px; height: 36px; }   /* il quadratino è piccolo, l'area da toccare no */
+/* I segni della mappa viva, come in Zonzo: un riquadro col disegno del tipo di posto; spuntano, si schiacciano al tocco,
+   quello aperto si alza e saltella. Da lontano restano quadratini piccoli, senza disegno. */
+#mappa:not(.zoom-lontano) .segno-vivo .pin:not(.gruppo):not(.io) { width: 26px; height: 26px; display: grid; place-items: center; color: #FFF8E8;
+  box-shadow: 0 0 0 2px #FFF8E8, 0 0 0 4px #250E10, 3px 3px 0 4px rgb(37 14 16 / .35); }
+.segno-vivo .pxi { width: 16px; height: 16px; display: block; }
+#mappa.zoom-lontano .segno-vivo .pxi { display: none; }
+.segno-vivo .pin { transition: transform .1s steps(2); }
+.segno-vivo:active .pin { transform: scale(.82); }
+.segno-vivo.scelto { z-index: 1; }
+.segno-vivo.scelto .pin { transform: scale(1.3); }
+@media (prefers-reduced-motion: no-preference) {
+  .segno-vivo.nuovo .pin { animation: spunta .32s steps(4) var(--attesa, 0ms) both; }
+  .segno-vivo.scelto .pin { animation: saltella .7s steps(2) infinite; }
+}
+@keyframes spunta { from { transform: scale(0); } 70% { transform: scale(1.25); } }
+@keyframes saltella { 50% { transform: scale(1.3) translateY(-4px); } }
 #mappa .viva-zoom a { font-size: 22px; text-decoration: none; }
 #mappa .viva-zoom a:focus { background: var(--panel); }   /* dopo il tocco il pulsante resta com'è (Leaflet lo farebbe bianco) */
 #mappa .viva-zoom a:focus-visible { outline: 3px solid var(--oro); outline-offset: -3px; }
