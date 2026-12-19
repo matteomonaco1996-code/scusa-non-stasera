@@ -797,10 +797,13 @@
         window.maplibregl.setWorkerUrl("vendor/maplibre/maplibre-gl-csp-worker.js");   // il worker è un file del sito: la CSP non deve aprire blob:
         if (!L.maplibreGL) await carica("vendor/maplibre/leaflet-maplibre-gl.js");
         vettori = L.maplibreGL({ style: "mappa/stile.json", interactive: false }).addTo(m);
-        let pezzi = 0;
+        // Si torna al disegno di Roma solo se OpenFreeMap non risponde: errore sull'elenco della mappa (un errore senza
+        // tassello) o 3 tasselli persi prima che ne arrivi uno. Un tassello perso per strada (capita con la rete del
+        // telefono) lascia un buco che si riempie muovendo la mappa: non deve togliere la mappa vera per tutta la visita.
+        let pezzi = 0, errori = 0;
         const gl = vettori.getMaplibreMap();
-        gl.on("error", (e) => { console.warn("Mappa vera:", e && e.error && e.error.message); if (!pezzi) aRiserva(); });
-        gl.on("data", (e) => { if (e.dataType === "source" && e.isSourceLoaded) pezzi++; });
+        gl.on("error", (e) => { console.warn("Mappa vera:", e && e.error && e.error.message); errori++; if (!pezzi && (!(e && e.tile) || errori >= 3)) aRiserva(); });
+        gl.on("data", (e) => { if (e.dataType === "source" && (e.tile || e.isSourceLoaded)) pezzi++; });
         gl.on("webglcontextlost", aRiserva);
       } catch (e) { console.warn("Mappa vera non disponibile, uso il disegno di Roma:", e && e.message); aRiserva(); }
     }

@@ -12,15 +12,22 @@ const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 (async () => {
   const b = await chromium.launch();
-  const apri = async ({ url = BASE + '?mappa=prova', dispositivo = devices['iPhone 13'], carto = 'finto', vero = false, centroVero = false, cartoRicordato = false } = {}) => {
+  const apri = async ({ url = BASE + '?mappa=prova', dispositivo = devices['iPhone 13'], carto = 'finto', vero = false, centroVero = false, cartoRicordato = false, ofm = 'giu' } = {}) => {
     global.SNS_CONTO_VERO = vero;   // vero: la configurazione così com'è (account accesi, muro per chi non è entrato)
     global.SNS_CENTRO_VERO = centroVero;   // mappaCentro così com'è in config.js (true), non "prova"
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
     global.SNS_CONTO_VERO = false; global.SNS_CENTRO_VERO = false;
     await ctx.addInitScript((ricordato) => { try { localStorage.setItem('sns-termini', '1.3'); if (ricordato) localStorage.setItem('sns-sfondo-mappa', 'si'); } catch (e) {} }, cartoRicordato);
-    const chieste = { carto: 0, roma: 0, ofm: 0, maplibre: 0 };
+    const chieste = { carto: 0, roma: 0, ofm: 0, maplibre: 0, persi: 0, arrivati: 0 };
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return carto === 'finto' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort(); });
-    await ctx.route(/tiles\.openfreemap\.org/, (r) => { chieste.ofm++; return r.abort(); });   // la prova non esce mai verso OpenFreeMap
+    // la prova non esce mai verso OpenFreeMap: «giu» = non risponde; «un-buco» = risponde con tasselli vuoti, ma il primo si perde
+    await ctx.route(/tiles\.openfreemap\.org/, (r) => {
+      chieste.ofm++; const u = r.request().url();
+      if (ofm !== 'un-buco') return r.abort();
+      if (/\/planet$/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/prova/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14, vector_layers: ['landcover', 'park', 'landuse', 'water', 'waterway', 'building', 'transportation', 'boundary', 'water_name', 'transportation_name', 'place'].map((id) => ({ id, fields: {} })) }) });
+      if (/\.pbf$/.test(u) && /planet\//.test(u)) { if (!chieste.persi) { chieste.persi++; return r.fulfill({ status: 503, body: '' }); } chieste.arrivati++; return r.fulfill({ status: 200, contentType: 'application/x-protobuf', body: Buffer.alloc(0) }); }
+      return r.fulfill({ status: 404, body: '' });
+    });
     const p = await ctx.newPage(); const err = [];
     p.on('pageerror', (e) => err.push(String(e).slice(0, 160))); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|status of 204/.test(m.text())) err.push(m.text().slice(0, 160)); });
     p.on('request', (r) => { if (/mappa\/roma\.js/.test(r.url())) chieste.roma++; if (/maplibre-gl-csp\.js/.test(r.url())) chieste.maplibre++; });
@@ -126,6 +133,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   dico('due posti nello stesso punto: si vede una scheda alla volta e ▶ passa all’altra', f.sfoglia === '1 di 2' && f2.sfoglia === '2 di 2' && primo !== f2.nome && due.some((x) => x[1] === primo) && due.some((x) => x[1] === f2.nome), { f, f2 });
   if (out) await p.screenshot({ path: out + '/centro-1c-sfoglia.png' });
   dico('schede sulla mappa: nessun errore', err.length === 0, err);
+  await ctx.close();
+
+  // 1d) Con la rete del telefono un tassello può perdersi: la mappa vera resta (prima si tornava al disegno di Roma per tutta la visita)
+  ({ ctx, p, err, chieste } = await apri({ ofm: 'un-buco' }));
+  await zona(p, 'roma', 'Trastevere'); await p.waitForTimeout(2500);
+  const buco = await p.evaluate(() => document.querySelector('#mappa').classList.contains('riserva'));
+  dico('un tassello perso per strada non toglie la mappa vera (' + chieste.persi + ' perso, ' + chieste.arrivati + ' arrivati)', chieste.persi === 1 && chieste.arrivati > 0 && !buco && chieste.roma === 0, { chieste, buco });
   await ctx.close();
 
   // 2) Chi aveva acceso «Nomi vie» in passato: con la mappa al centro CARTO non arriva lo stesso, e non c'è nulla da spegnere
