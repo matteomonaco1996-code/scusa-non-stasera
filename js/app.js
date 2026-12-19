@@ -544,18 +544,21 @@
     cerco = true; const prima = b.textContent; b.textContent = "Ti cerco…";
     const err = await trovami();
     cerco = false; b.textContent = prima;
+    if (err === "annullata") return;
     if (err) { chiudiFiltri(); return finestraPosizione(err); }
     conta("start"); percorso.segna();
     const t = document.querySelector('#fil-mondo [data-fil-mondo="vicino"]'); if (t) t.focus({ preventScroll: true });
   }
   function mondoDaiFiltri(id) {
     if (!id) return;
+    annullaPosizione();
     stato.mondo = id; stato.livello = ""; stato.vicino = false; gt.ovunque = false;
     livelliAperti = (LIVELLI[id] || []).length > 0;   // cambiata città: i suoi quartieri si aprono da soli, è il passo dopo
     aggiorna(); if (!(LIVELLI[id] || []).length) contaZona(nomeTutto(id)); percorso.segna();
     const t = document.querySelector(`#fil-mondo [data-fil-mondo="${id}"]`); if (t) t.focus({ preventScroll: true });
   }
   function livelloDaiFiltri(lv) {
+    annullaPosizione();
     stato.livello = lv; stato.vicino = false; livelliAperti = false;   // scelto: l'elenco si richiude e resta il nome
     aggiorna(); $("#fil-livello-apri").focus({ preventScroll: true }); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.segna(); if (stato.mondo === "roma") mappa.anticipa();
   }
@@ -622,7 +625,7 @@
       lv = stato.posLv ? `SEI DALLE PARTI DI ${stato.posLv.toUpperCase()}` : "PLAYER 1"; tit = "Vicino a te";
     } else { lv = `MONDO ${m.w}`; tit = m.id === "roma" ? "Tutta Roma" : m.id === "fuori" ? "Fuori porta" : m.nome; }
     $("#lv").textContent = lv; $("#titolo-ris").textContent = tit;
-    $("#conteggio").innerHTML = conta ? `<span class="tot">× ${n} posti · </span>${conta[0]} sotto casa` : `× ${n} ${n === 1 ? "posto" : "posti"}`;
+    $("#conteggio").innerHTML = conta && (stato.vicino || conta[0] > 0) ? `<span class="tot">× ${n} posti · </span>${conta[0]} sotto casa` : `× ${n} ${n === 1 ? "posto" : "posti"}`;
   }
   // Il muro in fondo all'elenco degli ospiti: quanti posti restano chiusi e come si aprono
   function muro(chiusi, visti) {
@@ -1217,13 +1220,17 @@
   const POS_LIMITE = 25000;   // oltre questo tempo senza nessuna risposta si smette di aspettare
   // Prima si prova la via rapida (reti e Wi-Fi: risponde in un attimo e in città basta per i minuti a piedi).
   // Il GPS vero, che può metterci parecchi secondi, si usa solo se la via rapida non risponde o è troppo vaga.
+  let fermaPosizione = null;
+  const annullaPosizione = () => { if (fermaPosizione) fermaPosizione(); };
   function trovami() {
     return new Promise((risolvi) => {
       if (!navigator.geolocation) return risolvi("assente");
       // Il browser può anche non rispondere affatto (richiesta chiusa senza scegliere, posizione spenta a metà): i tempi
       // massimi qui sotto contano solo dopo il permesso. Senza questo limite «Vicino a me» restava su «Ti cerco…» per sempre.
       let chiuso = false;
-      const fatto = (esito) => { if (chiuso) return; chiuso = true; clearTimeout(limite); risolvi(esito); };
+      const fatto = (esito) => { if (chiuso) return; chiuso = true; clearTimeout(limite); if (fermaPosizione === ferma) fermaPosizione = null; risolvi(esito); };
+      // Chi nel frattempo sceglie una zona a mano ha cambiato idea: la posizione, se arriva dopo, non deve riportarlo a «vicino a te»
+      const ferma = () => fatto("annullata"); fermaPosizione = ferma;
       const limite = setTimeout(() => { conta("posizione_no", "posizione_persa"); fatto("muta"); }, POS_LIMITE);
       // Perché non arriva, per i contatori: «bloccata» se il browser dice no senza nemmeno chiedere (era già negata,
       // oppure risponde in meno di un attimo: nessuno legge una richiesta così in fretta), «rifiutata» se la persona ha
@@ -1324,6 +1331,7 @@
     finestraPosizione("cerco");
     const err = await trovami();
     if (!d.open) return;
+    if (err === "annullata") return d.close();
     if (err) return finestraPosizione(err);
     d.close();
     if ($("#dlg-gettone").open) gettone(); else { versoPosti(); percorso.avanza(); }
@@ -1371,6 +1379,7 @@
     const err = await trovami();
     cerco = false; voce.textContent = prima;
     $("#toast").hidden = true;
+    if (err === "annullata") return;
     if (err) return finestraPosizione(err);
     versoRisultati();
     percorso.avanza();
@@ -1397,6 +1406,7 @@
     versoPosti();
   }
   function scegliMondo(id) {
+    annullaPosizione();
     stato.mondo = id; stato.livello = ""; stato.vicino = false; gt.ovunque = false;
     aggiorna();
     if (!(LIVELLI[id] || []).length) contaZona(nomeTutto(id));   // una città con un livello solo: la zona è già scelta
@@ -1459,6 +1469,7 @@
   }
   function scegliLivello(lv) {
     if (lv && lv !== stato.livello && !perLivello[lv]) return toast("Qui non ce n’è: scegli un’altra zona o cambia tipo di posto.");
+    annullaPosizione();
     stato.livello = lv; stato.vicino = false; aggiorna(); versoRisultati(); conta("livello"); contaZona(lv || nomeTutto(stato.mondo)); percorso.avanza(); if (stato.mondo === "roma") mappa.anticipa();
   }
   // Su telefono lista e mappa si alternano e sono alte in modo diverso: senza questo, passando alla mappa
@@ -1501,7 +1512,7 @@
   // Restart: torna alla schermata del titolo come appena aperto il sito. L'accesso all'account resta.
   let tCerca;
   function restart() {
-    clearInterval(gt.timer); clearTimeout(tCerca);
+    clearInterval(gt.timer); clearTimeout(tCerca); annullaPosizione();
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
     Object.assign(stato, INIZIO);
     gt.usciti.clear(); gt.ovunque = false; gt.ora = true; inv.rilancio = false;
@@ -1673,7 +1684,7 @@
       $("#get-corpo").innerHTML = `<p class="get-dom">Ti cerco…</p><p>Se il ${apparecchio()} ti chiede il permesso, scegli <b>Consenti</b>.</p>
         <small>La posizione resta sul tuo ${apparecchio()}: serve solo a calcolare quanto dista ogni posto.</small>`;
       const err = await trovami();
-      if (!d.open) return;
+      if (!d.open || err === "annullata") return;
       if (err) chiediDove(err); else gettone();
     }
   }
@@ -1914,7 +1925,7 @@
           toast("Ti cerco…");
           const err = await trovami();
           $("#toast").hidden = true;
-          if (err) finestraPosizione(err);
+          if (err && err !== "annullata") finestraPosizione(err);
         }
         Object.assign(stato, { mondo: s.mondo, livello: s.livello, vicino: !!s.vicino && !!stato.pos, voglia: s.voglia, q: norm((s.q || "").trim()) });
         $("#q").value = s.q || "";

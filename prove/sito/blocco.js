@@ -91,5 +91,24 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   dico('nessun errore', err.length === 0, err);
   await ctx.close();
 
+  console.log('\n5. La posizione arriva tardi, dopo che si è scelta una città a mano');
+  for (const da of ['pagina', 'filtri']) {
+    const ctx5 = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
+    await ctx5.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {}
+      navigator.geolocation.getCurrentPosition = (si) => setTimeout(() => si({ coords: { latitude: 43.7696, longitude: 11.2558, accuracy: 30 } }), 5000); });   // Firenze, dopo 5 secondi
+    const q = await ctx5.newPage(); const e5 = []; q.on('pageerror', (e) => e5.push(String(e).slice(0, 160)));
+    await q.goto(BASE + '?mappa=prova&gesti=prova&zona=prova'); await q.waitForTimeout(1200);
+    if (da === 'pagina') { await q.click('#m-start'); await q.waitForTimeout(800); await q.click('#apri-filtri'); await q.waitForTimeout(500); }
+    else { await q.click('#m-livelli'); await q.waitForTimeout(1200); await q.click('#fil-mondo [data-fil-mondo="vicino"]'); await q.waitForTimeout(800); }
+    await q.click('#fil-mondo [data-fil-mondo="siena"]'); await q.waitForTimeout(800);
+    await q.waitForTimeout(6500);
+    const r = await q.evaluate(() => ({ dove: document.querySelector('.dove-sei').innerText.replace(/\s+/g, ' ').trim(), acceso: [...document.querySelectorAll('#fil-mondo [aria-pressed=true]')].map((x) => x.textContent.trim()).join(), tasto: document.querySelector('#m-start .voce').textContent.trim(), finestre: [...document.querySelectorAll('dialog[open]')].map((d) => d.id).join() }));
+    await q.click('#filtri-ok'); await q.waitForTimeout(600); await q.click('.seg [data-view="lista"]'); await q.waitForTimeout(600);
+    const citta = await q.evaluate(() => [...new Set([...document.querySelectorAll('#cards .card .quart')].map((x) => x.textContent.trim()))]);
+    dico('«Vicino a me» dalla ' + da + ', poi Siena mentre il telefono cerca: quando la posizione arriva (Firenze) resta Siena («' + r.dove + '»), con soli posti di Siena', /Siena/.test(r.dove) && /^Siena/.test(r.acceso) && citta.join() === 'Siena' && /VICINO A ME/i.test(r.tasto) && r.finestre === 'dlg-filtri', { r, citta });
+    dico('nessun errore', e5.length === 0, e5);
+    await ctx5.close();
+  }
+
   await b.close(); console.log(`\n${ok} ok · ${ko} KO`); process.exitCode = ko ? 1 : 0;
 })();
