@@ -342,7 +342,9 @@ h2 { margin: 0; font: 400 clamp(28px, 3vw, 34px)/1.1 var(--f-title); color: var(
 .addr { font-size: 15px; color: var(--dim); overflow-wrap: anywhere; }
 .say { background: var(--pozzo); padding: 8px 10px; font-size: 16px; line-height: 1.35; white-space: pre-line; }   /* le note possono andare a capo: una riga per idea */
 .say b { font: 400 15px/1.4 var(--f-title); color: var(--pompei-txt); margin-right: 8px; letter-spacing: .03em; }
-.say.breve b { color: var(--ocra); }
+/* IN BREVE: niente riquadro, una riga a sinistra e l'etichetta piena (bordeaux sulla carta, oro sul bordeaux) */
+.say.breve { background: transparent; padding: 2px 0 2px 12px; box-shadow: inset 4px 0 0 0 var(--ocra); }
+.say.breve b { display: table; margin: 0 0 5px; padding: 1px 7px 0; background: var(--ocra); color: var(--panel); }
 /* La canzone associata al posto: stessa forma di IN BREVE, etichetta di un altro colore. Con il link è tutta da toccare */
 .say.canzone { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; white-space: normal; color: inherit; text-decoration: none; }
 .say.canzone b, .say.canzone .ascolta { font: 400 15px/1.4 var(--f-title); letter-spacing: .03em; color: var(--cielo); margin-right: 0; white-space: nowrap; }
@@ -513,8 +515,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 18px; font: 400 19px/1.4 v
 .pin-hit { cursor: pointer; background: transparent; }
 .pin-area:hover .pin, .pin-area:focus-visible .pin { box-shadow: 0 0 0 2px #FFF8E8, 0 0 0 4px #250E10; }
 .pin-area:focus-visible { outline: none; }
-.pin { display: block; width: 12px; height: 12px; background: #16558C; box-shadow: 0 0 0 2px #FFF8E8; }   /* segnaposto scuri con il bordo chiaro: si staccano dalla mappa e tra loro */
-.pin.breve { background: var(--vino); }
+.pin { display: block; width: 12px; height: 12px; background: var(--vino); box-shadow: 0 0 0 2px #FFF8E8; }   /* segnaposto scuri con il bordo chiaro: si staccano dalla mappa e tra loro */
+/* dal 19 dicembre 2026 un colore solo: chi ha la riga IN BREVE non si distingue più sulla mappa (resta verde il check-in) */
 .pin.visto { background: #2D6A39; }
 .pin.io { background: #250E10; width: 16px; height: 16px; animation: lampeggia 1s steps(2) infinite; }
 

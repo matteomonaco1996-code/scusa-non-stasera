@@ -70,7 +70,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   const geo = await p.evaluate(() => { const r = document.querySelector('#mappa').getBoundingClientRect(), z = document.querySelector('#mappa .leaflet-control-zoom-in').getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect();
     return { sx: Math.round(r.left), dx: Math.round(innerWidth - r.right), sotto: Math.round(r.top - b.bottom), giu: Math.round(innerHeight - r.bottom), piu: Math.round(Math.min(z.width, z.height)), legenda: [...document.querySelectorAll('#mappa .legenda li')].map((l) => l.textContent.trim()) }; });
   dico('telefono: la mappa va da bordo a bordo, da sotto la barra fino in fondo allo schermo, con + e − da ' + geo.piu + ' punti', geo.sx === 0 && geo.dx === 0 && Math.abs(geo.sotto) <= 1 && Math.abs(geo.giu) <= 1 && geo.piu >= 44, geo);
-  dico('legenda: «Con IN BREVE», «Gli altri posti», «Check-in effettuato», gruppi', geo.legenda.join('|') === 'Con IN BREVE|Gli altri posti|Check-in effettuato|3Più posti vicini: tocca', geo.legenda);
+  dico('legenda: «Un posto», «Check-in effettuato», gruppi', geo.legenda.join('|') === 'Un posto|Check-in effettuato|3Più posti vicini: tocca', geo.legenda);
   // Con due dita la mappa si ingrandisce di quanto allarghi (prima tornava allo scatto intero: un gesto piccolo non bastava)
   const zoomOra = () => p.evaluate(() => { const t = document.querySelector('#mappa .leaflet-proxy').style.transform; return Math.log2(+(/scale\(([\d.e+]+)\)/.exec(t) || [])[1]); });
   const z0 = await zoomOra(), cdp = await ctx.newCDPSession(p);

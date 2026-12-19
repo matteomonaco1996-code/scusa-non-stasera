@@ -962,8 +962,7 @@
       legenda.onAdd = () => {
         const d = L.DomUtil.create("details", "legenda px");
         d.innerHTML = `<summary>COLORI</summary><ul>
-          <li><span class="pin breve"></span>Con IN BREVE</li>
-          <li><span class="pin"></span>Gli altri posti</li><li><span class="pin visto"></span>Check-in effettuato</li>
+          <li><span class="pin"></span>Un posto</li><li><span class="pin visto"></span>Check-in effettuato</li>
           <li><span class="pin gruppo">3</span>Più posti vicini: tocca</li></ul>`;
         L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
         return d;
