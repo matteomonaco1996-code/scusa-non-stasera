@@ -49,8 +49,10 @@
   <div class="wrap">
     <div>
       <div class="marchio">
+        <img class="marchio-moneta" src="img/gettone.svg" width="44" height="44" alt="">
         <h1>Ristomat<span class="sr"> · Scusa, non stasera</span></h1>
       </div>
+      <p class="motto" id="motto">Posti scelti per mangiare e bere bene. A Roma e in giro per l’Italia.</p>
       <div class="scena" aria-live="polite">
         <div class="battuta lei">
           <img class="figura" src="img/gaia.svg" width="72" height="88" alt="">
@@ -62,20 +64,20 @@
         </div>
         <div class="battuta gioco">
           <img class="figura gettone" src="img/gettone.svg" width="64" height="64" alt="">
-          <div class="voce-di"><span class="nome">RISTOMAT</span><p class="fumetto"><span id="spiega">Ci penso io: ti dico cosa c’è di buono, vicino a te o in una zona che scegli. <span class="solo-conto">Se vuoi, guadagni anche Coin. </span><b>Da dove partiamo?</b></span></p></div>
+          <div class="voce-di"><span class="nome">RISTOMAT</span><p class="fumetto"><span id="spiega">Ti ci porto io. <b>Da dove partiamo?</b></span></p></div>
         </div>
       </div>
     </div>
     <div>
       <section class="partenza" aria-label="Da dove partiamo?" tabindex="-1">
         <div class="partenza-scelte">
-          <button type="button" class="px" id="m-start"><svg class="pxi" data-ico="pin" aria-hidden="true"></svg><span><b class="voce">VICINO A ME</b><small>I posti a pochi minuti a piedi. Ti chiedo la posizione</small></span></button>
-          <button type="button" class="px" id="m-livelli"><svg class="pxi" data-ico="zona" aria-hidden="true"></svg><span><b class="voce">SCELGO LA ZONA</b><small>Quartiere, altra città o fuori porta. Senza posizione</small></span></button>
+          <button type="button" class="px" id="m-start"><svg class="pxi" data-ico="pin" aria-hidden="true"></svg><span><b class="voce">VICINO A ME</b><small>A pochi minuti a piedi</small></span></button>
+          <button type="button" class="px" id="m-livelli"><svg class="pxi" data-ico="zona" aria-hidden="true"></svg><span><b class="voce">SCELGO LA ZONA</b><small>Quartiere, città o fuori porta</small></span></button>
         </div>
       </section>
       <nav class="menu" aria-label="Altre voci">
-        <button type="button" id="m-gettone"><span><span class="voce">INSERISCI GETTONE</span><small>Nel dubbio? Ti pesco io un posto a caso. È gratis</small></span></button>
-        <button type="button" class="dona" id="m-dona" data-moneta hidden><span><span class="voce"><svg class="pxi" data-ico="tazza" aria-hidden="true"></svg>OFFRI UN CAFFÈ</span><small>Il sito è gratis. Se ti è utile, puoi offrire un caffè a Matteo</small></span></button>
+        <button type="button" id="m-gettone"><span><span class="voce">INSERISCI GETTONE</span><small>Nel dubbio? Ti pesco un posto a caso</small></span></button>
+        <button type="button" class="dona" id="m-dona" data-moneta hidden><span><span class="voce"><svg class="pxi" data-ico="tazza" aria-hidden="true"></svg>OFFRI UN CAFFÈ</span><small>Il sito è gratis: se ti è utile, offri un caffè a Matteo</small></span></button>
         <button type="button" id="m-comitiva" hidden><span><span class="voce">COMITIVA</span><small>Un tavolo di amici: scegliete insieme dove andare. Senza account</small></span></button>
         <button type="button" class="solo-conto" id="m-player"><span><span class="voce">PLAYER 1</span><small id="m-player-sotto">Accedi, guadagna Coin, scala la classifica</small></span></button>
         <button type="button" class="solo-conto" id="m-classifica"><span><span class="voce">CLASSIFICA</span><small>Chi ha raccolto più Coin andando nei posti</small></span></button>
