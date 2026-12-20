@@ -1003,3 +1003,8 @@ body.zona-filtri .map-col:has(#mappa.con-scheda) .qui-vicino, body.zona-filtri .
 .scena .fumetto { padding: 8px 12px; font-size: 17px; gap: 6px; }
 .scena .voce-di { margin-bottom: 10px; }
 @media (max-width: 960px) { .marchio h1 { font-size: clamp(26px, 8.4vw, 38px); letter-spacing: .12em; } }
+
+/* Link comodi da toccare (almeno 24 px di altezza): crediti della mappa, nota della classifica, voci legali in fondo */
+#mappa .maplibregl-ctrl-attrib a, .leaflet-control-attribution a { display: inline-block; padding-block: 5px; }
+.cl-nota a { display: inline-block; padding: 6px 4px; }
+footer nav a, footer nav .link { display: inline-block; padding-block: 6px; }
