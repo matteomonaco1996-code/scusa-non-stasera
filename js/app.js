@@ -18,10 +18,6 @@
     return;
   }
 
-  // Sotto il logo: che cos'è il sito, con il numero vero dei posti (dalla lista, non scritto a mano)
-  { const m = document.querySelector("#motto");
-    if (m) m.innerHTML = `<b>${DATA.length} posti scelti</b> per mangiare e bere bene. A Roma e in giro per l’Italia.`; }
-
   // ---------- Icone a pixel (8x8) ----------
   const ICO = {
     casa:    ["...##...", "..####..", ".######.", "########", ".#....#.", ".#.##.#.", ".#.##.#.", ".######."],
