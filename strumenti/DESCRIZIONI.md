@@ -74,7 +74,10 @@ cinica»: quel giorno sono state riscritte tutte. La regola per quelle nuove:
 - **mai in un giudizio sul locale**: per questi posti non c’è un’opinione di Matteo, ci sono solo fatti trovati in rete.
   Una frecciata che afferma un difetto (caro, lento, turistico) sarebbe un giudizio inventato: non si scrive, a meno che
   non sia un fatto già documentato («spesso c’è fila», «conto importante»);
-- la battuta è una, in fondo, e corta. Se non viene, la descrizione resta asciutta: meglio niente che una forzata;
+- **la battuta è rara (dal 20 dicembre 2026)**: Matteo ha chiesto di lasciarne poche, le migliori. Erano in fondo a
+  metà delle descrizioni e lo schema si riconosceva: ne sono rimaste una trentina. Per le descrizioni nuove la regola
+  è niente battuta, salvo che venga da sola e sia davvero buona; in ogni caso non più di una su dieci. Una chiusa che
+  dà un’informazione («si prenota», «c’è il giardino», «spesso c’è fila») non è una battuta e resta;
 - non ripetere sempre la stessa mossa (su 629 descrizioni, «Il nome…» c’è già una ventina di volte).
 
 Esempi di stile:
