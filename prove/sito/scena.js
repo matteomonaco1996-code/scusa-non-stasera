@@ -18,7 +18,7 @@ const U = process.argv[3] || 'http://localhost:8765/index.html';
     const [g, io, r] = s.B;
     dico(nome + ': tre battute: Gaia, tu, Ristomat', s.B.length === 3 && g.nome === 'GAIA' && io.nome === 'TU' && r.nome === 'RISTOMAT' && g.fum.t < io.fum.t && io.fum.t < r.fum.t, s.B.map((x) => x.nome));
     dico(nome + ': i personaggetti ci sono: lei a sinistra, tu a destra', g.caricata && io.caricata && r.caricata && /gaia\.svg/.test(g.img) && /tu\.svg/.test(io.img) && g.tipo.r <= g.fum.l && io.fum.r <= io.tipo.l && g.tipo.l < 40 && (nome === 'computer' || io.tipo.r > s.vw - 40), { g: g.tipo, io: io.tipo, vw: s.vw });
-    dico(nome + ': sotto il logo una riga dice che cos’è il sito, senza numeri: «' + s.motto + '»', s.motto === 'Dove mangiare e bere bene, a Roma e in giro per l’Italia.' && s.mottoSopra, s.motto);
+    dico(nome + ': sotto il logo una riga dice che cos’è il sito, senza numeri: «' + s.motto + '»', s.motto === 'Mangiare senza velleità. A Roma e in giro per l’Italia.' && s.mottoSopra, s.motto);
     dico(nome + ': il terzo fumetto è una riga sola e finisce con la domanda; dal logo ai due tasti, ' + s.parole + ' parole (prima erano 68)', /^Ti ci porto io\. Da dove partiamo\?$/.test(r.testo) && s.parole <= 56, { testo: r.testo, parole: s.parole });
     dico(nome + ': niente più chat né testo doppio sopra; la battuta c’è una volta sola', !s.vecchio && s.frase === 1 && s.fondo === 'rgb(255, 243, 214)' && /^RISTOMAT/i.test(s.h1), [s.vecchio, s.frase, s.fondo]);
     dico(nome + ': niente scorrimento orizzontale' + (nome !== 'computer' ? ', le due scelte nella prima schermata' : ''), !s.scorre && (nome === 'computer' || s.scelte.b <= s.vh), { scelte: s.scelte, vh: s.vh });
