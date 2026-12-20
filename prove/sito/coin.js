@@ -237,15 +237,15 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const regole = await p.evaluate(() => {
     const d = document.querySelector('#d-regole'), w = document.querySelector('#player'); if (!d) return null;
     const r = d.getBoundingClientRect(), t = w.querySelector('.testa').getBoundingClientRect();
-    return { finestra: w.open, aperte: d.open, su: Math.round(r.top), testata: Math.round(t.bottom), schermo: innerHeight, testo: d.innerText.replace(/\s+/g, ' ').trim() };
+    return { finestra: w.open, aperte: !d.hidden, casa: !document.querySelector('#pl-casa').hidden, su: Math.round(r.top), testata: Math.round(t.bottom), schermo: innerHeight, testo: d.innerText.replace(/\s+/g, ' ').trim() };
   });
-  dico('toccando i Coin si apre il profilo sulle regole, già aperte e sotto gli occhi', regole && regole.finestra && regole.aperte && regole.su >= regole.testata - 2 && regole.su < regole.schermo / 2, regole);
+  dico('toccando i Coin si apre il profilo sulla schermata delle regole, da sola e sotto gli occhi', regole && regole.finestra && regole.aperte && !regole.casa && regole.su >= regole.testata - 2 && regole.su < regole.schermo / 2, regole);
   dico('le regole dicono i numeri veri: +10 sul posto entro 100 m, +20 quartiere nuovo, +2 ai ritorni (fino a 5), +5 e altri +10 per la recensione, missioni da +15 a +100',
     regole && /CHECK-IN devi essere lì, entro 100 m \+10 Posto nuovo il tuo primo check-in lì \+20 Quartiere o località nuovi in più, se lì è il tuo primo posto \+2 Ritorno in un altro giorno fino a 5 volte per posto/i.test(regole.testo)
-    && /RECENSIONE dopo il check-in \+5 Una recensione \+10 Se è completa «com’è» e «dritta» insieme: almeno 80 caratteri/i.test(regole.testo) && /MISSIONI sono qui sopra ★ Da \+15 a \+100 per ogni missione compiuta/i.test(regole.testo)
+    && /RECENSIONE dopo il check-in \+5 Una recensione \+10 Se è completa «com’è» e «dritta» insieme: almeno 80 caratteri/i.test(regole.testo) && /MISSIONI vedi «Missioni» ★ Da \+15 a \+100 per ogni missione compiuta/i.test(regole.testo)
     && /Tra due check-in in posti diversi devono passare almeno 10 minuti\. Ogni 100 Coin sali di un livello\. I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi\.$/.test(regole.testo), regole);
   // Come si leggono: un tabellone, non un blocco di testo
-  const tab = await p.evaluate(() => { const d = document.querySelector('#d-regole'), px = (e) => parseFloat(getComputedStyle(e).fontSize), q = (s) => [...d.querySelectorAll(s)];
+  const tab = await p.evaluate(() => { const d = document.querySelector('#d-regole'), px = (e) => parseFloat(getComputedStyle(e).fontSize), q = (s) => [...d.querySelectorAll(s === 'h3' ? '.coin-regole h3' : s)];
     const righe = q('li').map((li) => { const n = li.querySelector('b').getBoundingClientRect(), t = li.querySelector('span').getBoundingClientRect(), r = li.getBoundingClientRect(); return { numero: li.querySelector('b').textContent, sinistra: n.right <= t.left, dentro: n.left >= r.left && t.right <= r.right + 1, alta: Math.round(r.height) }; });
     return { gruppi: q('h3').map((h) => h.firstChild.textContent.trim()), righe, numeri: Math.min(...q('li b').map(px)), nomi: Math.min(...q('li span').map(px)), piccolo: Math.min(...q('small, .note').map(px)),
       largo: d.scrollWidth <= d.clientWidth + 1 && document.querySelector('#player').scrollWidth <= document.querySelector('#player').clientWidth + 1, alto: Math.round(d.getBoundingClientRect().height), schermo: innerHeight }; });
@@ -258,7 +258,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.screenshot({ path: FOTO + '/coin-1d-regole.png' });
   difetti = await axe(p, ['#d-regole']);
   dico('accessibilità delle regole nel profilo (axe): nessun difetto', difetti.length === 0, difetti);
-  cr = await contrasti(p, [['#d-regole summary', 4.5], ['#d-regole h3', 4.5], ['#d-regole h3 small', 4.5], ['#d-regole li b', 4.5], ['#d-regole li.missione b', 4.5], ['#d-regole li span', 4.5], ['#d-regole li small', 4.5], ['#d-regole .note', 4.5]]);
+  cr = await contrasti(p, [['#d-regole .pl-titolo', 3], ['#d-regole .pl-indietro', 4.5], ['#d-regole h3', 4.5], ['#d-regole h3 small', 4.5], ['#d-regole li b', 4.5], ['#d-regole li.missione b', 4.5], ['#d-regole li span', 4.5], ['#d-regole li small', 4.5], ['#d-regole .note', 4.5]]);
   dico('…e le regole si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
   await p.evaluate(() => document.querySelector('#player').close());
 
@@ -328,45 +328,60 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   console.log('Il profilo');
   await p.click('#apri-player'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
-  const nickP = await p.evaluate(() => { const e = document.querySelector('#p-nick'); return e ? { testo: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), primo: e.closest('.pl-chi') === document.querySelector('#player-corpo').firstElementChild } : null; });
+  const nickP = await p.evaluate(() => { const e = document.querySelector('#p-nick'); return e ? { testo: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), primo: e.closest('.pl-chi') === document.querySelector('#pl-casa').firstElementChild && !document.querySelector('#pl-casa').hidden } : null; });
   dico('PLAYER: il nickname è la prima cosa che si legge, in grande', nickP && nickP.testo === 'matteo_prova' && nickP.px >= 30 && nickP.primo, nickP);
-  dico('PLAYER: livello, «75 Coin», missioni 2 su 7, «Come si guadagnano i Coin»', f.aperta && /Livello 1 · /.test(f.testo) && /75 ?Coin/i.test(f.testo) && /Missioni \(2 su 7\)/.test(f.testo) && /Come si guadagnano i Coin/.test(f.testo), f);
+  dico('PLAYER: livello, «75 Coin», missioni 2 su 7, «Come si guadagnano i Coin»', f.aperta && /Livello 1 · /.test(f.testo) && /COIN 75 25 al livello 2/i.test(f.testo) && /Missioni 2 su 7 fatte/.test(f.testo) && /Come si guadagnano i Coin/.test(f.testo), f);
   dico('è scritto chiaro che i Coin non valgono denaro', /non sono denaro, non si comprano, non si spendono e non danno premi/.test(await p.evaluate(() => document.querySelector('#player-corpo').textContent)));
   const parole = await p.evaluate(() => [...document.querySelectorAll('.hud, nav.menu, #player-corpo, footer')].map((e) => e.textContent).join(' ').match(/[^.]{0,30}\bpunti\b[^.]{0,20}/gi) || []);
   dico('la parola «punti» resta solo dove spiega che cosa sono i Coin', parole.every((t) => /i punti del gioco/i.test(t)), parole);
-  await p.screenshot({ path: FOTO + '/coin-3-profilo.png' });
-  // Il profilo nuovo: chi sei e quanti Coin, una sola «prossima mossa» con il suo pulsante, la classifica a un tocco; il resto è chiuso
+  // PLAYER a schermate: la prima dice chi sei, i Coin, la classifica e una sola cosa da fare; le altre si aprono una alla volta, con «Indietro»
+  const viste = () => p.evaluate(() => [...document.querySelectorAll('#player-corpo .pl-vista')].filter((v) => !v.hidden).map((v) => v.id));
+  const vaiA = async (dove) => { await p.evaluate((dove) => { const c = document.querySelector('#pl-casa'); if (c.hidden) document.querySelector('.pl-vista:not([hidden]) .pl-indietro').click(); if (dove !== 'casa') document.querySelector(`#pl-casa .pl-menu [data-pl="${dove}"]`).click(); }, dove); await p.waitForTimeout(200); };
+  await p.waitForTimeout(500);
   const pl = await p.evaluate(() => {
-    const c = [...document.querySelector('#player-corpo').children], d = document.querySelector('#player'), i = (s) => c.indexOf(document.querySelector(s));
-    const m = document.querySelector('#p-mossa'), a = document.querySelector('#p-vai-classifica'), r = a.getBoundingClientRect();
-    return { cima: d.scrollTop, ordine: [i('.pl-chi'), i('#p-mossa'), i('#p-vai-classifica'), i('#d-missioni'), i('#d-regole'), i('#d-posti'), i('#d-impostazioni')],
-      chiuse: [...document.querySelectorAll('#player-corpo details')].every((x) => !x.open), mossa: m.innerText.replace(/\s+/g, ' ').trim(), pulsanti: [...m.querySelectorAll('button')].map((b) => b.innerText.trim()),
-      classifica: a.innerText.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href'), alto: Math.round(r.height), inVista: r.bottom <= innerHeight, elenco: !!document.querySelector('#player-corpo ol, #classifica, #d-classifica') };
+    const d = document.querySelector('#player'), casa = document.querySelector('#pl-casa'), c = [...casa.children], i = (s) => c.indexOf(casa.querySelector(s));
+    const m = document.querySelector('#p-mossa'), a = document.querySelector('#p-vai-classifica'), t = document.querySelector('#p-tessera-coin'), menu = casa.querySelector('.pl-menu'), ult = menu.getBoundingClientRect();
+    return { cima: d.scrollTop, viste: [...document.querySelectorAll('#player-corpo .pl-vista')].filter((v) => !v.hidden).map((v) => v.id), ordine: [i('.pl-chi'), i('.pl-due'), i('#p-mossa'), i('.pl-menu')],
+      mossa: m.innerText.replace(/\s+/g, ' ').trim(), pulsanti: [...m.querySelectorAll('button')].map((b) => b.innerText.trim()),
+      coin: t.innerText.replace(/\s+/g, ' ').trim(), classifica: a.innerText.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href'), alte: [t, a].map((e) => Math.round(e.getBoundingClientRect().height)),
+      voci: [...menu.querySelectorAll('button')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()), lunga: Math.round(d.scrollHeight / d.clientHeight * 10) / 10, mossaInVista: m.getBoundingClientRect().bottom <= innerHeight,
+      elenco: !!document.querySelector('#player-corpo ol, #classifica, #d-classifica'), tendine: document.querySelectorAll('#player-corpo details').length };
   });
-  dico('PLAYER si apre dall’inizio e nell’ordine: chi sei, la prossima mossa, la classifica, poi le sezioni chiuse (missioni, regole, posti, impostazioni)',
-    pl.cima === 0 && pl.ordine.every((n, k) => n >= 0 && (k === 0 || n > pl.ordine[k - 1])) && pl.chiuse, pl);
-  dico('la prossima mossa è una sola, con che cosa fare, quanto vale e un pulsante: «' + pl.mossa.slice(0, 90) + '…»', /^LA PROSSIMA MOSSA .+ \+\d+ Coin Missione «.+» · \d+ su \d+/i.test(pl.mossa) && pl.pulsanti.length === 1 && /Check-in/.test(pl.mossa), pl);
-  dico('la classifica non è più un elenco dentro il profilo: è un pulsante grande, visibile senza scorrere, che porta alla sua pagina', !pl.elenco && /^CLASSIFICA /i.test(pl.classifica) && /^classifica\.html/.test(pl.href) && pl.alto >= 44 && pl.inVista, pl);
+  dico('PLAYER si apre sulla prima schermata, dall’inizio: chi sei, le due tessere (Coin e classifica), cosa fare ora, il menu; niente tendine', pl.cima === 0 && pl.viste.join() === 'pl-casa' && pl.ordine.every((n, k) => n >= 0 && (k === 0 || n > pl.ordine[k - 1])) && pl.tendine === 0, pl);
+  dico('la tessera dei Coin dice quanti ne hai e quanti ne mancano al livello dopo: «' + pl.coin + '»', /^I TUOI COIN 75 25 al livello 2/i.test(pl.coin) && pl.alte[0] >= 44, pl);
+  dico('«cosa fare ora» è una cosa sola, con quanto vale e un pulsante, e si vede senza scorrere: «' + pl.mossa + '»', /^COSA FARE ORA .+ \+\d+ Coin /i.test(pl.mossa) && pl.pulsanti.length === 1 && pl.mossaInVista, pl);
+  dico('il menu ha quattro voci, ognuna con che cosa c’è dentro: ' + pl.voci.join(' | '), pl.voci.length === 4 && /^Missioni 2 su 7 fatte/.test(pl.voci[0]) && /^Come si guadagnano i Coin/.test(pl.voci[1]) && /^I miei posti 1 posto · 1 recensione/.test(pl.voci[2]) && /^Impostazioni e dati/.test(pl.voci[3]) && pl.lunga <= 1.6, pl);
+  dico('la classifica non è un elenco dentro il profilo: è una tessera che porta alla sua pagina', !pl.elenco && /^CLASSIFICA /i.test(pl.classifica) && /^classifica\.html/.test(pl.href) && pl.alte[1] >= 44, pl);
   difetti = await axe(p, ['#player']);
-  dico('accessibilità del profilo (axe): nessun difetto', difetti.length === 0, difetti);
-  cr = await contrasti(p, [['#p-nick', 3], ['.titolo-liv span', 4.5], ['.pl-coin b', 3], ['.pl-coin span', 4.5], ['.pl-liv small', 4.5], ['.mossa h3', 4.5], ['.mossa-cosa b', 4.5], ['.mossa-cosa .num', 4.5], ['.mossa-passi small', 4.5], ['.mossa-come', 4.5], ['.mossa .btn', 4.5], ['.pl-classifica b', 4.5], ['.pl-classifica small', 4.5]]);
+  dico('accessibilità della prima schermata (axe): nessun difetto', difetti.length === 0, difetti);
+  cr = await contrasti(p, [['#p-nick', 3], ['.titolo-liv span', 4.5], ['.pl-tessera .pl-et', 4.5], ['.pl-tessera b', 3], ['.pl-tessera small', 4.5], ['.mossa h3', 4.5], ['.mossa-cosa b', 4.5], ['.mossa-cosa .num', 4.5], ['.mossa-come', 4.5], ['.mossa .btn', 4.5], ['.pl-menu b', 4.5], ['.pl-menu small', 4.5]]);
   dico('…e i suoi testi si leggono (contrasti: ' + detti(cr) + ')', leggibili(cr), cr);
-  // classifica: solo chi lo chiede. La casella sta in «Impostazioni e dati»; il pulsante dice se compari
-  await p.evaluate(() => { document.querySelector('#d-impostazioni').open = true; }); await p.waitForTimeout(200);
-  dico('in classifica non si compare se non lo si chiede: «' + pl.classifica + '»', /Tu per ora non compari/.test(pl.classifica) && (await sql(`select count(*)::int n from public.classifica()`))[0].n === 0, pl.classifica);
+  await p.screenshot({ path: FOTO + '/coin-3-profilo.png' });
+  // ogni voce apre la sua schermata, da sola; «Indietro» riporta alla prima, e la tastiera torna sulla voce da cui si era partiti
+  let giro = [];
+  for (const dove of ['missioni', 'regole', 'posti', 'impostazioni']) {
+    await vaiA(dove);
+    const v = await viste(), su = await p.evaluate(() => ({ cima: document.querySelector('#player').scrollTop, fuoco: document.activeElement.className }));
+    if (dove === 'missioni') { await p.screenshot({ path: FOTO + '/coin-3d-missioni.png' }); difetti = await axe(p, ['#player']); }
+    await p.evaluate(() => document.querySelector('.pl-vista:not([hidden]) .pl-indietro').click()); await p.waitForTimeout(150);
+    giro.push({ dove, v: v.join(), su, casa: (await viste()).join(), torna: await p.evaluate(() => document.activeElement.dataset.pl || '') });
+  }
+  dico('missioni, regole, posti e impostazioni: una schermata per volta, dall’alto, con «Indietro» che riporta alla prima', giro.every((g) => g.v === 'd-' + g.dove && g.su.cima === 0 && /pl-titolo/.test(g.su.fuoco) && g.casa === 'pl-casa' && g.torna === g.dove), giro);
+  dico('accessibilità della schermata delle missioni (axe): nessun difetto', difetti.length === 0, difetti);
+  // classifica: solo chi lo chiede. La casella sta in «Impostazioni e dati»; la tessera dice la posizione
+  dico('in classifica non si compare se non lo si chiede: «' + pl.classifica + '»', /Non compari/.test(pl.classifica) && (await sql(`select count(*)::int n from public.classifica()`))[0].n === 0, pl.classifica);
+  await vaiA('impostazioni');
   await p.check('#p-classifica'); await p.waitForTimeout(900);
   let cl = await p.evaluate(() => document.querySelector('#p-vai-classifica').innerText.replace(/\s+/g, ' ').trim());
   const inCl = await sql(`select nickname, punti from public.classifica()`);
-  dico('spuntata la casella si compare con nickname e Coin, e il pulsante lo dice: «' + cl + '»', /a che punto sei/.test(cl) && inCl.length === 1 && inCl[0].nickname === 'matteo_prova' && inCl[0].punti === 75, { cl, inCl });
+  dico('spuntata la casella si compare con nickname e Coin, e la tessera dice la posizione: «' + cl + '»', /^CLASSIFICA ?1° ?su 1 giocatore/i.test(cl) && inCl.length === 1 && inCl[0].nickname === 'matteo_prova' && inCl[0].punti === 75, { cl, inCl });
   // novità per email: si accende e si spegne dal profilo
-  await p.evaluate(() => { document.querySelector('#d-impostazioni').open = true; });
   const frase = await p.evaluate(() => document.querySelector('#p-news').closest('label').innerText.trim());
   await p.check('#p-news'); await p.waitForTimeout(700);
   let nov = (await sql(`select newsletter, newsletter_testo, newsletter_revocata, now() - newsletter_dal < interval '1 minute' as ora from public.profili`))[0];
   let detto = await p.evaluate(() => { const t = document.querySelector('#toast'); return t.hidden ? '' : t.textContent; });
   dico('«Novità per email» dal profilo: spuntata, nel database c’è il sì con la data di adesso e la frase che avevi davanti', nov.newsletter === true && nov.ora === true && nov.newsletter_revocata === null && nov.newsletter_testo === frase && /^Voglio ricevere per email/.test(frase) && /riceverai le novità per email/.test(detto), { nov, frase, detto });
   // esporta
-  await p.evaluate(() => { [...document.querySelectorAll('#player-corpo details')].pop().open = true; });
   await p.click('#p-esporta'); await p.waitForTimeout(600);
   const esp = JSON.parse(await p.inputValue('#p-json'));
   dico('«Esporta i miei dati» dà tutto: email, profilo, visite, recensioni, Coin, e il consenso alle novità', esp.account.email === EMAIL && esp.profilo.nickname === 'matteo_prova' && esp.visite.length === 1 && esp.recensioni.length === 1 && esp.punti === 75 && esp.profilo.newsletter === true && !!esp.profilo.newsletter_dal, esp);
@@ -384,15 +399,15 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   dico('il giorno dopo, nello stesso posto: «Check-in +2 Coin» e, accanto, la recensione', /Check-in \+2 Coin/.test(await k.innerText()) && /Modifica recensione/.test(await k.innerText()) && !/quando sei lì/.test(await k.innerText()), await k.innerText());
   // Il profilo, con dei Coin: le regole sono chiuse, subito sotto il punteggio; toccando i Coin nella barra si aprono
   await p.click('#apri-player'); await p.waitForTimeout(500);
-  let reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), c = [...document.querySelector('#player-corpo').children]; return { aperte: d.open, posto: c.indexOf(d), missioni: c.findIndex((e) => /^Missioni/.test(e.textContent.trim())) }; });
-  dico('nel profilo le regole sono chiuse, subito dopo le missioni', !reg.aperte && reg.posto === reg.missioni + 1, reg);
+  let reg = await p.evaluate(() => ({ nascoste: document.querySelector('#d-regole').hidden, casa: !document.querySelector('#pl-casa').hidden }));
+  dico('aprendo PLAYER le regole non sono in mezzo: stanno nella loro schermata', reg.nascoste && reg.casa, reg);
   await p.evaluate(() => document.querySelector('#player').close());
   await k.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 300)); await p.waitForTimeout(300);   // per toccare PLAYER la pagina era risalita in cima
   const fissa = await p.evaluate(() => { const b = document.querySelector('#coin-bar').getBoundingClientRect(), c = document.querySelector('#apri-coin').getBoundingClientRect(); return { barra: Math.round(b.top), cima: Math.round(c.bottom), testo: document.querySelector('#coin-bar').innerText.replace(/\s+/g, ' ').trim() }; });
   dico('scorrendo l’elenco la riga in alto esce dallo schermo, ma i Coin restano visibili nella barra: «' + fissa.testo + '»', fissa.cima < 0 && fissa.barra >= 0 && fissa.barra < 80 && fissa.testo === 'COIN 75', fissa);
   await p.screenshot({ path: FOTO + '/coin-3b-barra.png' });
   await p.click('#coin-bar'); await p.waitForTimeout(600);
-  reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), w = document.querySelector('#player'); const r = d.getBoundingClientRect(), s = w.querySelector('.testa').getBoundingClientRect(); return { finestra: w.open, aperte: d.open, su: Math.round(r.top), testata: Math.round(s.bottom), schermo: innerHeight }; });
+  reg = await p.evaluate(() => { const d = document.querySelector('#d-regole'), w = document.querySelector('#player'); const r = d.getBoundingClientRect(), s = w.querySelector('.testa').getBoundingClientRect(); return { finestra: w.open, aperte: !d.hidden, su: Math.round(r.top), testata: Math.round(s.bottom), schermo: innerHeight }; });
   dico('toccando i Coin nella barra si apre il profilo sulle regole, aperte', reg.finestra && reg.aperte && reg.su >= reg.testata - 2 && reg.su < reg.schermo / 2, reg);
   await p.evaluate(() => document.querySelector('#player').close());
   // sul telefono stretto, da registrati: la riga in alto e la barra stanno nello schermo
@@ -427,9 +442,13 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const vaiCl = await p.evaluate(() => { const a = document.querySelector('#p-vai-classifica'), m = document.querySelector('#m-classifica'); return a ? { testo: a.innerText.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href'), menu: m ? m.innerText.replace(/\s+/g, ' ').trim() : '' } : null; });
     dico('alla pagina si arriva con un tocco dal profilo («' + (vaiCl && vaiCl.testo) + '») e dal menu della prima schermata («' + (vaiCl && vaiCl.menu) + '»)', !!vaiCl && /^CLASSIFICA/i.test(vaiCl.testo) && /^classifica\.html/.test(vaiCl.href) && /^CLASSIFICA Chi ha raccolto più Coin/.test(vaiCl.menu), vaiCl);
     // Altri due giocatori: uno ha scelto di comparire in classifica, l'altro no (e non deve vedersi da nessuna parte)
-    const ALTRI = ['22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
+    const ALTRI = ['22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'], ZERO = '44444444-4444-4444-8444-444444444444';
     await sql(`insert into auth.users (id, email) values ($1, 'gaia@example.com'), ($2, 'ale@example.com')`, ALTRI);
     await sql(`insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione) values ($1, 'gaia_roma', true, true, '1.3', '1.7'), ($2, 'ale_nascosto', true, false, '1.3', '1.7')`, ALTRI);
+    // gaia ha fatto un check-in; un terzo ha scelto di comparire ma non ha ancora un Coin: in classifica si entra con il primo
+    await sql(`insert into public.visite (utente, luogo, giorno) select $1, id, current_date - 3 from public.luoghi order by id limit 1`, [ALTRI[0]]);
+    await sql(`insert into auth.users (id, email) values ('44444444-4444-4444-8444-444444444444', 'zero@example.com')`);
+    await sql(`insert into public.profili (id, nickname, eta_confermata, in_classifica, termini_versione, privacy_versione) values ('44444444-4444-4444-8444-444444444444', 'zero_coin', true, true, '1.3', '1.7')`);
     // La pagina deve solo leggere: niente scritture nel database, niente contatori
     // (solo le chiamate di questa scheda: la scheda del gioco, rimasta aperta, può ricaricare i tuoi Coin per conto suo)
     const scritte = [], funzioni = [], spia = (r) => { const u = r.url(); if (!/finto\.supabase\.co/.test(u)) return; const f = (u.match(/\/rpc\/([a-z_]+)/) || [])[1]; if (f) funzioni.push(f);
@@ -449,9 +468,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
         dentro: [...document.querySelectorAll('.cl-lista li, .cl-lista li > *, .cl-invito, .cl-tu')].every((e) => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= innerWidth + 1); }) };
     });
     let cl = await leggi(q);
-    dico('dal profilo si arriva alla pagina: prima matteo_prova con 75 Coin, poi gaia_roma; chi non ha scelto di comparire non c’è', /\/classifica\.html$/.test(cl.pagina) && cl.righe.length === 2 && /^1 matteo_prova/.test(cl.righe[0].t) && /\b75 Coin/.test(cl.righe[0].t) && /^2 gaia_roma/.test(cl.righe[1].t) && !cl.nascosto, cl);
+    dico('dal profilo si arriva alla pagina: prima matteo_prova con 75 Coin, poi gaia_roma; chi non ha scelto di comparire non c’è', /\/classifica\.html$/.test(cl.pagina) && cl.righe.length === 2 && /^1 matteo_prova/.test(cl.righe[0].t) && /\b75 Coin$/.test(cl.righe[0].t) && !/0000/.test(cl.righe[0].t) && /^2 gaia_roma/.test(cl.righe[1].t) && !cl.nascosto && !/zero_coin/.test(JSON.stringify(cl.righe)), cl);
     dico('ogni riga ha livello e titolo, come nel profilo: «' + (cl.righe[0] || {}).t + '»', /LIV 1 · Turista per caso/.test((cl.righe[0] || {}).t), cl.righe);
-    dico('la tua riga si accende, con TU, e sopra c’è la tua posizione: «' + cl.tu + '»', cl.righe[0].mia && /TU/.test(cl.righe[0].t) && !cl.righe[1].mia && /Sei 1° su 2/.test(cl.tu), cl);
+    dico('la tua riga si accende, con TU, e sopra c’è la tua posizione: «' + cl.tu + '»', cl.righe[0].mia && /TU/.test(cl.righe[0].t) && !cl.righe[1].mia && /Sei 1° su 2/.test(cl.tu) && /Sei in testa/.test(cl.tu), cl);
     dico('con pochi giocatori la pagina invita: «' + cl.invito + '»', /appena aperta/.test(cl.invito) && /TORNA AL GIOCO/.test(cl.invito), cl.invito);
     dico('la pagina legge soltanto: nessuna scrittura nel database, nessun contatore', scritte.length === 0 && eventi.length === eventiPrima && funzioni.length > 0 && funzioni.every((c) => c === 'classifica'), { scritte, eventi: eventi.slice(eventiPrima), funzioni });
     const titoli = ['js/conto.js', 'js/classifica.js'].map((f) => (fs.readFileSync(`${REPO}/${f}`, 'utf8').match(/const TITOLI = (\[[^\]]+\])/) || [])[1]);
@@ -503,7 +522,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     dico('nessun errore sulla pagina della classifica, senza account', O.err.length === 0, O.err);
     await O.ctx.close();
 
-    await sql(`delete from public.profili where id = any($1::uuid[])`, [ALTRI]); await sql(`delete from auth.users where id = any($1::uuid[])`, [ALTRI]);
+    await sql(`delete from public.profili where id = any($1::uuid[])`, [[...ALTRI, ZERO]]); await sql(`delete from auth.users where id = any($1::uuid[])`, [[...ALTRI, ZERO]]);
   }
 
   // ---------- 6) Ricaricando si resta dentro; uscendo dall'indirizzo di prova gli account spariscono ----------
@@ -530,7 +549,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('#apri-player'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
   dico('nel profilo, in cima: «Una tua recensione è nascosta», con il posto, il motivo e come contestare', /Una tua recensione è nascosta/.test(f.testo) && /Enoteca Corsi: «Contiene insulti o linguaggio offensivo»/.test(f.testo) && /come contestare/.test(f.testo)
-    && await p.evaluate(() => document.querySelector('#player-corpo').firstElementChild.id === 'p-nascoste' && document.querySelector('#p-nascoste a').getAttribute('href') === 'termini.html#segnalazioni'), f);
+    && await p.evaluate(() => document.querySelector('#pl-casa').firstElementChild.id === 'p-nascoste' && document.querySelector('#p-nascoste a').getAttribute('href') === 'termini.html#segnalazioni'), f);
   await p.screenshot({ path: `${FOTO}/coin-5-nascosta.png` });
   await p.click('#p-nascoste [data-correggi]'); await p.waitForTimeout(700);
   f = await finestra(p, '#dlg-recensione');
@@ -551,7 +570,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('#apri-player'); await p.waitForTimeout(500);
   f = await finestra(p, '#player');
   dico('nel profilo, in cima: «Account sospeso», che cosa comporta, il motivo e come contestare', /Account sospeso/.test(f.testo) && /Non puoi scrivere recensioni, quelle che hai scritto non si vedono e non compari in classifica/.test(f.testo) && /Motivo: «Recensioni contro le regole/.test(f.testo) && /come contestare/.test(f.testo)
-    && await p.evaluate(() => document.querySelector('#player-corpo').firstElementChild.id === 'p-sospeso'), f);
+    && await p.evaluate(() => document.querySelector('#pl-casa').firstElementChild.id === 'p-sospeso'), f);
   await p.screenshot({ path: `${FOTO}/coin-6-sospeso.png` });
   await p.evaluate(() => document.querySelector('#player').close());
   await scheda(p, 'Enoteca Corsi').locator('[data-scrivi]').click(); await p.waitForTimeout(700);
@@ -570,7 +589,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   console.log('Elimina l’account');
   await vai(p, CON);
   await p.click('#apri-player'); await p.waitForTimeout(500);
-  await p.evaluate(() => { [...document.querySelectorAll('#player-corpo details')].pop().open = true; });
+  await vaiA('impostazioni');
   dico('«Elimina definitivamente» è spento finché non scrivi ELIMINA', await p.evaluate(() => document.querySelector('#p-elimina').disabled));
   await p.fill('#p-conferma', 'ELIMINA'); await p.click('#p-elimina'); await p.waitForTimeout(1100);
   const resto = (await sql(`select (select count(*) from auth.users)::int u, (select count(*) from public.profili)::int p, (select count(*) from public.visite)::int v, (select count(*) from public.recensioni)::int r`))[0];

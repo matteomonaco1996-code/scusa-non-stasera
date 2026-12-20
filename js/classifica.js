@@ -28,12 +28,6 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce", storageKey: "sns-sessione" },
   });
 
-  // I Coin come nel gioco: sei cifre, con gli zeri davanti spenti. Chi legge con lo screen reader sente solo il numero.
-  const coin = (n) => {
-    const c = String(n).padStart(6, "0"), z = c.length - String(n).length;
-    return `<span aria-hidden="true">${z ? `<i>${c.slice(0, z)}</i>` : ""}${c.slice(z)}</span><span class="sr">${n} Coin</span>`;
-  };
-
   // Chi sei, se hai fatto l'accesso: nickname e scelta sulla classifica. Senza accesso, o se qualcosa va storto: nessuno.
   async function chiSei() {
     try {
@@ -62,15 +56,18 @@
     try {
       const [cl, chi] = await Promise.all([sb.rpc("classifica"), chiSei()]);
       if (cl.error || !Array.isArray(cl.data)) return guasto();
-      righe = cl.data; io = chi;
+      // In classifica si entra con il primo Coin: chi ha scelto di comparire ma non ha ancora giocato non allunga l'elenco
+      righe = cl.data.filter((r) => Number(r.punti) > 0); io = chi;
     } catch (e) { return guasto(); }
 
+    // A pari Coin, pari posizione: 1, 2, 2, 4
+    righe.forEach((r, i) => { r.pos = i && Number(righe[i - 1].punti) === Number(r.punti) ? righe[i - 1].pos : i + 1; });
     const mia = io ? righe.findIndex((r) => r.nickname === io.nickname) : -1;
     lista.innerHTML = righe.map((r, i) => `<li${i === mia ? ' class="mia"' : ""}>
-      <span class="pos">${i + 1}</span>
+      <span class="pos">${r.pos}</span>
       <span class="chi"><span class="nome"><b>${esc(r.nickname)}</b>${i === mia ? '<span class="tu-tag">TU</span>' : ""}</span>
         <small>LIV ${Number(r.livello) || 1} · ${esc(titolo(r.livello))}</small></span>
-      <span class="punti num">${coin(Number(r.punti) || 0)}</span></li>`).join("");
+      <span class="punti"><b class="num">${Number(r.punti)}</b><small>Coin</small></span></li>`).join("");
     lista.hidden = !righe.length;
     stato.hidden = !!righe.length;
     if (!righe.length) stato.textContent = "Ancora nessuno in classifica: il primo posto è libero.";
@@ -79,12 +76,14 @@
     tu.hidden = true;
     if (io && !io.sospeso) {
       // «1°» qualche lettore di schermo lo legge «1 grado»: per loro la stessa frase, scritta per esteso
-      if (mia >= 0) tu.innerHTML = `<b><span aria-hidden="true">Sei ${mia + 1}° su ${righe.length}</span><span class="sr">Sei in posizione ${mia + 1} su ${righe.length}.</span></b> Ogni posto nuovo in cui fai check-in vale almeno 10 Coin.`;
-      else {
+      if (mia >= 0) {
+        const pos = righe[mia].pos, pari = righe.some((r, i) => i !== mia && r.pos === pos), sopra = righe.filter((r) => r.pos < pos).pop();
+        tu.innerHTML = `<b><span aria-hidden="true">Sei ${pos}°${pari ? " a pari merito" : ""} su ${righe.length}</span><span class="sr">Sei in posizione ${pos}${pari ? " a pari merito" : ""} su ${righe.length}.</span></b> ${sopra ? `Ti mancano ${Number(sopra.punti) - Number(righe[mia].punti) + 1} Coin per superare ${esc(sopra.nickname)}: un posto nuovo ne vale almeno 10.` : "Sei in testa. Ogni posto nuovo in cui fai check-in vale almeno 10 Coin."}`;
+      } else {
         const p = await mieiCoin(), quanti = p === null ? "" : ` Hai ${p} Coin.`;
-        tu.innerHTML = io.dentro
-          ? `<b>Non sei tra i primi ${righe.length}<span class="sr">.</span></b>${quanti} Ogni posto nuovo in cui fai check-in vale almeno 10 Coin.`
-          : `<b>Non compari in classifica<span class="sr">.</span></b>${quanti} Se vuoi comparire, nel gioco apri PLAYER e poi «Impostazioni e dati».`;
+        tu.innerHTML = !io.dentro ? `<b>Non compari in classifica<span class="sr">.</span></b>${quanti} Se vuoi comparire, nel gioco apri PLAYER e poi «Impostazioni e dati».`
+          : p === 0 ? `<b>Non sei ancora in classifica<span class="sr">.</span></b> Si entra con il primo Coin: un check-in in un posto nuovo ne vale almeno 10.`
+          : `<b>Non sei tra i primi ${righe.length}<span class="sr">.</span></b>${quanti} Ogni posto nuovo in cui fai check-in vale almeno 10 Coin.`;
       }
       tu.hidden = false;
     }

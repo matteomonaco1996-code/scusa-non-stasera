@@ -932,33 +932,47 @@ body.zona-filtri .map-col:has(#mappa.con-scheda) .moneta-mappa, body.zona-filtri
 @media (min-width: 961px) { body.zona-filtri .main[data-view="lista"] .moneta-mappa { display: grid; } }
 @media (prefers-reduced-motion: no-preference) { body.zona-filtri .moneta-mappa .pxi { animation: saltella 1.4s steps(2) 3; } }
 
-/* ---------- PLAYER: chi sei, la prossima mossa, la classifica; il resto sta chiuso sotto ---------- */
-.pl-chi { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.pl-chi p { margin: 0; }
-.pl-coin { flex: none; display: grid; justify-items: end; }
-.pl-coin b { font: 400 54px/.85 var(--f-title); color: var(--ocra); }
-.pl-coin span { font: 400 17px/1.2 var(--f-title); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-.pl-liv { display: grid; gap: 7px; }
-.pl-liv small { font-size: 15px; color: var(--dim); }
-.mossa { background: var(--pozzo); padding: 14px 14px 16px; display: grid; gap: 10px; box-shadow: inset 0 0 0 3px var(--ocra); }
-.mossa h3 { margin: 0; font: 400 17px/1.2 var(--f-title); letter-spacing: .08em; text-transform: uppercase; color: var(--pompei-txt); }
+/* ---------- PLAYER: schermate, una alla volta. La prima: chi sei, due tessere (Coin, classifica), cosa fare ora, il menu ---------- */
+.pl-vista { display: grid; gap: 14px; }
+.pl-vista[hidden] { display: none; }
+.pl-chi { margin: 0; }
+.pl-due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pl-tessera { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 6px; align-content: start; padding: 12px 12px 10px; min-height: 132px; background: var(--pozzo); color: var(--ink); box-shadow: 0 0 0 3px var(--edge), 4px 4px 0 3px rgb(0 0 0 / .18); }
+.pl-tessera .pl-et { font: 400 16px/1.2 var(--f-title); letter-spacing: .08em; text-transform: uppercase; color: var(--pompei-txt); }
+.pl-tessera b { font: 400 52px/.9 var(--f-title); color: var(--ocra); }
+.pl-tessera small { font-size: 14px; line-height: 1.3; color: var(--dim); align-self: end; }
+.pl-tessera small i { font-style: normal; font-family: var(--f-title); font-size: 18px; color: var(--ocra); }
+.pl-tessera .barra-liv { display: block; height: 10px; margin: 2px 3px; }
+.pl-tessera:active { transform: translate(2px, 2px); }
+.pl-tessera:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.mossa { background: var(--pozzo); padding: 14px 14px 16px; display: grid; gap: 10px; box-shadow: inset 4px 0 0 0 var(--ocra); }
+.mossa h3 { margin: 0; font: 400 16px/1.2 var(--f-title); letter-spacing: .08em; text-transform: uppercase; color: var(--pompei-txt); }
 .mossa-cosa { margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.mossa-cosa b { font: 400 25px/1.1 var(--f-title); }
+.mossa-cosa b { font: 400 24px/1.1 var(--f-title); }
 .mossa-cosa .num { flex: none; font: 400 22px/1.1 var(--f-title); color: var(--pino-txt); white-space: nowrap; }
-.mossa-passi { display: grid; gap: 6px; }
-.mossa-passi small, .mossa-come { font-size: 14px; line-height: 1.4; color: var(--dim); }
+.mossa-come { font-size: 14px; line-height: 1.4; color: var(--dim); }
 .mossa .btn { flex: 1 1 auto; padding-block: 13px; font-size: 19px; }
-.pl-classifica { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; min-height: 60px; background: var(--ocra); color: var(--panel); text-decoration: none; box-shadow: 4px 4px 0 0 var(--edge); }
-.pl-classifica span { display: grid; gap: 2px; }
-.pl-classifica b { font: 400 26px/1 var(--f-title); letter-spacing: .06em; text-transform: uppercase; }
-.pl-classifica small { font-size: 14px; line-height: 1.3; color: inherit; }
-.pl-classifica i { font: 400 34px/1 var(--f-title); font-style: normal; }
-.pl-classifica:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 0 var(--edge); }
-.pl-classifica:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.pl-menu { display: grid; gap: 4px; }
+.pl-menu button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 12px; background: var(--pozzo); color: var(--ink); }
+.pl-menu span { display: grid; gap: 1px; min-width: 0; }
+.pl-menu b { font: 400 21px/1.2 var(--f-title); color: var(--ocra); }
+.pl-menu small { font-size: 14px; color: var(--dim); }
+.pl-menu i { font: 400 28px/1 var(--f-title); font-style: normal; color: var(--ocra); }
+.pl-menu button:focus-visible, .pl-indietro:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.pl-indietro { all: unset; box-sizing: border-box; cursor: pointer; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 8px; background: var(--pozzo); color: var(--ink); font: 400 18px/1 var(--f-title); letter-spacing: .04em; text-transform: uppercase; }
+.pl-titolo { margin: 0; font: 400 27px/1.1 var(--f-title); color: var(--ocra); outline: 0; }
+.pl-vista:not(#pl-casa) { gap: 10px; }
+.pl-vista:not(#pl-casa) .pl-indietro { min-height: 40px; }
+.pl-vista:not(#pl-casa)#d-regole { gap: 4px; }
+#d-regole .pl-titolo { font-size: 25px; }
 .pl-impostazioni h3 { margin: 8px 0 0; font: 400 19px/1.2 var(--f-title); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
 .pl-impostazioni h3:first-child { margin-top: 0; }
 .finestra .pl-impostazioni .spunta { margin-top: 0; }
 .missioni li.ok small { opacity: .8; }
+/* Classifica: i Coin come numero e parola, senza zeri davanti */
+.cl-lista .punti { display: grid; justify-items: end; letter-spacing: 0; }
+.cl-lista .punti b { font: 400 32px/.95 var(--f-title); color: var(--ocra); }
+.cl-lista .punti small { font-size: 13px; color: var(--dim); }
 
 /* ---------- Check-in: «sei qui» ---------- */
 /* Sulla scheda: quando la posizione dice che sei davanti al posto, il pulsante prende tutta la riga */

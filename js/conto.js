@@ -442,6 +442,31 @@
     });
   }
 
+  // Quale schermata di PLAYER si vede: "casa" o una delle sezioni. Ogni volta si riparte dall'alto, e la tastiera segue
+  function vistaPlayer(quale) {
+    const viste = [...document.querySelectorAll("#player-corpo .pl-vista")], id = quale === "casa" ? "pl-casa" : "d-" + quale;
+    if (!viste.some((v) => v.id === id)) return;
+    const prima = viste.find((v) => !v.hidden);
+    viste.forEach((v) => { v.hidden = v.id !== id; });
+    $("#player").scrollTop = 0;
+    const fuoco = quale === "casa" ? (prima && $(`#pl-casa .pl-menu [data-pl="${prima.id.slice(2)}"]`)) || $("#p-nick") : $(`#${id} .pl-titolo`);
+    if (fuoco && fuoco.focus) fuoco.focus({ preventScroll: true });
+  }
+  // La tua posizione, con la stessa regola della pagina della classifica: conta chi ha almeno un Coin, e a pari Coin si è pari
+  async function posizioneInClassifica() {
+    const n = $("#p-pos"), sotto = $("#p-pos-sotto");
+    if (!n) return;
+    const freccia = ` <i aria-hidden="true">›</i>`, miei = io.p ? io.p.punti : 0;
+    const scrivi = (num, testo) => { if ($("#p-pos") !== n) return; n.textContent = num; sotto.innerHTML = esc(testo) + freccia; };
+    if (io.profilo.sospeso_dal || !io.profilo.in_classifica) return scrivi("–", "Non compari: guarda");
+    if (!miei) return scrivi("–", "Entri al primo Coin");
+    let righe = null;
+    try { const { data, error } = await sb.rpc("classifica"); if (!error && Array.isArray(data)) righe = data.filter((r) => r.punti > 0); } catch (e) { /* resta il pulsante semplice */ }
+    if (!righe) return scrivi("›", "Guarda la classifica");
+    if (!righe.some((r) => r.nickname === io.profilo.nickname)) return scrivi("50+", "Guarda la classifica");
+    scrivi(`${1 + righe.filter((r) => r.punti > miei).length}°`, `su ${righe.length} ${righe.length === 1 ? "giocatore" : "giocatori"}`);
+  }
+
   async function disegnaProfilo(corpo) {
     const p = io.p || { punti: 0, livello: 1, visite: [], recensioni: [], missioni: [] };
     const nelLivello = p.punti % 100, st = statistiche(p), f = fatte(p), prossima = prossimaMissione();
@@ -453,31 +478,40 @@
       + (nascoste.length ? `<div class="avviso-mod" role="status" id="p-nascoste"><b>${nascoste.length === 1 ? "Una tua recensione è nascosta" : `${nascoste.length} tue recensioni sono nascoste`}</b>
         <ul>${nascoste.map((r) => `<li><button class="link" type="button" data-correggi="${esc(r.luogo)}">${esc(perId.get(r.luogo).n)}</button>: «${esc(r.motivo || "motivo non indicato")}»</li>`).join("")}</ul>
         <small>${nascoste.length === 1 ? "Gli altri non la vedono e non ti vale Coin. Tocca il nome per correggerla" : "Gli altri non le vedono e non ti valgono Coin. Tocca un nome per correggerla"}; se pensi che sia un errore, <a href="termini.html#segnalazioni">ecco come contestare</a>.</small></div>` : "");
-    // La prossima mossa: una sola, con il pulsante per farla. Le missioni di recensioni portano a un posto visitato e non ancora raccontato
+    // PLAYER è fatto di schermate, una alla volta: la prima dice chi sei, quanti Coin hai, dove sei in classifica e che cosa fare ora;
+    // missioni, regole, posti e impostazioni hanno ciascuna la sua, con «Indietro». Sono tutte nella pagina: se ne vede una sola.
     const daRaccontare = [...new Set(p.visite.map((v) => v.luogo))].find((id) => perId.get(id) && !io.recensiti.has(id));
     const scrivi = prossima && (prossima.c === "dimmi_come" || prossima.c === "critico") && daRaccontare && !io.profilo.sospeso_dal;
     const primo = !st.posti ? 30 + bonus("primo_passo") : 0;   // posto nuovo + quartiere nuovo + la prima missione
     const mossa = `<section class="mossa" id="p-mossa" aria-labelledby="p-mossa-t">
-        <h3 id="p-mossa-t">La prossima mossa</h3>
-        ${prossima ? `<p class="mossa-cosa"><b>${esc(prossima.d)}</b><span class="num">+${bonus(prossima.c)} Coin</span></p>
-          <div class="mossa-passi"><div class="barra-mis"><i data-perc="${Math.round(prossima.ora / prossima.n * 100)}"></i></div><small>Missione «${esc(prossima.t)}» · ${prossima.ora} su ${prossima.n}</small></div>`
+        <h3 id="p-mossa-t">Cosa fare ora</h3>
+        ${prossima ? `<p class="mossa-cosa"><b>${esc(prossima.d)}</b><span class="num">+${primo || bonus(prossima.c)} Coin</span></p>
+          ${primo ? `<small class="mossa-come">Quando sei nel posto, apri la sua scheda e tocca <b>Check-in</b>.</small>` : `<small class="mossa-come">Missione «${esc(prossima.t)}»${prossima.n > 1 ? ` · sei a ${prossima.ora} su ${prossima.n}` : ""}</small>`}`
           : `<p class="mossa-cosa"><b>Missioni finite: sei una leggenda.</b></p>`}
         <div class="conto-acts">${scrivi ? `<button class="btn" type="button" id="p-scrivi" data-id="${esc(daRaccontare)}">Racconta ${esc(perId.get(daRaccontare).n)}</button>` : `<button class="btn" type="button" id="p-start">Trova un posto vicino a me</button>`}</div>
-        <small class="mossa-come">${scrivi ? "Una recensione vale +5 Coin, +10 se racconti com’è e lasci una dritta." : primo ? `Quando sei nel posto, apri la sua scheda e tocca <b>Check-in</b>: il primo vale ${primo} Coin.` : "Quando sei nel posto, apri la sua scheda e tocca <b>Check-in</b>: +10 Coin se è nuovo, +20 in più se è nuovo anche il quartiere."}</small>
       </section>`;
-    corpo.innerHTML = `${moderazione}
-      <div class="pl-chi">
-        <p class="titolo-liv"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
-        <p class="pl-coin"><b class="num" id="p-coin">${p.punti}</b><span>Coin</span></p>
+    const voce = (dove, nome, sotto) => `<button type="button" data-pl="${dove}"><span><b>${nome}</b><small>${sotto}</small></span><i aria-hidden="true">›</i></button>`;
+    corpo.innerHTML = `<div class="pl-vista" id="pl-casa">${moderazione}
+      <p class="titolo-liv pl-chi"><b id="p-nick">${esc(io.profilo.nickname)}</b><span>Livello ${p.livello} · ${esc(titolo(p.livello))}</span></p>
+      <div class="pl-due">
+        <button class="pl-tessera" type="button" data-pl="regole" id="p-tessera-coin"><span class="pl-et">I tuoi Coin</span><b class="num" id="p-coin">${p.punti}</b>
+          <span class="barra-liv"><i id="barra"></i></span><small>${100 - nelLivello} al livello ${p.livello + 1} <i aria-hidden="true">›</i></small></button>
+        <a class="pl-tessera" id="p-vai-classifica" href="${PAGINA_CLASSIFICA}"><span class="pl-et">Classifica</span><b class="num" id="p-pos">…</b>
+          <small id="p-pos-sotto">Guarda la classifica <i aria-hidden="true">›</i></small></a>
       </div>
-      <div class="pl-liv"><div class="barra-liv"><i id="barra"></i></div><small>Ancora ${100 - nelLivello} Coin e sei al livello ${p.livello + 1} · ${esc(titolo(p.livello + 1))}</small></div>
       ${mossa}
-      <a class="pl-classifica" id="p-vai-classifica" href="${PAGINA_CLASSIFICA}"><span><b>Classifica</b><small>${io.profilo.in_classifica ? "Guarda a che punto sei tra i giocatori" : "Guarda chi ha più Coin. Tu per ora non compari"}</small></span><i aria-hidden="true">›</i></a>
-      <details id="d-missioni"><summary>Missioni (${f.size} su ${MISSIONI.length})</summary><ul class="missioni">${MISSIONI.map((m) => {
+      <nav class="pl-menu" aria-label="Il tuo profilo">
+        ${voce("missioni", "Missioni", `${f.size} su ${MISSIONI.length} fatte`)}
+        ${voce("regole", "Come si guadagnano i Coin", "Check-in, recensioni, missioni")}
+        ${voce("posti", "I miei posti", `${st.posti} ${st.posti === 1 ? "posto" : "posti"} · ${st.recensioni} ${st.recensioni === 1 ? "recensione" : "recensioni"}`)}
+        ${voce("impostazioni", "Impostazioni e dati", "Classifica, email, account")}
+      </nav>
+      <div class="conto-acts"><button class="btn alt mini" type="button" id="p-esci">Esci</button></div></div>
+      <section class="pl-vista" id="d-missioni" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">Missioni · ${f.size} su ${MISSIONI.length}</h3><ul class="missioni">${MISSIONI.map((m) => {
         const ora = Math.min(m.v(st), m.n), ok = f.has(m.c);
         return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">${ok ? "fatta · " : ""}+${bonus(m.c)}</span></div><small>${esc(m.d)}${ok || m.n === 1 ? "" : ` · ${ora} su ${m.n}`}</small>${ok ? "" : `<div class="barra-mis"><i data-perc="${Math.round(ora / m.n * 100)}"></i></div>`}</li>`;
-      }).join("")}</ul></details>
-      <details id="d-regole"><summary>Come si guadagnano i Coin</summary><div class="coin-regole">
+      }).join("")}</ul></section>
+      <section class="pl-vista" id="d-regole" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">Come si guadagnano i Coin</h3><div class="coin-regole">
         <h3>Check-in <small>devi essere lì, entro 100 m</small></h3>
         <ul>
           <li><b>+10</b><span>Posto nuovo<small>il tuo primo check-in lì</small></span></li>
@@ -489,15 +523,15 @@
           <li><b>+5</b><span>Una recensione</span></li>
           <li><b>+10</b><span>Se è completa<small>«com’è» e «dritta» insieme: almeno 80 caratteri</small></span></li>
         </ul>
-        <h3>Missioni <small>sono qui sopra</small></h3>
+        <h3>Missioni <small>vedi «Missioni»</small></h3>
         <ul>
           <li class="missione"><b aria-hidden="true">★</b><span>Da +15 a +100 per ogni missione compiuta</span></li>
         </ul>
         <p class="note">Tra due check-in in posti diversi devono passare almeno 10 minuti. Ogni 100 Coin sali di un livello.</p>
         <p class="note">I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</p>
-      </div></details>
-      <details id="d-posti"><summary>I miei posti (${st.posti}) · ${st.recensioni} ${st.recensioni === 1 ? "recensione" : "recensioni"}</summary><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓ recensito" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></details>
-      <details id="d-impostazioni"><summary>Impostazioni e dati</summary><div class="form pl-impostazioni">
+      </div></section>
+      <section class="pl-vista" id="d-posti" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">I miei posti · ${st.posti}</h3><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓ recensito" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></section>
+      <section class="pl-vista" id="d-impostazioni" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">Impostazioni e dati</h3><div class="form pl-impostazioni">
         <h3>Classifica</h3>
         <label class="spunta"><input type="checkbox" id="p-classifica" ${io.profilo.in_classifica ? "checked" : ""}><span>Mostrami in classifica (nickname e Coin sono visibili a tutti)</span></label>
         <h3>Novità per email</h3>
@@ -509,8 +543,9 @@
         <div class="pericolo"><b>Elimina l’account</b><small>Cancella subito email, profilo, Coin, visite e recensioni. Non si può annullare. Scrivi ELIMINA per confermare.</small>
           <input type="text" id="p-conferma" autocomplete="off" aria-label="Scrivi ELIMINA per confermare">
           <div class="conto-acts"><button class="btn rosso" type="button" id="p-elimina" disabled>Elimina definitivamente</button></div></div>
-      </div></details>
-      <div class="conto-acts"><button class="btn alt" type="button" id="p-esci">Esci</button></div>`;
+      </div></section>`;
+    corpo.querySelectorAll("[data-pl]").forEach((b) => b.addEventListener("click", () => vistaPlayer(b.dataset.pl)));
+    posizioneInClassifica();
     $("#barra").style.width = `${nelLivello}%`;
     corpo.querySelectorAll(".barra-mis i").forEach((i) => { i.style.width = `${i.dataset.perc}%`; });
     const ps = $("#p-start");
@@ -522,7 +557,7 @@
       const { error } = await sb.from("profili").update({ in_classifica: e.target.checked }).eq("id", io.utente.id);
       if (error) { toast(errore(error)); e.target.checked = !e.target.checked; return; }
       io.profilo.in_classifica = e.target.checked;
-      $("#p-vai-classifica small").textContent = e.target.checked ? "Guarda a che punto sei tra i giocatori" : "Guarda chi ha più Coin. Tu per ora non compari";
+      posizioneInClassifica();
       toast(e.target.checked ? "Sei in classifica." : "Non compari più in classifica.");
     });
     $("#p-news").addEventListener("change", async (e) => {
@@ -563,7 +598,7 @@
   });
   $("#apri-player").addEventListener("click", apriPlayer);
   // Toccando il contatore si arriva alla spiegazione: il profilo, aperto sulle regole (chi non è entrato trova l'accesso)
-  const apriCoin = () => { apriPlayer(); const d = $("#d-regole"); if (d) { d.open = true; requestAnimationFrame(() => d.scrollIntoView({ block: "start" })); } };
+  const apriCoin = () => { apriPlayer(); if ($("#d-regole")) vistaPlayer("regole"); };
   $("#apri-coin").addEventListener("click", apriCoin);
   $("#coin-bar").addEventListener("click", apriCoin);
   $("#m-player").addEventListener("click", apriPlayer);
