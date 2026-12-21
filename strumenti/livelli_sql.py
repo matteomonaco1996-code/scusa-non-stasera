@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quartieri import QUARTIERI  # noqa: E402
 
-CITTA = ["Firenze", "Venezia", "Milano", "Bologna", "Siena"]   # come in js/app.js: le città che sono un mondo a sé
+CITTA = ["Firenze", "Venezia", "Milano", "Bologna", "Siena", "Torino"]   # come in js/app.js: le città che sono un mondo a sé
 
 
 def main():
@@ -25,9 +25,9 @@ def main():
     inizio = testo.index("[", testo.index("window.RISTOMAT ="))
     fine = testo.index("];", inizio) + 1
     locali = json.loads(testo[inizio:fine])
-    nomi = {q[0] for q in QUARTIERI} | {"Periferia", "Tutta Roma", "Tutto fuori porta"} | {f"Tutta {c}" for c in CITTA}
+    nomi = {q[0] for q in QUARTIERI} | {"Periferia", "Tutta Roma", "Tutto fuori porta", "Tutta Napoli e dintorni"} | {f"Tutta {c}" for c in CITTA}
     for x in locali:
-        if x["c"] == "Roma" or x["c"] in CITTA:
+        if x["c"] == "Roma" or x["c"] in CITTA or x["p"] == "TO":
             continue
         if x["c"] != "Altre località":
             nomi.add(x["c"])                      # anche le località con meno di tre posti: diventano livelli quando crescono

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Rigenera ristomat/locali.js a partire dalla lista Google Maps "RistoMat".
+"""Rigenera locali.js a partire dalle liste Google Maps di Matteo: "RistoMat" e "Torino" (vedi LISTE).
 
 Uso (dalla cartella del sito):
-    python3 strumenti/aggiorna_lista.py              # scarica la lista da Google Maps
-    python3 strumenti/aggiorna_lista.py --file x.json # usa una risposta già scaricata
+    python3 strumenti/aggiorna_lista.py              # scarica le liste da Google Maps
+    python3 strumenti/aggiorna_lista.py --file x.json y.json # usa risposte già scaricate, una per lista
 
-La lista deve essere condivisa pubblicamente (link "Chiunque abbia il link").
+Le liste devono essere condivise pubblicamente (link "Chiunque abbia il link").
 Il tipo di locale è dedotto dal nome (e dall'eventuale nota): per correggerlo,
 o per cambiare città/zona/nota/indirizzo, aggiungi una voce in correzioni.json.
 Il tipo dei posti con nomi poco chiari sta in tipi.json; i quartieri di Roma in strumenti/quartieri.py;
-le descrizioni "IN BREVE" in in_breve.json; i posti che hanno chiuso, da non mostrare, in chiusi.json.
-In tipi.json, in_breve.json e chiusi.json la chiave è il nome del locale oppure il suo id (più sicuro quando
+le descrizioni "IN BREVE" in in_breve.json; i posti che hanno chiuso, da non mostrare, in chiusi.json;
+quelli che non sono locali (musei e simili salvati nelle liste) in esclusi.json.
+In tipi.json, in_breve.json, chiusi.json e esclusi.json la chiave è il nome del locale oppure il suo id (più sicuro quando
 due locali hanno lo stesso nome).
 Solo libreria standard: nessuna dipendenza da installare.
 """
@@ -27,8 +28,10 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-LIST_ID = "fLsXKx9eQFufjLbZv0j0SQ"
-LIST_URL = f"https://www.google.com/maps/placelists/list/{LIST_ID}"
+# La prima è la lista principale (il suo titolo e il suo indirizzo finiscono in RISTOMAT_META); le altre si aggiungono
+LISTE = ["fLsXKx9eQFufjLbZv0j0SQ",            # RistoMat
+         "H2IIfE5kUCPvVLohiCv234ge6dXhfw"]    # Torino (21 dicembre 2026)
+LIST_URL = f"https://www.google.com/maps/placelists/list/{LISTE[0]}"
 API = ("https://www.google.com/maps/preview/entitylist/getlist?authuser=0&hl=it&gl=it"
        "&pb=!1m4!1s{id}!2e1!3m1!1e1!2e2!3e2!4i{n}!16b1")
 
@@ -42,6 +45,7 @@ CORREZIONI = ROOT / "correzioni.json"
 TIPI_EXTRA = ROOT / "tipi.json"
 IN_BREVE = ROOT / "in_breve.json"
 CHIUSI = ROOT / "chiusi.json"
+ESCLUSI = ROOT / "esclusi.json"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quartieri import AREE, QUARTIERI, quartiere  # noqa: E402
@@ -84,14 +88,14 @@ TIPI = [
     ("street", r"burger|panin|suppl[iì]|friggitoria|trapizzino|chiosco|kiosco|street|pastrami|panizz|"
                r"smash|\beggs\b|ciriola"),
     ("ristorante", r"^ristorante\b"),
-    ("trattoria", r"trattoria|osteria|hosteria|hostaria|locanda|taverna|fraschetta|vinaino|bettola|"
+    ("trattoria", r"trattoria|osteria|hosteria|hostaria|locanda|taverna|fraschetta|vinaino|bettola|\bpiola\b|"
                   r"ristoro|\boste\b"),
     ("vino", r"enoteca|\bvin[oi]\b|vineria|wine|mescita|cantin|bacaro|cicchetti|bollicine|bar à vin|"
              r"sorsi|stappo|spiriti|semi di vino|enofficina|enosake|vinificio|fiaschi"),
     ("dolce", r"forno|panific|\bpane\b|pasticceria|bakery|homebaked|caff[eèé]|caf[eè]\b|coffee|torrefazione|"
               r"maritozz|donut|gelat|brunch|dolce|vivoli|frumentario|farine"),
     ("bar", r"cocktail|mixology|lounge|\bpub\b|ludopub|birr|brewing|taproom|luppolo|hopificio|hopside|"
-            r"\bbar\b|spritz|bitterino|blind pig|jungle juice|clubbino"),
+            r"\bbar\b|vermut|vermout|spritz|bitterino|blind pig|jungle juice|clubbino"),
     ("ristorante", r"ristorante|restaurant|cucina|bistrot"),
     ("bottega", r"mercato|bottega|salumeria|alimentari|formaggi|dispensa|provviste|azienda agricola|"
                 r"ecofattorie|pastificio|enogastronomica|pizzicheria|salsamenteria|spaccio"),
@@ -134,8 +138,8 @@ def analizza_indirizzo(ind):
     return cap, citta, prov
 
 
-def scarica(n=2000):
-    req = urllib.request.Request(API.format(id=LIST_ID, n=n), headers={"User-Agent": "Mozilla/5.0"})
+def scarica(lista, n=2000):
+    req = urllib.request.Request(API.format(id=lista, n=n), headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read().decode("utf-8")
 
@@ -180,18 +184,15 @@ def sincronizza_supabase(locali):
         print(f"Supabase: luoghi aggiornati ({r.status})")
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--file", help="risposta getlist già scaricata (altrimenti scarica)")
-    args = ap.parse_args()
-
+def leggi_lista(ident, file=None):
+    """Titolo e voci di una lista. Se Google non la dà si ferma tutto: meglio il sito di ieri che un sito senza una città."""
     # Ogni tanto Google risponde in modo incompleto (senza la lista dentro): si riprova un paio di volte, con calma.
     lista, errore = None, ""
-    for tentativo in range(1 if args.file else 4):
+    for tentativo in range(1 if file else 4):
         if tentativo:
             time.sleep(6 * tentativo)
         try:
-            raw = Path(args.file).read_text("utf-8") if args.file else scarica()
+            raw = Path(file).read_text("utf-8") if file else scarica(ident)
             raw = raw[raw.index("\n") + 1:] if raw.startswith(")]}'") else raw
             lista = json.loads(raw)[0]
         except Exception as e:  # rete, risposta non leggibile
@@ -200,11 +201,21 @@ def main():
             break
         lista = None
     if not lista:
-        sys.exit("Errore: Google non ha restituito la lista" + (f" ({errore})" if errore else " (risposta incompleta)")
+        sys.exit(f"Errore: Google non ha restituito la lista {file or ident}" + (f" ({errore})" if errore else " (risposta incompleta)")
                  + ". locali.js non è stato toccato: riprova più tardi.")
-    titolo, attesi, voci = lista[4], lista[12], lista[8] or []
+    titolo, attesi, voci = lista[4], lista[12], lista[8]
     if attesi and len(voci) < attesi:
-        print(f"Attenzione: ricevuti {len(voci)} locali su {attesi}", file=sys.stderr)
+        print(f"Attenzione: ricevuti {len(voci)} locali su {attesi} dalla lista «{titolo}»", file=sys.stderr)
+    return titolo, voci
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--file", nargs="+", help="risposte getlist già scaricate (altrimenti scarica)")
+    args = ap.parse_args()
+
+    lette = [leggi_lista(None, f) for f in args.file] if args.file else [leggi_lista(i) for i in LISTE]
+    titolo, voci = lette[0][0], [v for _, vv in lette for v in vv]
 
     correzioni = json.loads(CORREZIONI.read_text("utf-8")) if CORREZIONI.exists() else {}
     correzioni = {k: v for k, v in correzioni.items() if not k.startswith("_")}
@@ -212,6 +223,7 @@ def main():
     in_breve = json.loads(IN_BREVE.read_text("utf-8")) if IN_BREVE.exists() else {}
     chiusi = json.loads(CHIUSI.read_text("utf-8")) if CHIUSI.exists() else {}
     chiusi = {k: v for k, v in chiusi.items() if not k.startswith("_")}
+    esclusi = json.loads(ESCLUSI.read_text("utf-8")) if ESCLUSI.exists() else {}
 
     locali = []
     for it in voci:
@@ -259,7 +271,7 @@ def main():
 
     # Posti che hanno chiuso: restano nella lista di Google ma non vanno mostrati
     tolti = [x for x in locali if x["id"] in chiusi or x["n"] in chiusi]
-    locali = [x for x in locali if x not in tolti]
+    locali = [x for x in locali if x not in tolti and x["id"] not in esclusi and x["n"] not in esclusi]
 
     for x in locali:
         x["r"] = PROV2REG.get(x["p"], "Altro")

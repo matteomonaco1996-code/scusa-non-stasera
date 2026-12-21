@@ -176,17 +176,19 @@
   }
 
   // ---------- Mondi e livelli ----------
-  const CITTA = ["Firenze", "Venezia", "Milano", "Bologna", "Siena"];   // le città che sono un mondo a sé (l'elenco è anche in strumenti/livelli_sql.py). Le nuove in fondo: così i numeri dei mondi non cambiano
-  const mondoDi = (x) => x.c === "Roma" ? "roma" : CITTA.includes(x.c) ? x.c.toLowerCase() : "fuori";
+  const CITTA = ["Firenze", "Venezia", "Milano", "Bologna", "Siena", "Torino"];   // le città che sono un mondo a sé (l'elenco è anche in strumenti/livelli_sql.py). Le nuove in fondo: così i numeri dei mondi non cambiano
+  // Torino comprende la provincia (nella lista c’è Rivoli).
+  // «Napoli & dintorni» (21 dicembre 2026): tutta la Campania, divisa per località come Fuori porta. Anche con un posto solo una località ha il suo nome
+  const mondoDi = (x) => x.c === "Roma" ? "roma" : CITTA.includes(x.c) ? x.c.toLowerCase() : x.p === "TO" ? "torino" : x.r === "Campania" ? "napoli" : "fuori";
   const perCitta = DATA.reduce((m, x) => (m[x.c] = (m[x.c] || 0) + 1, m), {});
   const perId = new Map();
   DATA.forEach((x, i) => {
     x.i = i; x.m = mondoDi(x);
-    x.l = x.m === "roma" ? (x.q || "Periferia") : x.m === "fuori" ? (perCitta[x.c] >= 3 && x.c !== "Altre località" ? x.c : `Altro in ${x.r}`) : "";
+    x.l = x.m === "roma" ? (x.q || "Periferia") : x.m === "fuori" || x.m === "napoli" ? (perCitta[x.c] >= (x.m === "napoli" ? 1 : 3) && x.c !== "Altre località" ? x.c : `Altro in ${x.r}`) : "";
     x.h = norm([x.n, x.a, x.nt, x.dr, x.c, x.q, PW[x.t] && PW[x.t][0]].join(" "));
     perId.set(x.id, x);
   });
-  const MONDI = [{ id: "roma", nome: "Roma" }, { id: "fuori", nome: "Fuori porta" }, ...CITTA.map((c) => ({ id: c.toLowerCase(), nome: c }))]   // Fuori porta subito dopo Roma
+  const MONDI = [{ id: "roma", nome: "Roma" }, { id: "fuori", nome: "Fuori porta" }, ...CITTA.map((c) => ({ id: c.toLowerCase(), nome: c })), { id: "napoli", nome: "Napoli & dintorni" }]   // Fuori porta subito dopo Roma
     .map((m, k) => ({ ...m, w: k + 1, n: DATA.filter((x) => x.m === m.id).length })).filter((m) => m.n);
 
   const LIVELLI = {};
@@ -197,17 +199,21 @@
     let k = 0;
     aree.forEach((a) => a.livelli.forEach((z) => { z.cod = `1-${String(++k).padStart(2, "0")}`; z.conta = DATA.filter((x) => x.l === z.n).length; }));
     LIVELLI.roma = aree;
-    const reg = {};
-    DATA.filter((x) => x.m === "fuori").forEach((x) => { reg[x.r] = reg[x.r] || {}; reg[x.r][x.l] = (reg[x.r][x.l] || 0) + 1; });
-    const w = MONDI.find((m) => m.id === "fuori");
     const somma = (o) => Object.values(o).reduce((s, v) => s + v, 0);
-    let j = 0;
-    const PRIMO = "Tivoli";   // sempre il primo livello di Fuori porta, anche se un'altra località avesse più posti
-    LIVELLI.fuori = Object.entries(reg).sort((a, b) => (PRIMO in b[1]) - (PRIMO in a[1]) || somma(b[1]) - somma(a[1])).map(([r, cs]) => ({
-      nome: r,
-      livelli: Object.entries(cs).sort((a, b) => (b[0] === PRIMO) - (a[0] === PRIMO) || a[0].startsWith("Altro") - b[0].startsWith("Altro") || b[1] - a[1] || a[0].localeCompare(b[0], "it"))
-        .map(([c, n]) => ({ n: c, conta: n, cod: `${w ? w.w : 6}-${String(++j).padStart(2, "0")}` })),
-    }));
+    // I mondi divisi per località, regione per regione. «primo» è sempre la prima località, anche se un'altra avesse più posti
+    const perLocalita = (id, primo) => {
+      const reg = {};
+      DATA.filter((x) => x.m === id).forEach((x) => { reg[x.r] = reg[x.r] || {}; reg[x.r][x.l] = (reg[x.r][x.l] || 0) + 1; });
+      const w = MONDI.find((m) => m.id === id);
+      let j = 0;
+      return Object.entries(reg).sort((a, b) => (primo in b[1]) - (primo in a[1]) || somma(b[1]) - somma(a[1])).map(([r, cs]) => ({
+        nome: r,
+        livelli: Object.entries(cs).sort((a, b) => (b[0] === primo) - (a[0] === primo) || a[0].startsWith("Altro") - b[0].startsWith("Altro") || b[1] - a[1] || a[0].localeCompare(b[0], "it"))
+          .map(([c, n]) => ({ n: c, conta: n, cod: `${w ? w.w : 6}-${String(++j).padStart(2, "0")}` })),
+      }));
+    };
+    LIVELLI.fuori = perLocalita("fuori", "Tivoli");
+    LIVELLI.napoli = perLocalita("napoli", "Napoli");
   }
   const tuttiLivelli = (m) => (LIVELLI[m] || []).flatMap((a) => a.livelli);
   // Come si chiama una zona per chi usa il sito: a Roma «quartiere» (con il numero che ha sulla mappa), fuori porta
@@ -372,7 +378,7 @@
   }
 
   // ---------- Disegno: mondi, livelli, power-up ----------
-  const nomeTutto = (mondo) => mondo === "roma" ? "Tutta Roma" : mondo === "fuori" ? "Tutto fuori porta" : "Tutta " + MONDI.find((m) => m.id === mondo).nome;
+  const nomeTutto = (mondo) => mondo === "roma" ? "Tutta Roma" : mondo === "fuori" ? "Tutto fuori porta" : mondo === "napoli" ? "Tutta Napoli e dintorni" : "Tutta " + MONDI.find((m) => m.id === mondo).nome;
   // Quanti posti ha ogni livello del mondo scelto con il power-up e la ricerca di adesso. Il power-up si sceglie
   // prima del livello: così chi ha scelto «Pizza» vede in quali quartieri ce n'è, e non finisce in un livello vuoto.
   let perLivello = {}, nelMondo = 0;
@@ -395,9 +401,9 @@
         ${stato.posLv === z.n ? `<span class="qui">SEI QUI</span>` : ""}
         <span class="cod">${etichetta(z, stato.mondo)}</span><span class="nm">${esc(z.n)}</span><span class="ct">× ${quanti(z)}</span></button>`).join("")
     }</div></div>`).join("");
-    $("#t-livelli").textContent = stato.mondo === "roma" ? "SCEGLI IL QUARTIERE" : stato.mondo === "fuori" ? "SCEGLI LA LOCALITÀ" : "SCEGLI LA ZONA";
+    $("#t-livelli").textContent = stato.mondo === "roma" ? "SCEGLI IL QUARTIERE" : haLivelli ? "SCEGLI LA LOCALITÀ" : "SCEGLI LA ZONA";
     $("#sott-livelli").textContent = stato.mondo === "roma" ? "Roma, quartiere per quartiere."
-      : stato.mondo === "fuori" ? "Gite, mare e borghi fuori Roma." : "Qui la zona è una sola: tutta la città.";
+      : stato.mondo === "fuori" ? "Gite, mare e borghi fuori Roma." : stato.mondo === "napoli" ? "La città, la costiera e il resto della Campania." : "Qui la zona è una sola: tutta la città.";
   }
   // ---------- Mappa del mondo (Roma): disegnata qui, senza servizi esterni ----------
   // Sotto le caselle, le strade principali di Roma: un file leggero (mappa/quartieri.js) che si carica dopo il resto della pagina.
@@ -529,7 +535,7 @@
       MONDI.map((m) => `<button type="button" class="fil-tasto" data-fil-mondo="${m.id}" aria-pressed="${!stato.vicino && stato.mondo === m.id}">${esc(m.nome)} <span class="ct">${m.n}</span></button>`).join("");
     const ha = aree.length > 0, apri = $("#fil-livello-apri");
     apri.hidden = !ha; apri.setAttribute("aria-expanded", ha && livelliAperti);
-    $("#fil-livello-et").textContent = stato.mondo === "roma" ? "Quartiere" : stato.mondo === "fuori" ? "Località" : "Zona";
+    $("#fil-livello-et").textContent = stato.mondo === "roma" ? "Quartiere" : ha ? "Località" : "Zona";
     $("#fil-livello-nome").textContent = stato.vicino ? "scegline uno" : stato.livello || nomeTutto(stato.mondo);
     const tasto = (n, quanti, cl = "") => `<button type="button" class="fil-tasto${cl}" data-fil-livello="${esc(n)}" aria-pressed="${!stato.vicino && stato.livello === n}"${!quanti && stato.livello !== n ? " disabled" : ""}>${esc(n || nomeTutto(stato.mondo))} <span class="ct">${quanti}</span></button>`;
     $("#fil-livello").hidden = !ha || !livelliAperti;
@@ -1452,7 +1458,7 @@
     conta("filtri");
     $("#q-f").value = $("#q").value; qPrimaDeiFiltri = stato.q; vogliaPrimaDeiFiltri = stato.voglia; zonaPrimaDeiFiltri = zonaOra();
     const zona = zonaNeiFiltri();
-    $("#fil-zona").hidden = !zona; $("#fil-t").textContent = zona ? "DOVE E CHE COSA?" : "CHE VOGLIA HAI?";
+    $("#fil-zona").hidden = !zona; $("#fil-t").textContent = zona ? "FILTRI" : "CHE VOGLIA HAI?";
     d.showModal();
   }
   // Quello che è scritto nel campo della finestra vale subito, senza aspettare la pausa della battitura
@@ -1599,7 +1605,7 @@
       <div class="get-scelte">
         <button type="button" class="px primo" data-get="vicino"><b>▶ Vicino a me</b><small>Ti chiedo la posizione: pesco solo tra i posti a pochi minuti a piedi</small></button>
         ${haLivelli ? `<button type="button" class="px" data-get="livello"><b>${stato.mondo === "roma" ? "Scelgo il quartiere" : "Scelgo la località"}</b><small>Poi rimetti il gettone: pesco solo lì</small></button>` : ""}
-        <button type="button" class="px" data-get="ovunque"><b>Ovunque ${m.id === "fuori" ? "fuori porta" : "a " + esc(m.nome)}</b><small>Può uscire un posto lontano da te</small></button>
+        <button type="button" class="px" data-get="ovunque"><b>Ovunque ${m.id === "fuori" ? "fuori porta" : m.id === "napoli" ? "a Napoli e dintorni" : "a " + esc(m.nome)}</b><small>Può uscire un posto lontano da te</small></button>
       </div>
       <small>La posizione la uso solo se scegli «Vicino a me», e resta sul tuo ${apparecchio()}.</small>`;
   }

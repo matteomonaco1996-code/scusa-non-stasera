@@ -48,7 +48,10 @@ visita (`gettoniOspiti: 3`, dal 9 dicembre 2026), poi chiede di entrare.
   Nel gettone, toccando “Vicino a me”, prima che il telefono chieda il permesso compare un avviso
   (“Posso usare la tua posizione?”): a che cosa serve, che cosa sta per succedere, dove finisce il dato, con
   “Sì, usa la posizione” e “No, scelgo io dove”. Non compare se il permesso è già dato o già rifiutato.
-- **SCEGLI IL MONDO**: Roma, Fuori porta, Firenze, Venezia, Milano, Bologna, Siena (dal 20 novembre 2026).
+- **SCEGLI IL MONDO**: Roma, Fuori porta, Firenze, Venezia, Milano, Bologna, Siena (dal 20 novembre 2026),
+  Torino con la sua provincia (dal 21 dicembre 2026, da una seconda lista di Google Maps: `LISTE` in
+  `strumenti/aggiorna_lista.py`; i musei salvati lì sono in `esclusi.json`),
+  Napoli & dintorni (dal 21 dicembre 2026: tutta la Campania, divisa per località anche quando il posto è uno solo).
   Una città diventa un mondo aggiungendola all'elenco `CITTA` in `js/app.js` **e** in `strumenti/livelli_sql.py`
   (in fondo, così i numeri degli altri mondi non cambiano); poi `python3 strumenti/livelli_sql.py` e il file
   `supabase/livelli.sql` va eseguito sul database, altrimenti «Tutta <città>» finisce tra gli «Altri» nel

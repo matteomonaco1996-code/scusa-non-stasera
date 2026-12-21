@@ -48,7 +48,7 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   let { ctx, p, err } = await apri(BASE + '?mappa=prova&gesti=prova&zona=prova');
   await p.click('#m-livelli'); await p.waitForTimeout(1500);
   let s = await stato(p);
-  dico('la finestra si apre («' + s.titolo + '») con i tasti delle città (acceso: ' + s.mondo + ') e i quartieri già aperti (' + s.voci + ' tasti, tutti alti almeno 44px)', s.finestra && s.zona && /DOVE/.test(s.titolo) && /Roma/.test(s.mondo) && s.campoLivello && s.aperti && s.voci > 5 && s.piccoli === 0, s);
+  dico('la finestra si apre («' + s.titolo + '») con i tasti delle città (acceso: ' + s.mondo + ') e i quartieri già aperti (' + s.voci + ' tasti, tutti alti almeno 44px)', s.finestra && s.zona && s.titolo === 'FILTRI' && /Roma/.test(s.mondo) && s.campoLivello && s.aperti && s.voci > 5 && s.piccoli === 0, s);
   dico('le sezioni della pagina non ci sono più, dietro c’è la mappa con la barra in cima (a ' + s.barra + 'px)', !s.sezMondi && !s.sezLivelli && s.vista === 'mappa' && s.barra <= 8 && s.mappaAlta > 400, s);
   dico('il pulsante in fondo conta i posti (' + s.bottone + ') come la barra (' + s.conteggio + ')', s.bottone > 0 && s.bottone === s.conteggio, s);
   await p.screenshot({ path: out + '/zona-1-finestra.png' });
@@ -110,7 +110,7 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   s = await stato(p);
   dico('è acceso il tasto «' + s.mondo + '»; i quartieri restano a portata di mano («' + s.livello + '»)', /Vicino a me/.test(s.mondo) && s.campoLivello && /scegline uno/.test(s.livello) && s.finestra, s);
   const fila = await p.evaluate(() => { const f = document.querySelector('#fil-mondo'), r = f.getBoundingClientRect(); return { scorre: f.scrollWidth > f.clientWidth + 1, tutti: [...f.children].every((b) => { const q = b.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }), n: f.children.length }; });
-  dico('le ' + fila.n + ' scelte di «DOVE» sono tutte in vista, senza scorrere di lato', fila.tutti && !fila.scorre && fila.n >= 5, fila);
+  dico('le ' + fila.n + ' scelte di «ZONA» sono tutte in vista, senza scorrere di lato', fila.tutti && !fila.scorre && fila.n >= 5, fila);
   await p.screenshot({ path: out + '/zona-5-vicino.png' });
   await p.click('#fil-livello-apri'); await p.waitForTimeout(300); await p.click('#fil-livello [data-fil-livello="Trastevere"]'); await p.waitForTimeout(1200);
   s = await stato(p);
