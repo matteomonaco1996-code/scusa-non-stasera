@@ -1,5 +1,5 @@
 {
-  "_istruzioni": "Chiave = nome esatto del locale come appare su Google Maps. Campi: t (tipo: pizza, trattoria, ristorante, pesce, carne, mondo, vino, bar, dolce, street, bottega, altro), q (quartiere di Roma, come in strumenti/quartieri.py), c (città), nt (nota), a (indirizzo, se il posto si è spostato e la lista ha ancora quello vecchio), la e lo (coordinate, se quelle della lista sono sbagliate). Dopo una modifica rilancia strumenti/aggiorna_lista.py.",
+  "_istruzioni": "Chiave = nome esatto del locale come appare su Google Maps. Campi: t (tipo: pizza, trattoria, ristorante, pesce, carne, mondo, vino, bar, dolce, street, bottega, altro), q (quartiere di Roma, come in strumenti/quartieri.py), c (città), nt (nota), a (indirizzo, se il posto si è spostato e la lista ha ancora quello vecchio), la e lo (coordinate, se quelle della lista sono sbagliate), sostituisci (se nella lista è salvato un omonimo: al_posto_di è l’id sbagliato, id, n, a, la e lo sono quelli giusti). Dopo una modifica rilancia strumenti/aggiorna_lista.py.",
   "Il Goccetto": {
     "t": "vino"
   },
@@ -134,5 +134,15 @@
   "Enzo's Bar": {
     "t": "dolce",
     "nt": "Bar storico con proprietari super: due cose che di rado stanno nello stesso posto. Le pizzette le fanno loro: prendine una in più."
+  },
+  "Attanasio": {
+    "sostituisci": {
+      "al_posto_di": "15087384029625563658",
+      "id": "7880347507026082336",
+      "n": "Sfogliatelle Attanasio",
+      "a": "Vico Ferrovia, 1, 80142 Napoli NA",
+      "la": 40.853212,
+      "lo": 14.268976
+    }
   }
 }

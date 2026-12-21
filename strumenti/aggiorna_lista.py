@@ -246,6 +246,15 @@ def main():
             "d": it[9][0] if g(it, 9) else None,
         })
 
+    # Nella lista è stato salvato il posto sbagliato (un omonimo): correzioni.json dice qual è quello giusto.
+    # Si fa prima di togliere i doppioni, così se poi viene salvato anche quello giusto compare una volta sola.
+    for x in locali:
+        giusto = (correzioni.get(x["n"]) or {}).get("sostituisci")
+        if giusto and x["id"] == giusto["al_posto_di"]:
+            x.update({k: giusto[k] for k in ("id", "n", "a", "la", "lo")})
+            x["cap"], x["c"], x["p"] = analizza_indirizzo(x["a"])
+            x["t"] = tipo_da_nome(x["n"], x["nt"])
+
     # Indirizzi incompleti: eredita città/provincia/CAP dal locale più vicino.
     noti = [x for x in locali if x["c"] and x["p"]]
     for x in locali:

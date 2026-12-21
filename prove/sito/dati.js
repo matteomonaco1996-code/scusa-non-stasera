@@ -52,10 +52,11 @@ if (fuoriPosto.length) avviso('descrizioni che nominano un’altra città', fuor
 console.log('I file che correggono la lista');
 const nomi = new Set(L.map((x) => x.n)), chiusi = J('chiusi.json'), corr = J('correzioni.json'), tipi = J('tipi.json'), breve = J('in_breve.json'), tentate = J('descrizioni_tentate.json');
 const chiave = (k) => k.startsWith('_') || ids.has(k) || nomi.has(k);
-const morteCorr = Object.keys(corr).filter((k) => !chiave(k));
+const morteCorr = Object.keys(corr).filter((k) => !chiave(k) && !(corr[k].sostituisci && ids.has(corr[k].sostituisci.id)));
 if (morteCorr.length) avviso(morteCorr.length + ' correzioni che non trovano più il loro posto (nome cambiato o posto tolto dalla lista)', morteCorr);
-const cattive = Object.entries(corr).filter(([k, v]) => !k.startsWith('_') && (Object.keys(v).some((c) => !['t', 'q', 'c', 'nt', 'la', 'lo', 'r', 'a', 'mu', 'ml'].includes(c)) || (v.t && !TIPI.includes(v.t)) || (v.q && !quart.has(v.q))
+const cattive = Object.entries(corr).filter(([k, v]) => !k.startsWith('_') && (Object.keys(v).some((c) => !['t', 'q', 'c', 'nt', 'la', 'lo', 'r', 'a', 'mu', 'ml', 'sostituisci'].includes(c)) || (v.t && !TIPI.includes(v.t)) || (v.q && !quart.has(v.q))
   || ('mu' in v && !(typeof v.mu === 'string' && v.mu.trim().length >= 3 && v.mu.length <= 80))   // la canzone: «Titolo · Artista»
+  || ('sostituisci' in v && !(/^\d{5,20}$/.test(v.sostituisci.id) && ids.has(v.sostituisci.id) && !ids.has(v.sostituisci.al_posto_di) && v.sostituisci.n && v.sostituisci.a && v.sostituisci.la && v.sostituisci.lo))   // omonimo salvato per sbaglio: c’è quello giusto e non l’altro
   || ('ml' in v && !(v.mu && /^https:\/\/(open\.spotify\.com|music\.apple\.com|music\.youtube\.com|www\.youtube\.com|youtu\.be)\/[^\s"'<>]+$/.test(v.ml)))));
 dico('le correzioni usano solo campi e valori che il sito conosce', cattive.length === 0, cattive);
 const orfTipi = Object.keys(tipi).filter((k) => !chiave(k)), tipiNo = Object.entries(tipi).filter(([k, v]) => !k.startsWith('_') && !TIPI.includes(v));
