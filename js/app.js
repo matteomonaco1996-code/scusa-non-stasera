@@ -158,7 +158,7 @@
   const ZONA_FILTRI = CFG.zonaFiltri === "prova" ? /[?&]zona=prova(&|$)/.test(location.search) : CFG.zonaFiltri === true;
   const GESTI = CFG.mappaGesti === "prova" ? /[?&]gesti=prova(&|$)/.test(location.search) : CFG.mappaGesti === true;
   function accedi() { if (SNS.accedi) SNS.accedi(); else toast("L’accesso non si è caricato: ricarica la pagina."); }
-  if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo telefono: la inviamo solo quando fai un check-in, e non la salviamo.";
+  if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo dispositivo: la inviamo solo quando fai un check-in, e non la salviamo.";
   // Da dove arriva la visita: solo una categoria tra poche, mai l'indirizzo della pagina di provenienza.
   // Con ?da=instagram (o qr, volantino, amici…) in fondo al link che condividi la decidi tu.
   function provenienza() {
@@ -1018,6 +1018,11 @@
         `<div class="popup-acts"><a href="${linkVai(x)}" ${EXT}>▶ Portami lì</a><a href="${linkMaps(x)}" ${EXT}>Orari su Maps</a><a href="#p${x.i}" data-scheda="${x.i}">Scheda</a></div>` + moneta();
     }
     const nascosta = () => el.offsetParent === null || !el.clientWidth;
+    // I posti non devono finire sotto i pulsanti (a destra) né, da ospite, sotto la riga che invita a entrare (in basso)
+    function margini() {
+      const g = $("#gancio-mappa"), sotto = g && !g.hidden ? g.offsetHeight + 56 : 48;
+      return { top: 44, left: 40, right: Math.min(96, el.clientWidth * .28), bottom: Math.min(sotto, el.clientHeight * .5) };
+    }
     function adattaA(lista) {
       let pts = lista.map((x) => [x.la, x.lo]);
       if (stato.pos && stato.vicino) {
@@ -1027,7 +1032,7 @@
       if (!pts.length) return;
       if (viva) {   // MapLibre conta lo zoom con un livello in meno di Leaflet (tasselli da 512 invece che da 256)
         const lo = pts.map((q) => q[1]), la = pts.map((q) => q[0]);
-        return viva.gl.fitBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: 36, maxZoom: 15, duration: 0 });
+        return viva.gl.fitBounds([[Math.min(...lo), Math.min(...la)], [Math.max(...lo), Math.max(...la)]], { padding: margini(), maxZoom: 15, duration: 0 });
       }
       m.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: 16, animate: false });
     }
@@ -2036,6 +2041,7 @@
   // La moneta sulla mappa (zona dentro FILTRI): pesca subito tra i posti che si stanno guardando, senza chiedere dove
   $("#centra-mappa").addEventListener("click", centraSuDiMe);
   $("#moneta-mappa").addEventListener("click", () => { gt.ovunque = true; gettone(); });
+  $("#hint-tasto").addEventListener("click", () => { gt.ovunque = true; gettone(); });
   $("#mondi").addEventListener("click", (e) => { const b = e.target.closest("[data-mondo]"); if (b) scegliMondo(b.dataset.mondo); });
   $("#ow-svg").addEventListener("keydown", (e) => { const n = e.target.closest("[data-livello]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); scegliLivello(n.dataset.livello); } });
   $("#get-corpo").addEventListener("click", (e) => { const b = e.target.closest("[data-get]"); if (b) azioneGettone(b.dataset.get, b); });

@@ -160,6 +160,11 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
     return { moneta: m.width > 0, sulGancio: tocca(m, g), sullaBussola: tocca(m, c), sopra: document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#moneta-mappa') !== null }; });
   dico('da ospite la moneta c’è e non copre né la riga che invita a entrare né la bussola', mo.moneta && !mo.sulGancio && !mo.sullaBussola && mo.sopra, mo);
   await p.screenshot({ path: out + '/zona-8-ospite.png' });
+  const sotto = async () => p.evaluate(() => [...document.querySelectorAll('.mappa-viva .segno-vivo:not(.segno-io)')].filter((d) => { const r = d.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !e || !e.closest('.segno-vivo'); }).map((d) => d.title));
+  const coperti = await sotto();
+  dico('da ospite nessun posto resta coperto dai pulsanti o dalla riga che invita a entrare', coperti.length === 0, coperti);
+  await p.locator('.seg button:visible').last().click(); await p.waitForTimeout(800); await p.click('#hint-tasto'); await p.waitForTimeout(600);
+  dico('nella LISTA, «tocca GETTONE» si può toccare davvero', await p.evaluate(() => document.querySelector('#dlg-gettone').open));
   dico('nessun errore', err.length === 0, err);
   await ctx.close();
 

@@ -698,7 +698,8 @@ dialog.gettone { width: min(480px, calc(100vw - 24px)); margin-top: max(12px, 7v
 .get-ospite { font-size: 15px; color: var(--dim); }
 .get-ospite b { color: var(--ink); }
 .suggerimento { margin: 0 0 14px; padding: 10px 12px; background: var(--panel-2); color: var(--dim); font-size: 15px; }
-.suggerimento b { font: 400 20px/1 var(--f-title); letter-spacing: .03em; color: var(--ocra); }
+.suggerimento button { all: unset; cursor: pointer; padding: 2px 4px; margin: 0 -2px; font: 400 20px/1.2 var(--f-title); letter-spacing: .03em; color: var(--ocra); text-decoration: underline; text-underline-offset: 3px; }
+.suggerimento button:focus-visible { outline: 3px solid var(--ocra); outline-offset: 2px; }
 .suggerimento[hidden], .main.vuota .suggerimento { display: none; }
 .passi { margin: 0; padding-left: 24px; display: grid; gap: 10px; }
 .passi b { color: var(--ocra); font-weight: 600; }
@@ -863,6 +864,7 @@ body.centro #mappa:not(.riserva) .base-fiume { display: none; }
 #mappa .viva-zoom a:focus-visible { outline: 3px solid var(--oro); outline-offset: -3px; }
 #mappa .maplibregl-ctrl-attrib { background: rgb(34 3 7 / .85); color: var(--dim); font: 12px/18px var(--f-text); padding: 0 6px; }   /* #mappa: vince sul foglio di MapLibre */
 #mappa .maplibregl-ctrl-attrib a { color: var(--dim); }
+@media (max-width: 360px) { #mappa .maplibregl-ctrl-attrib { font-size: 10px; padding: 0 3px; } }   /* sui telefoni stretti non copre il pulsante − */
 #mappa .mappa-viva .maplibregl-popup { z-index: 3; }   /* la scheda aperta sta sopra + e − (che stanno a 2) */
 .fumetto-scheda .maplibregl-popup-content { background: var(--panel); color: var(--ink); border-radius: 0; box-shadow: 0 0 0 4px var(--edge);
   padding: 8px 12px 10px; min-width: 260px; max-height: calc(100dvh - 230px); overflow-y: auto; overscroll-behavior: contain; }

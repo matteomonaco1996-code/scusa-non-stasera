@@ -96,7 +96,8 @@
     "a": "Via Marianna Dionigi, 54, 00193 Roma RM"
   },
   "Il Grottino a Testaccio": {
-    "nt": "Non prenotano, quindi fila: mettiti l’anima in pace. Poi arriva una delle migliori pizze romane e hai già perdonato tutto."
+    "nt": "Non prenotano, quindi fila: mettiti l’anima in pace. Poi arriva una delle migliori pizze romane e hai già perdonato tutto.",
+    "a": "Via Marmorata, 165, 00153 Roma RM"
   },
   "Trattoria La Rosetta - Ristorante di Pesce": {
     "nt": "Pesce in pieno centro, e il conto lo sa: i primi partono da 30 €. Vacci sapendolo, o quando paga un altro."
@@ -144,5 +145,33 @@
       "la": 40.853212,
       "lo": 14.268976
     }
+  },
+  "Ristorante Da Lina": {
+    "a": "Via Nocchieto, 9, 02048 Stimigliano RI",
+    "c": "Stimigliano"
+  },
+  "Ristorante Il Cortile dal 1929": {
+    "a": "Via Alberto Mario, 26, 00152 Roma RM"
+  },
+  "All'Ombra del Gabbiano": {
+    "a": "Via Caneve, 2, 30173 Venezia VE"
+  },
+  "Nuovo Mondo": {
+    "a": "Via Amerigo Vespucci, 9/12/15, 00153 Roma RM"
+  },
+  "La Zagara": {
+    "a": "Via dei Mulini, 10, 84017 Positano SA"
+  },
+  "Coffee Pot Trastevere": {
+    "a": "Via del Politeama, 12, 00153 Roma RM"
+  },
+  "Franchino Garage": {
+    "c": "Manciano"
+  },
+  "RISTORO LA SORGENTE": {
+    "c": "Porto Santo Stefano"
+  },
+  "Pizzeria - Circolo Ippico Tor San Giovanni": {
+    "c": "Roma"
   }
 }
