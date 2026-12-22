@@ -926,6 +926,18 @@ body.zona-filtri .moneta-mappa { display: grid; justify-items: center; align-con
 body.zona-filtri .moneta-mappa .pxi { width: 30px; height: 30px; }
 body.zona-filtri .moneta-mappa:active { transform: translateY(3px); }
 body.zona-filtri .moneta-mappa:focus-visible { outline: 3px solid #FFF8E8; outline-offset: 5px; }
+/* Il mirino: centra la mappa su di te. Sta appena sopra la moneta, a portata di pollice */
+.centra-mappa { display: none; }
+body.zona-filtri .centra-mappa { display: grid; place-items: center; position: absolute; z-index: 2; right: 12px; bottom: 134px; width: 48px; height: 48px; padding: 0; border: 0; cursor: pointer;
+  background: var(--panel); color: var(--ink); box-shadow: 0 0 0 3px var(--edge); }
+body.zona-filtri .centra-mappa .pxi { width: 24px; height: 24px; }
+body.zona-filtri .centra-mappa:active { transform: translateY(3px); }
+body.zona-filtri .centra-mappa:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+body.zona-filtri .centra-mappa[aria-busy="true"] { color: var(--oro); }
+body.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .centra-mappa { bottom: auto; top: 172px; }
+body.zona-filtri .map-col:has(#mappa.con-scheda) .centra-mappa, body.zona-filtri .main[data-view="lista"] .centra-mappa { display: none; }
+@media (min-width: 961px) { body.zona-filtri .main[data-view="lista"] .centra-mappa { display: grid; } }
+@media (prefers-reduced-motion: no-preference) { body.zona-filtri .centra-mappa[aria-busy="true"] .pxi { animation: saltella .7s steps(2) infinite; } }
 /* da ospite in basso c'è la riga che invita a entrare: la moneta sale sotto la bussola */
 body.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .moneta-mappa { bottom: auto; top: 76px; }
 body.zona-filtri .map-col:has(#mappa.con-scheda) .moneta-mappa, body.zona-filtri .main[data-view="lista"] .moneta-mappa { display: none; }

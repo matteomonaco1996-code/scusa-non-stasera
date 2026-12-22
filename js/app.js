@@ -791,7 +791,7 @@
   // ---------- Mappa: i punti sempre, lo sfondo solo su richiesta ----------
   const mappa = (() => {
     const el = $("#mappa");
-    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, modoCentro() {} }; }
+    if (!window.L) { el.innerHTML = `<div class="map-gate"><b>Mappa non disponibile</b>La lista funziona lo stesso.</div>`; return { aggiorna() {}, vai() {}, posizione() {}, centra() {}, mostra() {}, ridisegna() {}, anticipa() {}, chiudi() {}, modoCentro() {} }; }
     const nascostaSubito = () => el.offsetParent === null || !el.clientWidth;
     const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([41.9, 12.49], 12);
     L.control.zoom({ position: "bottomleft" }).addTo(m);   // in basso: in alto si aprono i fumetti dei posti
@@ -1114,6 +1114,15 @@
       }
       if (p) io = L.marker([p.la, p.lo], { icon: I.io, keyboard: false, zIndexOffset: 1000 }).bindTooltip("Tu").addTo(m);
     }
+    // Il mirino: la mappa va su di te. Da vicino ci scivola, da un'altra città ci salta (sennò si attraversa mezza Italia)
+    function centra(p) {
+      caricaBase(); daAdattare = false;
+      if (viva) {
+        const gl = viva.gl, c = gl.getCenter(), zoom = Math.max(gl.getZoom(), 14.5), lontano = km(p, { la: c.lat, lo: c.lng }) > 15;
+        return gl.easeTo({ center: [p.lo, p.la], zoom, duration: lontano || ridotto() ? 0 : 500 });
+      }
+      m.setView([p.la, p.lo], Math.max(m.getZoom(), 15), { animate: false });
+    }
     // ---- I segni e le schede della mappa viva ----
     function segnoViva(cls, testo, titolo) {
       const d = document.createElement("div");
@@ -1208,7 +1217,7 @@
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";
       document.head.appendChild(l);
     }
-    return { aggiorna, vai, posizione, mostra, anticipa, modoCentro, chiudi: () => { if (viva && viva.pop) viva.pop.remove(); m.closePopup(); }, ridisegna: () => aggiorna(ultima, false) };
+    return { aggiorna, vai, posizione, centra, mostra, anticipa, modoCentro, chiudi: () => { if (viva && viva.pop) viva.pop.remove(); m.closePopup(); }, ridisegna: () => aggiorna(ultima, false) };
   })();
 
   // ---------- Avvisi ----------
@@ -1228,7 +1237,8 @@
   // Il GPS vero, che può metterci parecchi secondi, si usa solo se la via rapida non risponde o è troppo vaga.
   let fermaPosizione = null;
   const annullaPosizione = () => { if (fermaPosizione) fermaPosizione(); };
-  function trovami() {
+  // «soloPunto» (il mirino sulla mappa): aggiorna dove sei e le distanze, ma non cambia la zona e i filtri scelti.
+  function trovami({ soloPunto = false } = {}) {
     return new Promise((risolvi) => {
       if (!navigator.geolocation) return risolvi("assente");
       // Il browser può anche non rispondere affatto (richiesta chiusa senza scegliere, posizione spenta a metà): i tempi
@@ -1243,18 +1253,17 @@
       // visto la richiesta e ha detto no, «persa» se il telefono non l'ha trovata.
       const t0 = Date.now(); let permessoPrima = "";
       permessoPosizione().then((s) => { if (!permessoPrima) permessoPrima = s; });
-      const SVELTA = { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 };
-      const PRECISA = { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 };
+      const SVELTA = { enableHighAccuracy: false, timeout: 5000, maximumAge: soloPunto ? 10000 : 300000 };
+      const PRECISA = { enableHighAccuracy: true, timeout: 12000, maximumAge: soloPunto ? 10000 : 120000 };
       const usa = (p) => {
         if (chiuso) return;   // arrivata dopo il limite: si è già detto che non arriva, non si cambia la pagina sotto le dita
         stato.pos = { la: p.coords.latitude, lo: p.coords.longitude };
         DATA.forEach((x) => { x.km = km(stato.pos, x); });
         const vicino = DATA.reduce((a, b) => (a.km < b.km ? a : b));
-        stato.mondo = vicino.km < 40 ? vicino.m : stato.mondo;
         stato.posLv = vicino.km < 3 ? vicino.l : "";
-        stato.livello = ""; stato.vicino = true;
+        if (!soloPunto) { stato.mondo = vicino.km < 40 ? vicino.m : stato.mondo; stato.livello = ""; stato.vicino = true; }
         mappa.posizione(stato.pos);
-        aggiorna();
+        aggiorna({ adatta: !soloPunto });
         if (SNS.posizioneNota) SNS.posizioneNota();   // conto.js: se sei davanti a un posto, propone il check-in
         conta("posizione_si", ...(IN_APP ? ["app_posizione_si"] : []));
         mappa.anticipa();
@@ -1268,7 +1277,7 @@
       };
       const precisa = () => navigator.geolocation.getCurrentPosition(usa, no, PRECISA);
       navigator.geolocation.getCurrentPosition(
-        (p) => (p.coords.accuracy > 400 ? precisa() : usa(p)),          // più vaga di 400 metri: meglio aspettare il GPS
+        (p) => (p.coords.accuracy > (soloPunto ? 100 : 400) ? precisa() : usa(p)),          // troppo vaga: meglio aspettare il GPS
         (e) => (e && e.code === 1 ? no(e) : precisa()),                 // rifiutata: inutile riprovare; altrimenti GPS
         SVELTA);
     });
@@ -1310,7 +1319,7 @@
     const cosa = apparecchio();
     const ancora = fase === "bloccata" && d.dataset.fase === "bloccata" && d.open;   // «Riprova» ha dato lo stesso esito: lo si dice, sennò sembra che il tasto non faccia niente
     if (fase !== "cerco") d.dataset.fase = fase;
-    if (!d.open) d.addEventListener("close", () => { d.dataset.fase = ""; }, { once: true });
+    if (!d.open) d.addEventListener("close", () => { d.dataset.fase = ""; dalMirino = false; }, { once: true });
     // Rifiutata per sbaglio: spesso basta ricaricare la pagina perché il telefono lo richieda. Dopo una ricarica già fatta non si ripropone.
     const ricarica = fase === "bloccata" && !ricaricata ? `<button class="btn" type="button" data-pos="ricarica">Ricarica e richiedimelo</button>` : "";
     const scelte = (si, no) => `<div class="get-acts in-colonna">${ricarica}${si ? `<button class="btn${ricarica ? " alt" : ""}" type="button" data-pos="attiva">${si}</button>` : ""}<button class="btn alt" type="button" data-pos="no">${no}</button></div>`;
@@ -1331,16 +1340,35 @@
   // Dopo «Ricarica e richiedimelo» la pagina riparte e chiede subito la posizione, una volta sola
   let ricaricata = false;
   try { ricaricata = sessionStorage.getItem("sns-pos-riprova") === "1"; sessionStorage.removeItem("sns-pos-riprova"); } catch (e) {}
+  // Il mirino sulla mappa: la porta dove sei, senza toccare zona e filtri
+  let dalMirino = false;   // la finestra della posizione è stata aperta dal mirino: «Riprova» torna a centrare, non cambia zona
+  async function centraSuDiMe() {
+    if (cerco) return;
+    cerco = true;
+    const b = $("#centra-mappa"); b.setAttribute("aria-busy", "true");
+    const err = await trovami({ soloPunto: true });
+    cerco = false; b.removeAttribute("aria-busy");
+    if (err === "annullata") return;
+    if (err) { finestraPosizione(err); dalMirino = true; return; }
+    centrata();
+  }
+  function centrata() {
+    mappa.centra(stato.pos);
+    const d = Math.min(...perMappa().map((x) => x.km));   // niente da vedere lì attorno (altra città, o un filtro): lo si dice, sennò la mappa sembra vuota
+    if (d > 3) toast(d === Infinity ? "Sei qui. Con questi filtri non c’è nessun posto." : `Sei qui. Tra i posti scelti, il più vicino è a ${d < 10 ? fmtKm.format(d) : Math.round(d)} km. Per quelli intorno a te: FILTRI, «Vicino a me».`);
+  }
   async function azionePosizione(cosa) {
     const d = $("#dlg-posizione");
     if (cosa === "ricarica") { try { sessionStorage.setItem("sns-pos-riprova", "1"); } catch (e) {} return location.reload(); }
     if (cosa === "no") { d.close(); if (!$("#dlg-gettone").open) versoZona(); return; }
+    const mirino = dalMirino;
     finestraPosizione("cerco");
-    const err = await trovami();
+    const err = await trovami({ soloPunto: mirino });
     if (!d.open) return;
     if (err === "annullata") return d.close();
     if (err) return finestraPosizione(err);
     d.close();
+    if (mirino) return centrata();
     if ($("#dlg-gettone").open) gettone(); else { versoPosti(); percorso.avanza(); }
   }
   // «Anzi sì! Portami fuori.»: la domanda «Da dove partiamo?» si fa in un posto solo, i due tasti sotto il dialogo.
@@ -2006,6 +2034,7 @@
   $("#m-gettone").addEventListener("click", gettone);
   $("#gettone").addEventListener("click", gettone);
   // La moneta sulla mappa (zona dentro FILTRI): pesca subito tra i posti che si stanno guardando, senza chiedere dove
+  $("#centra-mappa").addEventListener("click", centraSuDiMe);
   $("#moneta-mappa").addEventListener("click", () => { gt.ovunque = true; gettone(); });
   $("#mondi").addEventListener("click", (e) => { const b = e.target.closest("[data-mondo]"); if (b) scegliMondo(b.dataset.mondo); });
   $("#ow-svg").addEventListener("keydown", (e) => { const n = e.target.closest("[data-livello]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); scegliLivello(n.dataset.livello); } });
