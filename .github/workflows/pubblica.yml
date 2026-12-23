@@ -75,9 +75,11 @@ jobs:
 
       - name: Prepara il sito
         run: |
+          # Le pagine per zona si scrivono ogni volta dalla lista: così un posto chiuso o corretto lo è anche lì
+          python3 strumenti/pagine_zona.py
           mkdir _site
           # Si pubblica solo quello che è elencato qui: una pagina nuova va aggiunta anche a questa riga
-          cp -r index.html 404.html privacy.html termini.html statistiche.html classifica.html robots.txt sitemap.xml manifest.webmanifest config.js locali.js css js img vendor fonts mappa .well-known _site/
+          cp -r index.html 404.html privacy.html termini.html statistiche.html classifica.html robots.txt sitemap.xml manifest.webmanifest config.js locali.js css js img vendor fonts mappa roma .well-known _site/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -4,6 +4,7 @@ const { chromium, devices } = require('playwright'); const fs = require('fs'), p
 const out = process.argv[2], BASE = 'http://localhost:8765/', R = path.resolve(__dirname, '..', '..') + '/';
 let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
 global.window = {}; require(R + 'locali.js'); const L = new Map(window.RISTOMAT.map((x) => [x.id, x]));
+require('child_process').execFileSync('python3', [R + 'strumenti/pagine_zona.py']);   // le pagine si scrivono dalla lista di adesso
 (async () => {
   const b = await chromium.launch(), err = [];
   const apri = async (opz, termini) => {
@@ -13,6 +14,8 @@ global.window = {}; require(R + 'locali.js'); const L = new Map(window.RISTOMAT.
   };
   for (const [perc, z] of Object.entries(JSON.parse(fs.readFileSync(R + 'pagine_zona.json', 'utf8'))).filter(([k]) => !k.startsWith('_'))) {
     console.log(perc);
+    dico('è nella sitemap e in fondo alla pagina principale', fs.readFileSync(R + 'sitemap.xml', 'utf8').includes('https://ristomat.click/' + perc + '<') && fs.readFileSync(R + 'index.html', 'utf8').includes('href="/' + perc + '"'));
+    dico('sul sito viene pubblicata la sua cartella', new RegExp('cp -r .* ' + perc.split('/')[0] + ' ').test(fs.readFileSync(R + '.github/workflows/pubblica.yml', 'utf8')));
     const attesi = z.gruppi.flatMap((g) => g.posti).filter((i) => L.has(i)).map((i) => L.get(i));
     for (const [nome, opz] of [['telefono', devices['iPhone 13']], ['stretto', { viewport: { width: 320, height: 640 } }], ['computer', { viewport: { width: 1280, height: 900 } }]]) {
       const p = await apri(opz); await p.goto(BASE + perc + '.html'); await p.evaluate(() => document.fonts.ready);

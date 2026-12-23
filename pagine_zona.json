@@ -3,8 +3,8 @@
   "roma/trastevere": {
     "quartiere": "Trastevere",
     "titolo": "Dove mangiare e bere a Trastevere",
-    "descrizione": "Dieci posti a Trastevere per mangiare e bere: trattorie romane, pizza, supplì, birre e vini naturali. Indirizzo e due righe per ognuno. Gratis, senza account.",
-    "intro": "Dieci posti dalla lista di Matteo: cucina romana, pizza, da bere e un paio di deviazioni. Non è una classifica: scegli in base alla voglia.",
+    "descrizione": "Posti a Trastevere per mangiare e bere: trattorie romane, pizza, supplì, birre e vini naturali. Indirizzo e due righe per ognuno. Gratis, senza account.",
+    "intro": "Una scelta dalla lista di Matteo: cucina romana, pizza, da bere e un paio di deviazioni. Non è una classifica: scegli in base alla voglia.",
     "gruppi": [
       { "nome": "Cucina romana", "posti": ["13079102255380409080", "12382220976386419058", "9261395161531549736"] },
       { "nome": "Pizza e supplì", "posti": ["12224946032729687651", "3345527995293979388"] },

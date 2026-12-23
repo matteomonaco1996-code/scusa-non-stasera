@@ -204,6 +204,14 @@ con l'etichetta `avviso-sito`, assegnata al proprietario del repository, e la ch
 può far partire i controlli in ritardo e li spegne dopo 60 giorni senza modifiche al repository; se è giù GitHub
 stesso, sono giù insieme sito e controllo. Il repository è pubblico, quindi lo sono anche le segnalazioni.
 
+### Pagine per zona
+
+`pagine_zona.json` dice quali posti mostrare a tutti, senza account, in pagine come https://ristomat.click/roma/trastevere;
+`strumenti/pagine_zona.py` le scrive con i testi della lista. Non sono nel repository: si rifanno a ogni pubblicazione, e
+un posto uscito dalla lista sparisce anche da lì. Una pagina nuova va aggiunta anche a `sitemap.xml` e in fondo a
+`index.html` (lo controlla la prova `pagine`); una cartella nuova, a `pubblica.yml`. Il link `?quartiere=Trastevere` apre il gioco
+su quel quartiere.
+
 ### Descrizioni IN BREVE e posti chiusi
 
 `in_breve.json` contiene le descrizioni brevi (chiave: nome del locale oppure il suo id). Quelle con l'id vengono da
