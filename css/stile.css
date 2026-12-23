@@ -1130,3 +1130,4 @@ body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-sc
    Se uno script non arrivasse mai, dopo 6 secondi compare tutto lo stesso. */
 .apre .hud, .apre .scena, .apre .partenza, .apre nav.menu, .apre .bar, .apre .main { animation: attesa 6s step-end; }
 @keyframes attesa { from { visibility: hidden; } to { visibility: visible; } }
+@media (max-width: 340px) { body.diretta.apertura .motto { font-size: 13.5px; letter-spacing: -.015em; } }
