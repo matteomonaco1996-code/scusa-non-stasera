@@ -195,7 +195,7 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
   const u6 = a.tutti[0]; if (u6) await tocca(p, u6);
   f = await scheda(p);
   const g6b = await p.evaluate(() => document.querySelector('#gancio-mappa').offsetParent !== null);
-  dico('config.js vera, ospite: mappa viva con i 3 posti dell’elenco, la riga «' + g6.testo + '», e toccando un posto la scheda (la riga si toglie)', g6.viva && a.posti === 3 && g6.gancio && /^3 posti su \d+: è solo l’antipasto/.test(g6.testo) && f && f.nome.includes(u6.nome) && !g6b, { g6, posti: a.posti, f, g6b });
+  dico('config.js vera, ospite: mappa viva con i 3 posti dell’elenco, la riga «' + g6.testo + '», e toccando un posto la scheda (la riga si toglie)', g6.viva && a.posti === 3 && g6.gancio && /^Ne conosco altri/.test(g6.testo) && f && f.nome.includes(u6.nome) && !g6b, { g6, posti: a.posti, f, g6b });
   dico('ospite con la mappa viva: nessun errore', err.length === 0, err);
   await ctx.close();
 

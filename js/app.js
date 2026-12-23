@@ -675,12 +675,19 @@
   document.addEventListener("close", () => { if (muroVisto || !occhio) return; for (const g of guardati) { occhio.unobserve(g); occhio.observe(g); } }, true);
   let muroSu = null, muroMappa = null, gancio = null;
   const apertiOspite = () => ultimi.slice(0, OSPITI);   // i posti che un ospite vede: i primi dell'elenco
-  // Ospiti sulla mappa (mappaOspiti): niente muro sopra la mappa, ma una riga in basso che dice quanti posti mancano e invita a entrare
+  // Dove si sta guardando, detto come a un amico: «qui vicino», «zona Testaccio», «a Napoli». Le zone che raggruppano più località restano senza nome
+  function doveGancio() {
+    if (stato.vicino) return " qui vicino";
+    if (stato.mondo === "roma") return !stato.livello ? " a Roma" : stato.livello === "Periferia" ? " fuori dal centro" : `, zona ${stato.livello}`;
+    if (stato.livello) return ultimi.every((x) => x.c === stato.livello) ? ` a ${stato.livello}` : "";
+    return stato.mondo === "fuori" ? " fuori porta" : ` a ${MONDI.find((m) => m.id === stato.mondo).nome.split(" & ")[0]}`;
+  }
+  // Ospiti sulla mappa (mappaOspiti): niente muro sopra la mappa, ma una riga in basso che invita a entrare per vedere gli altri
   function scriviGancio() {
     if (!gancio) return;
     const chiusi = Math.max(0, ultimi.length - OSPITI);
     gancio.querySelector("p").innerHTML = !ultimi.length ? "Con l’account: tutti i posti, gettone senza limite e Coin."
-      : chiusi ? `<b>${ultimi.length - chiusi} posti su ${ultimi.length}</b>: è solo l’antipasto. Entra e ti apro tutta la mappa, è gratis.`
+      : chiusi ? `<b>Ne conosco ${chiusi === 1 ? "un altro" : "altri"}${esc(doveGancio())}.</b> Entra e ${chiusi === 1 ? "te lo segno" : "te li segno tutti"}, è gratis.`
       : "Questi li vedi tutti. Altrove ce ne sono molti di più: entra, è gratis.";
   }
   function versoGancio() { if (mobile()) impostaVista("mappa"); if (gancio) lampeggia(gancio); else accedi(); }
