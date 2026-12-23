@@ -65,6 +65,13 @@ window.SNS_CONFIG = {
   //   zonaFiltri: true    → per tutti quelli con la mappa al centro
   //   zonaFiltri: false   → come prima
   zonaFiltri: true,   // per tutti dal 19 dicembre 2026 (prima, lo stesso giorno, in prova con ?zona=prova)
+  // Il sito si apre sulla mappa (in prova dal 23 dicembre 2026): niente dialogo iniziale, subito il centro di Roma con tutti
+  // i puntini. Chi non ha l'account apre le schede dei primi «ospiti» posti che tocca (oggi 3, per visita), poi serve entrare.
+  // Vale solo con mappaCentro, mappaOspiti e zonaFiltri accesi.
+  //   diretta: "prova" → solo aprendo il sito con ?diretta=prova in fondo all'indirizzo
+  //   diretta: true    → per tutti: PRIMA vanno aggiornati termini.html e privacy.html (frasi in LEGALE_E_SICUREZZA.md)
+  //   diretta: false   → come prima
+  diretta: "prova",
   // Versioni dei documenti accettati alla registrazione: aggiornale se cambi privacy.html o termini.html.
   versioneTermini: "1.3",
   versionePrivacy: "1.9",

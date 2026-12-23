@@ -61,6 +61,7 @@ const PROVE = [
   { nome: 'gira', foto: true, url: 'dopo', cosa: 'la mappa si gira con due dita in tutti i sensi; la bussola segna il nord e la rimette dritta' },
   { nome: 'mirino', foto: true, url: 'dopo', cosa: 'il mirino sulla mappa: centra su di te senza cambiare zona e filtri; posizione bloccata' },
   { nome: 'pagine', foto: true, cosa: 'pagine per zona (Trastevere): posti, link, accessibilità; «Gioca» apre il gioco sul quartiere' },
+  { nome: 'diretta', foto: true, cosa: 'il sito che si apre sulla mappa (?diretta=prova): tre schede libere, invito, menu, «Dove sono», Indietro, RESTART' },
   { nome: 'blocco', foto: true, url: 'dopo', cosa: 'posizione rifiutata o che non risponde: la pagina non resta ferma (limite di 25 secondi, ricarica, «è ancora bloccata»)' },
   { nome: 'accesso', gruppo: 'lunghe', cosa: 'accessibilità (axe-core) e uso con la sola tastiera' },
   { nome: 'scimmia', gruppo: 'lunghe', cosa: 'centinaia di tocchi a caso' },

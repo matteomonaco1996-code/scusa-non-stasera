@@ -1034,3 +1034,84 @@ footer nav a, footer nav .link { display: inline-block; padding-block: 6px; }
 .zp-lista a { display: inline-block; margin-top: 6px; padding: 8px 0; }
 .zp .cl-invito { margin-top: 32px; }
 .zp .cl-invito h2, .zp .cl-invito p { margin: 0; }
+
+/* ---------- Il sito si apre sulla mappa (in prova: diretta in config.js) ----------
+   Testata compatta (gettone, RISTOMAT, ACCEDI, menu; sotto, la frase), poi la barra, poi la mappa fino in fondo allo schermo. */
+body.diretta .title { padding-block: 12px 0; }
+body.diretta .title .wrap { display: block; }
+body.diretta .scena, body.diretta .partenza { display: none; }
+body.diretta .marchio { gap: 10px; }
+body.diretta .marchio-azioni { margin-left: auto; display: flex; gap: 10px; align-items: stretch; }
+body.diretta .marchio-azioni .btn { padding: 8px 12px; min-height: 48px; }
+body.diretta #apri-player { font-size: 23px; padding-inline: 16px; background: var(--oro); color: #220307; box-shadow: 0 0 0 3px var(--edge), inset 0 -4px 0 #B07F17; }
+.apri-regole { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 420px; min-height: 44px; margin-top: 8px; padding: 4px 12px; border: 0; cursor: pointer; background: var(--panel); color: var(--oro); font: 400 21px/1.1 var(--f-title); letter-spacing: .03em; }
+.apri-regole b { flex: 1; text-align: left; font-weight: 400; }
+.apri-regole small { display: block; margin-top: 2px; font: 400 14px/1.15 var(--f-text); letter-spacing: 0; color: var(--dim); }
+body.diretta:not(.ospite) .da-ospite { display: none; }
+#menu-accedi { margin-bottom: 4px; }
+.apri-regole:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
+.come-si-gioca ol { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 4px; }
+.come-si-gioca summary { cursor: pointer; padding: 10px 0; font: 400 21px/1.2 var(--f-title); color: var(--vino); }
+.come-si-gioca summary:focus-visible { outline: 3px solid var(--vino); outline-offset: 2px; }
+.apri-menu { width: 46px; display: none; place-items: center; }
+.apri-menu i { width: 20px; height: 3px; background: currentColor; box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor; }
+body.diretta .motto { margin-top: 8px; max-width: none; }
+body.diretta .hud { padding-block: 8px 0; }
+body.diretta .hud .wrap { flex-wrap: nowrap; }
+body.diretta .hud .wrap > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.diretta .hud .wrap > span { flex: 1 1 auto; }
+body.diretta .hud .coin { flex: none; width: auto; }
+body.diretta .hud .coin .come { display: none; }
+body.diretta .hud .opz, body.diretta .hud .restart, body.diretta.ospite .hud, body.diretta.senza-conto .hud { display: none; }
+#dlg-menu .menu { margin-top: 0; max-width: none; }
+#dlg-menu .menu button:hover, #dlg-menu .menu button:focus-visible { background: var(--pozzo); }
+#dlg-menu .privacy { margin: 0; }
+/* Il riquadro che spiega sta in basso; gettone e mirino gli stanno sopra, mai sotto (l'altezza la misura app.js) */
+body.diretta .map-col { --sotto: 40px; }
+body.diretta .map-col:has(.gancio-mappa:not([hidden])) { --sotto: calc(var(--gancio, 74px) + 50px); }
+body.diretta.zona-filtri .map-col .moneta-mappa, body.diretta.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .moneta-mappa { top: auto; bottom: var(--sotto); }
+body.diretta.zona-filtri .map-col .centra-mappa, body.diretta.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .centra-mappa { top: auto; bottom: calc(var(--sotto) + 104px); }
+body.diretta.zona-filtri .moneta-mappa { width: 92px; height: 88px; }
+.moneta-mappa small { font: 400 15px/1 var(--f-title); letter-spacing: .02em; white-space: nowrap; }
+body.diretta.zona-filtri .centra-mappa { width: 92px; height: 62px; align-content: center; justify-items: center; gap: 2px; font: 400 16px/1 var(--f-title); letter-spacing: .02em; white-space: nowrap; }
+.gancio-mappa .btn[hidden] { display: none; }
+@media (max-width: 960px) {
+  body.diretta.centro #mappa { min-height: 320px; }
+  body.diretta:not(.apertura) .main[data-view="mappa"] .map-col { min-height: 0; }
+}
+@media (max-width: 720px) {
+  body.diretta .bar { padding-block: 10px; }
+  body.diretta.apertura .bar .dove-sei, body.diretta.apertura .bar .indietro, body.diretta.apertura .bar .restart, body.diretta.apertura .bar .coin-bar { display: none; }
+  body.diretta:not(.apertura) .motto, body.diretta:not(.apertura) .apri-regole, body.diretta:not(.apertura) .hud, body.diretta:not(.ospite):not(.senza-conto) .motto { display: none; }
+  body.diretta .marchio h1 { font-size: clamp(17px, 5.6vw, 26px); letter-spacing: .08em; }
+  body.diretta:not(.apertura) .apri-menu { display: grid; }   /* prende il posto della riga «Regole e classifica», che dopo la scelta della zona non c'è più */
+  body.diretta:not(.apertura) .marchio h1 { font-size: clamp(14px, 4.4vw, 26px); letter-spacing: .04em; }
+  body.diretta .marchio-moneta { width: 36px; height: 36px; }
+  body.diretta .motto { font-size: clamp(14px, 4vw, 16px); }
+  body.diretta .bar-actions .filtri .pxi { display: none; }
+  body.diretta .bar-actions .btn, body.diretta .seg button { min-height: 44px; padding-inline: 10px; }
+}
+@media (max-width: 375px) { body.diretta .motto { font-size: 14px; letter-spacing: -.01em; } body.diretta .marchio, body.diretta .marchio-azioni { gap: 7px; } body.diretta #apri-player { padding-inline: 11px; } }
+@media (min-width: 721px) {   /* al computer: frase e «Regole e classifica» sulla stessa riga, e la mappa finisce dove finisce lo schermo */
+  body.diretta .title .wrap > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; align-items: center; }
+  body.diretta .marchio { grid-column: 1 / -1; }
+  body.diretta .apri-regole { width: auto; }
+}
+@media (min-width: 961px) { body.diretta.centro #mappa { height: calc(100dvh - var(--sotto-barra, 230px) - 52px); min-height: 440px; } }
+body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-scheda .leaflet-popup-content { max-height: min(calc(100dvh - 230px), calc(100dvh - var(--sotto-barra, 230px) - 104px)); }
+.nome-quartiere { pointer-events: none; }
+.nome-quartiere .base-quartiere { transform: none; font-size: 16px; opacity: 1; text-shadow: 0 0 2px #F3EBD7, 0 0 2px #F3EBD7, 0 0 3px #F3EBD7; }
+@media (max-height: 600px) {   /* schermi bassi: «Dove sono» accanto al gettone invece che sopra; la bussola solo a mappa girata */
+  body.diretta.zona-filtri .map-col .centra-mappa, body.diretta.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .centra-mappa { right: 118px; bottom: var(--sotto); }
+  body.diretta .viva-bussola:not(.girata) { display: none; }
+}
+@media (max-height: 500px) and (max-width: 960px) {   /* telefono di traverso: in alto solo l'indispensabile, il resto è mappa */
+  body.diretta .motto, body.diretta .apri-regole, body.diretta .hud, body.diretta .bar .dove-sei .lv { display: none; }
+  body.diretta .apri-menu, body.diretta.apertura .apri-menu { display: grid; }
+  body.diretta .title { padding-block: 6px 0; }
+  body.diretta .marchio-azioni .btn { min-height: 44px; }
+  body.diretta .bar { padding-block: 6px; }
+  body.diretta.centro #mappa { min-height: 200px; }
+  body.diretta .map-col { --sotto: 34px; }
+  body.diretta .gancio-mappa { bottom: 28px; padding: 6px 12px; right: 12px; }
+}

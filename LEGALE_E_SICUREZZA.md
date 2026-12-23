@@ -14,6 +14,21 @@
   OpenFreeMap aprendo il sito (alla prima visita solo dopo aver accettato i termini). Prima un ospite non contattava
   nessun servizio esterno. Scelta di Matteo; da far valutare nella revisione legale (base giuridica, informativa).
   Per tornare indietro: `mappaOspiti: false`.
+- Sito che si apre sulla mappa (`diretta` in `config.js`, in prova dal 23 dicembre 2026 con `?diretta=prova`): da ospite si
+  vedono tutti i puntini e si aprono le schede dei primi 3 posti toccati, per visita. Il conto sta in memoria, nel browser
+  non si salva niente; la posizione si chiede solo toccando «Dove sono» o «Vicino a me». **Prima di mettere `diretta: true`**
+  vanno pubblicate queste frasi (proposta, da approvare da Matteo), con versione e data nuove nei due documenti e in `config.js`:
+  - `termini.html`, punto 2: «Senza account puoi usare il gettone (un posto a caso) tre volte per visita, proporre un posto a
+    qualcuno, vedere sulla mappa dove sono tutti i posti, aprire le schede di tre posti per visita e leggere i primi posti di
+    ogni elenco. Il gettone senza limite, tutte le schede e gli elenchi completi sono riservati a chi ha un account: è
+    gratuito e basta un’email.»
+  - `privacy.html`, «In breve»: «Senza account puoi usare il gettone (tre volte per visita) e gli inviti, vedere tutti i posti
+    sulla mappa, aprire le schede di tre posti per visita e leggere i primi posti di ogni elenco: in quel caso non raccogliamo
+    dati su di te, salvo i log tecnici dei servizi che ospitano il sito e il database e quello che riceve chi fornisce la mappa
+    (vedi «Mappa, caratteri e servizi esterni»). Per il gettone senza limite, tutte le schede e gli elenchi completi serve un
+    account gratuito. Per contare le schede aperte il sito non salva nulla, né nel tuo browser né altrove.»
+  - `privacy.html`, «Quali dati servono davvero»: «Senza account restano il gettone (tre volte per visita), gli inviti, la mappa
+    con tutti i posti, le schede di tre posti per visita e i primi posti di ogni elenco; il resto richiede l’account, e quindi l’email.»
 - Caratteri e librerie ospitati sul sito: nessuna chiamata a Google Fonts o CDN all’apertura.
 - Mappa (dal 18 dicembre 2026, privacy 1.8): per chi è entrato, con la mappa al centro (`mappaCentro` in `config.js`),
   i pezzi di mappa arrivano da OpenFreeMap (IP e zona guardata vanno a loro; nessuna chiave, nessun cookie secondo il

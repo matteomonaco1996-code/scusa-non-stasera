@@ -157,6 +157,10 @@
   // In config.js  mappaGesti: "prova" = solo aprendo il sito con ?gesti=prova · true = per tutti · false o assente = no.
   const ZONA_FILTRI = CFG.zonaFiltri === "prova" ? /[?&]zona=prova(&|$)/.test(location.search) : CFG.zonaFiltri === true;
   const GESTI = CFG.mappaGesti === "prova" ? /[?&]gesti=prova(&|$)/.test(location.search) : CFG.mappaGesti === true;
+  // Il sito si apre sulla mappa (in prova dal 23 dicembre 2026). In config.js  diretta: "prova" = solo aprendo il sito con
+  // ?diretta=prova · true = per tutti · false o assente = come prima. Vale solo con mappa al centro, ospiti e zona nei FILTRI accesi.
+  // Da ospite si vedono tutti i puntini; a contare sono le schede che si aprono (vedi «puoAprire»).
+  const DIRETTA = MAPPA_CENTRO && CENTRO_OSPITI && ZONA_FILTRI && (CFG.diretta === "prova" ? /[?&]diretta=prova(&|$)/.test(location.search) : CFG.diretta === true);
   function accedi() { if (SNS.accedi) SNS.accedi(); else toast("L’accesso non si è caricato: ricarica la pagina."); }
   if (CON_CHECKIN) $("#privacy-pos").textContent = "La posizione resta sul tuo dispositivo: la inviamo solo quando fai un check-in, e non la salviamo.";
   // Da dove arriva la visita: solo una categoria tra poche, mai l'indirizzo della pagina di provenienza.
@@ -257,7 +261,7 @@
     [41.8328, 12.4242], [41.8321, 12.4231], [41.8312, 12.4221], [41.8305, 12.4216], [41.8286, 12.4210],
   ];
 
-  const INIZIO = { mondo: "roma", livello: "", vicino: false, pos: null, posLv: "", voglia: "", q: "", mostrati: PAGINA, vista: "lista", pescato: null };
+  const INIZIO = { mondo: "roma", livello: "", vicino: false, pos: null, posLv: "", voglia: "", q: "", mostrati: PAGINA, vista: DIRETTA ? "mappa" : "lista", pescato: null };
   const stato = { ...INIZIO };
   // C'è qualcosa da azzerare? Serve a mostrare RESTART solo quando ha senso.
   const inCorso = () => stato.vicino || !!stato.pos || !!stato.livello || stato.mondo !== INIZIO.mondo || !!stato.voglia || !!stato.q || stato.pescato !== null;
@@ -363,6 +367,8 @@
   const nomiVoglie = (f = (n) => n) => elenco(voglie().map((k) => f(PW[k][0])));
   // Accende il tipo spento, spegne quello acceso; "" (Tutto) li spegne tutti
   const cambiaVoglia = (v) => (!v ? "" : Object.keys(PW).filter((k) => (k === v ? !accesi().has(k) : accesi().has(k))).join(","));
+  // Solo tipo di posto e parole cercate, in qualunque zona
+  const passaTipo = (x) => (!stato.voglia || accesi().has(x.t)) && (!stato.q || stato.q.split(/\s+/).every((p) => x.h.includes(p)));
   function passa(x, salta) {
     if (!stato.vicino && x.m !== stato.mondo) return false;
     if (salta !== "livello" && stato.livello && x.l !== stato.livello) return false;
@@ -637,7 +643,7 @@
   function muro(chiusi, visti) {
     return `<div class="muro px" id="muro">
       <strong>${chiusi === 1 ? "UN ALTRO POSTO DA SBLOCCARE" : `ALTRI ${chiusi} POSTI DA SBLOCCARE`}</strong>
-      <p>Entra con la tua email per vedere l’elenco completo e la mappa. È gratis e non serve una password.</p>
+      <p>Entra con la tua email per vedere l’elenco completo e ${DIRETTA ? "aprire tutte le schede" : "la mappa"}. È gratis e non serve una password.</p>
       <div class="azioni"><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button></div>
       ${restaOspite(visti)}
     </div>`;
@@ -682,15 +688,47 @@
     if (stato.livello) return ultimi.every((x) => x.c === stato.livello) ? ` a ${stato.livello}` : "";
     return stato.mondo === "fuori" ? " fuori porta" : ` a ${MONDI.find((m) => m.id === stato.mondo).nome.split(" & ")[0]}`;
   }
+  // Sito che si apre sulla mappa, da ospite: tutti i puntini, ma si aprono le schede dei primi OSPITI posti toccati. Riaprirne
+  // una già vista non conta. Quelle che il sito ha già mostrato per intero (gettone, invito, LISTA) sono «libere»: non consumano
+  // il conto. Sta tutto in memoria, come i gettoni: riparte quando la pagina viene ricaricata, nel browser non si salva niente.
+  const aperte = new Set(), libere = new Set();
+  const giaVista = (x) => aperte.has(x.i) || libere.has(x.i);
+  const schedeFinite = () => aperte.size >= OSPITI;
+  function puoAprire(x) {
+    if (!DIRETTA || !ospite() || giaVista(x)) return true;
+    if (schedeFinite()) return false;
+    aperte.add(x.i); scriviGancio();
+    return true;
+  }
+  const sullaMappa = (i) => DIRETTA || apertiOspite().some((x) => x.i === i);   // da ospite: quel posto ha un puntino?
+  const testoSblocca = () => (DIRETTA ? "Accedi: tutte le schede e l’elenco completo" : "Sblocca mappa ed elenco completo");
   // Ospiti sulla mappa (mappaOspiti): niente muro sopra la mappa, ma una riga in basso che invita a entrare per vedere gli altri
   function scriviGancio() {
     if (!gancio) return;
+    if (DIRETTA) return scriviGancioDiretta();
     const chiusi = Math.max(0, ultimi.length - OSPITI);
     gancio.querySelector("p").innerHTML = !ultimi.length ? "Con l’account: tutti i posti, gettone senza limite e Coin."
-      : chiusi ? `<b>Ne conosco ${chiusi === 1 ? "un altro" : "altri"}${esc(doveGancio())}.</b> Entra e ${chiusi === 1 ? "te lo segno" : "te li segno tutti"}, è gratis.`
-      : "Questi li vedi tutti. Altrove ce ne sono molti di più: entra, è gratis.";
+      : chiusi ? `<b>Ne conosco ${chiusi === 1 ? "un altro" : "altri"}${esc(doveGancio())}.</b> Entra e ${chiusi === 1 ? "te lo segno" : "te li segno tutti"}, fidati.`
+      : "Questi li vedi tutti. Altrove ce ne sono molti di più: entra, fidati.";
   }
-  function versoGancio() { if (mobile()) impostaVista("mappa"); if (gancio) lampeggia(gancio); else accedi(); }
+  // Prima dice come funziona, senza pulsante (ACCEDI è già in alto); finite le schede libere, invita a entrare
+  function scriviGancioDiretta() {
+    const finite = schedeFinite() || !ultimi.length, altri = ultimi.filter((x) => !giaVista(x)).length;
+    const testo = !ultimi.length ? "Con l’account: tutti i posti, gettone senza limite e Coin."
+      : !finite ? `<b>Tocca un posto.</b> ${OSPITI === 1 ? "Il primo si apre" : `I primi ${OSPITI} si aprono`} subito, poi serve l’account. Fidati.`
+      : altri ? `<b>Ne conosco ${altri === 1 ? "un altro" : "altri"}${esc(doveGancio())}.</b> Entra e ${altri === 1 ? "te lo apro" : "te li apro tutti"}, fidati.`
+      : "Questi li vedi tutti. Altrove ce ne sono molti di più: entra, fidati.";
+    const p = gancio.querySelector("p"); if (p.innerHTML !== testo) p.innerHTML = testo;
+    gancio.querySelector("button").hidden = !finite;
+    if (schedeFinite()) guardaMuro(gancio);   // finché le schede si aprono non è un muro: non va contato come «visto»
+  }
+  function versoGancio() {
+    if (DIRETTA) mappa.chiudi();   // la riga dell'invito si vede solo a scheda chiusa
+    if (mobile()) impostaVista("mappa");
+    if (!gancio) return accedi();
+    lampeggia(gancio);
+    if (DIRETTA) gancio.querySelector("button").focus({ preventScroll: true });
+  }
   function applicaMuro() {
     const su = ospite();
     if (su && alCentro()) scriviGancio();
@@ -701,10 +739,11 @@
       if (!gancio) {
         gancio = document.createElement("div");
         gancio.className = "gancio-mappa"; gancio.id = "gancio-mappa";
-        gancio.innerHTML = `<p></p><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button>`;
+        gancio.innerHTML = `<p${DIRETTA ? ' role="status"' : ""}></p><button class="btn" type="button" data-accedi>ACCEDI O REGISTRATI</button>`;
         $(".map-col").appendChild(gancio);
+        if (DIRETTA && window.ResizeObserver) new ResizeObserver(() => { if (gancio.offsetHeight) $(".map-col").style.setProperty("--gancio", gancio.offsetHeight + "px"); }).observe(gancio);
       }
-      gancio.hidden = false; scriviGancio(); guardaMuro(gancio);
+      gancio.hidden = false; scriviGancio(); if (!DIRETTA) guardaMuro(gancio);
       return true;
     }
     if (gancio) gancio.hidden = true;
@@ -721,7 +760,7 @@
     $("#mappa").inert = su;   // sotto il muro la mappa non si tocca e non prende il fuoco della tastiera
     return true;
   }
-  const perMappa = () => (!ospite() ? ultimi : alCentro() ? apertiOspite() : []);
+  const perMappa = () => (!ospite() || DIRETTA ? ultimi : alCentro() ? apertiOspite() : []);
   function versoMuro() { const el = $("#muro"); if (el) { scorri(el, "center"); lampeggia(el); } else accedi(); }
   function disegnaLista() {
     ultimi = risultati();
@@ -769,7 +808,10 @@
     rispondi();
     segnaInCorso();
   }
-  function segnaInCorso() { const si = inCorso(); document.querySelectorAll(".restart").forEach((b) => { b.hidden = !si; }); }
+  function segnaInCorso() { const si = inCorso(); document.querySelectorAll(".restart").forEach((b) => { b.hidden = !si; }); segnaApertura(); }
+  // Schermata d'apertura del sito che si apre sulla mappa: finché non si è scelto niente, in alto c'è la frase che dice che
+  // cos'è il sito; poi al suo posto la riga con la zona, INDIETRO e RESTART. L'altezza resta quasi la stessa.
+  function segnaApertura() { if (DIRETTA) document.body.classList.toggle("apertura", stato.vista === "mappa" && !inCorso()); }
 
   // ---------- Dialogo ----------
   // I momenti della giornata: la domanda di Gaia, il "no" che le risponde a tono (di sera è il nome del sito)
@@ -939,10 +981,25 @@
         maniLeaflet(false);
         strato.clearLayers(); punti.clear(); m.closePopup();   // i segni di Leaflet disegnati mentre la mappa vera arrivava
         guarda(gl, lasciaViva);
+        if (DIRETTA) nomiQuartieri(gl);
         gl.on("zoomend", () => { if (viva && !nascosta()) disegnaViva(ultima); });   // i gruppi dipendono dallo zoom
         if (ioDove) posizione(ioDove);
         if (!nascosta()) { gl.resize(); sporca = false; disegnaViva(ultima); if (daAdattare) { daAdattare = false; adattaA(ultima); } } else sporca = true;
       } catch (e) { console.warn("Mappa viva non disponibile, uso il disegno di Roma:", e && e.message); lasciaViva(); }
+    }
+    // All'apertura si leggono i quartieri di Roma, con i nomi che il sito usa nei FILTRI. Dentro Roma quelli della mappa vera
+    // si spengono (sarebbero doppi), e così il grande «Roma» quando si è già in città; nelle altre città resta tutto com'è.
+    function nomiQuartieri(gl) {
+      (META.quartieri || []).forEach((q) => {
+        const d = document.createElement("div"); d.className = "nome-quartiere"; d.setAttribute("aria-hidden", "true");
+        d.innerHTML = `<span class="base-quartiere">${esc(q.n.split(" · ")[0])}</span>`;
+        new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat([q.lo, q.la]).addTo(gl);
+      });
+      const roma = { type: "Polygon", coordinates: [[[12.42, 41.82], [12.58, 41.82], [12.58, 41.96], [12.42, 41.96], [12.42, 41.82]]] };
+      gl.once("styledata", () => { try {
+        gl.setFilter("nomi-quartieri", ["all", gl.getFilter("nomi-quartieri"), ["!", ["within", roma]]]);
+        gl.setLayerZoomRange("nomi-citta", 0, 12);
+      } catch (e) { console.warn("Nomi della mappa:", e && e.message); } });
     }
     // Leaflet, sotto la mappa viva, non si muove: niente trascinamenti o frecce su una mappa che non si vede
     function maniLeaflet(si) { ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom", "boxZoom", "keyboard"].forEach((h) => m[h] && m[h][si ? "enable" : "disable"]()); }
@@ -963,13 +1020,14 @@
       if (barraMisurata) return; barraMisurata = true;
       const bar = $(".bar");
       const misura = () => {
-        const h = Math.round(bar.getBoundingClientRect().height + (parseFloat(getComputedStyle(bar).top) || 0));
+        // se il sito si apre sulla mappa, la mappa comincia sotto la testata intera, non solo sotto la barra
+        const h = DIRETTA ? Math.round($("main.main").getBoundingClientRect().top + scrollY) : Math.round(bar.getBoundingClientRect().height + (parseFloat(getComputedStyle(bar).top) || 0));
         if (document.documentElement.style.getPropertyValue("--sotto-barra") === h + "px") return;
         document.documentElement.style.setProperty("--sotto-barra", h + "px");
         if (!nascosta()) { m.invalidateSize(); if (viva) viva.gl.resize(); }
       };
       misura();
-      if (window.ResizeObserver) new ResizeObserver(misura).observe(bar); else addEventListener("resize", misura);
+      if (window.ResizeObserver) { const o = new ResizeObserver(misura); o.observe(bar); if (DIRETTA) { o.observe($(".title")); o.observe($(".hud")); } } else addEventListener("resize", misura);
     }
     function modoCentro() {
       gate.remove(); $("#spegni-mappa").hidden = true;
@@ -1030,7 +1088,17 @@
       const g = $("#gancio-mappa"), sotto = g && !g.hidden ? g.offsetHeight + 56 : 48;
       return { top: 44, left: 40, right: Math.min(96, el.clientWidth * .28), bottom: Math.min(sotto, el.clientHeight * .5) };
     }
+    // Il centro di Roma da vicino: tutta Roma insieme è troppo lontana, i posti diventano pochi numeri
+    const CENTRO_ROMA = { la: 41.8975, lo: 12.4735 };
+    function vistaCentro(lista) {
+      if (!DIRETTA || stato.mondo !== "roma" || stato.livello || stato.vicino) return false;
+      if (lista.length && !lista.some((x) => km(CENTRO_ROMA, x) < 1.5)) return false;   // con un filtro che in centro non trova niente si va dove i posti ci sono
+      const zoom = el.clientWidth > 700 ? 13.8 : 13.2;
+      if (viva) viva.gl.jumpTo({ center: [CENTRO_ROMA.lo, CENTRO_ROMA.la], zoom }); else m.setView([CENTRO_ROMA.la, CENTRO_ROMA.lo], zoom + 1, { animate: false });
+      return true;
+    }
     function adattaA(lista) {
+      if (vistaCentro(lista)) return;
       let pts = lista.map((x) => [x.la, x.lo]);
       if (stato.pos && stato.vicino) {
         const vicini = lista.filter((x) => minuti(x.km) <= 25);
@@ -1077,8 +1145,8 @@
     function sfoglia(g, c) {
       let k = 0;
       const pop = L.popup(fumetto()).setLatLng(c);
-      const vedi = () => pop.setContent(testaSfoglia(k, g.length) + popup(g[k]));
-      vedi(); pop.openOn(m);
+      const vedi = () => { if (!puoAprire(g[k])) return versoGancio(); pop.setContent(testaSfoglia(k, g.length) + popup(g[k])); return true; };
+      if (vedi()) pop.openOn(m); else return;
       pop.getElement().addEventListener("click", (e) => { const b = e.target.closest("[data-sf]"); if (!b) return;
         e.stopPropagation();   // il pulsante sparisce col nuovo contenuto: senza questo la mappa crederebbe a un tocco fuori e chiuderebbe il fumetto
         k = (k + +b.dataset.sf + g.length) % g.length; vedi(); });
@@ -1100,9 +1168,14 @@
       const soli = alCentro() ? gruppi(lista).filter((g) => (g.length > 1 ? (gruppo(g), false) : true)).map((g) => g[0]) : lista;
       for (const x of soli) {
         const ic = visti.has(x.id) ? I.visto : x.nt || x.dr ? I.breve : I.base;   // nota e descrizione: un colore solo (IN BREVE)
-        const mk = L.marker([x.la, x.lo], { icon: ic, title: x.n, alt: x.n, riseOnHover: true, zIndexOffset: x.nt ? 200 : x.dr ? 100 : 0 })
-          .bindPopup(() => popup(x), fumetto()).addTo(strato);
-        L.marker([x.la, x.lo], { icon: AREA, pane: "aree", keyboard: false, title: x.n }).on("click", () => mk.openPopup()).addTo(strato);
+        const mk = L.marker([x.la, x.lo], { icon: ic, title: x.n, alt: x.n, riseOnHover: true, zIndexOffset: x.nt ? 200 : x.dr ? 100 : 0 });
+        let apri = () => mk.openPopup();
+        if (DIRETTA) {   // da ospite la scheda può non aprirsi: si decide al tocco (o con Invio)
+          apri = () => { if (puoAprire(x)) L.popup(fumetto()).setLatLng([x.la, x.lo]).setContent(popup(x)).openOn(m); else versoGancio(); };
+          mk.on("click", apri).on("keypress", (e) => { if (e.originalEvent.key === "Enter") apri(); });
+        } else mk.bindPopup(() => popup(x), fumetto());
+        mk.addTo(strato);
+        L.marker([x.la, x.lo], { icon: AREA, pane: "aree", keyboard: false, title: x.n }).on("click", () => apri()).addTo(strato);
         punti.set(x.i, mk);
       }
     }
@@ -1110,11 +1183,12 @@
     function vai(i) {
       caricaBase();
       const x = DATA[i]; daAdattare = false; m.invalidateSize();
+      if (DIRETTA && ospite()) libere.add(i);   // qui arrivano solo posti già mostrati per intero: gettone, invito, LISTA
       if (viva) { viva.gl.resize(); pronta(); viva.gl.jumpTo({ center: [x.lo, x.la], zoom: Math.max(viva.gl.getZoom(), 15) }); return apriViva(x); }
       pronta();
       m.setView([x.la, x.lo], Math.max(m.getZoom(), 16), { animate: false });
       const mk = punti.get(i);
-      if (mk) mk.openPopup(); else L.popup(fumetto()).setLatLng([x.la, x.lo]).setContent(popup(x)).openOn(m);
+      if (mk && mk.getPopup()) mk.openPopup(); else L.popup(fumetto()).setLatLng([x.la, x.lo]).setContent(popup(x)).openOn(m);
     }
     function posizione(p) {
       ioDove = p || null;
@@ -1161,7 +1235,7 @@
         const d = segnoViva(visti.has(x.id) ? "visto" : x.nt || x.dr ? "breve" : "", svg(PW[x.t][1]), x.n);
         if (!prima.has(x.i)) { d.classList.add("nuovo"); d.style.setProperty("--attesa", Math.round(Math.random() * 180) + "ms"); }
         if (viva.scelto === x.i) d.classList.add("scelto");
-        metti(d, [x.lo, x.la], () => apriViva(x));
+        metti(d, [x.lo, x.la], () => (puoAprire(x) ? apriViva(x) : versoGancio()));
         viva.perId.set(x.i, viva.segni[viva.segni.length - 1]);
       });
       gg.filter((g) => g.length > 1).forEach((g) => {
@@ -1185,8 +1259,8 @@
       const scegli = (i) => { if (!viva) return; const v = viva.scelto === undefined ? null : viva.perId.get(viva.scelto); if (v) v.getElement().classList.remove("scelto");
         viva.scelto = i; const n = i === undefined ? null : viva.perId.get(i); if (n) n.getElement().classList.add("scelto"); };
       scegli(x.i);   // il segno del posto aperto si alza e saltella
-      el.classList.add("con-scheda");
-      pop.on("close", () => { if (viva && viva.pop === pop) { viva.pop = null; scegli(undefined); el.classList.remove("con-scheda"); } });
+      el.classList.add("con-scheda"); percorso.scheda(true);
+      pop.on("close", () => { if (viva && viva.pop === pop) { viva.pop = null; scegli(undefined); el.classList.remove("con-scheda"); percorso.scheda(false); } });
       const e = pop.getElement();   // come i fumetti di Leaflet (popupopen): la scheda completa e i pulsanti (moneta, Maps)
       e.addEventListener("click", (ev) => { const a = ev.target.closest("[data-scheda]"); if (a) { ev.preventDefault(); mostraScheda(+a.dataset.scheda); } });
       e.addEventListener("click", suClic);
@@ -1206,12 +1280,13 @@
     }
     function sfogliaViva(g, c) {
       let k = 0;
+      if (!puoAprire(g[k])) return versoGancio();
       const html = () => testaSfoglia(k, g.length) + popup(g[k]);
       const pop = apriViva({ lo: c[0], la: c[1] }, html());
       pop.getElement().addEventListener("click", (e) => { const b = e.target.closest("[data-sf]"); if (!b) return;
-        e.stopPropagation(); k = (k + +b.dataset.sf + g.length) % g.length; pop.setHTML(html()); });
+        e.stopPropagation(); k = (k + +b.dataset.sf + g.length) % g.length; if (puoAprire(g[k])) pop.setHTML(html()); else versoGancio(); });
     }
-    m.on("popupopen", () => el.classList.add("con-scheda")); m.on("popupclose", () => el.classList.remove("con-scheda"));
+    m.on("popupopen", () => { el.classList.add("con-scheda"); percorso.scheda(true); }); m.on("popupclose", () => { el.classList.remove("con-scheda"); percorso.scheda(false); });
     m.on("popupopen", (e) => {
       const el = e.popup.getElement(), a = el.querySelector("[data-scheda]");
       if (a) a.addEventListener("click", (ev) => { ev.preventDefault(); mostraScheda(+a.dataset.scheda); });
@@ -1229,7 +1304,7 @@
       l.rel = "prefetch"; l.href = "mappa/roma.js"; l.as = "script";
       document.head.appendChild(l);
     }
-    return { aggiorna, vai, posizione, centra, mostra, anticipa, modoCentro, chiudi: () => { if (viva && viva.pop) viva.pop.remove(); m.closePopup(); }, ridisegna: () => aggiorna(ultima, false) };
+    return { aggiorna, vai, posizione, centra, mostra, anticipa, modoCentro, chiudi: () => { if (viva && viva.pop) viva.pop.remove(); m.closePopup(); }, aperta: () => el.classList.contains("con-scheda"), ridisegna: () => aggiorna(ultima, false) };
   })();
 
   // ---------- Avvisi ----------
@@ -1357,14 +1432,26 @@
   async function centraSuDiMe() {
     if (cerco) return;
     cerco = true;
+    // Sito che si apre sulla mappa, zona non ancora scelta: «Dove sono» è «vicino a me» (anche l'elenco e l'invito parlano di
+    // qui intorno, e funziona pure in un'altra città). Se una zona è scelta, il mirino sposta solo la mappa, come sempre.
+    const intorno = DIRETTA && stato.mondo === INIZIO.mondo && !stato.livello && !stato.vicino;
+    if (DIRETTA) toast(`Ti cerco… La posizione resta sul tuo ${apparecchio()}.`);
     const b = $("#centra-mappa"); b.setAttribute("aria-busy", "true");
-    const err = await trovami({ soloPunto: true });
+    const err = await trovami({ soloPunto: !intorno });
     cerco = false; b.removeAttribute("aria-busy");
+    if (DIRETTA) $("#toast").hidden = true;
     if (err === "annullata") return;
-    if (err) { finestraPosizione(err); dalMirino = true; return; }
+    if (err) { finestraPosizione(err); dalMirino = !intorno; return; }
+    if (intorno) { conta("start"); versoPosti(); return percorso.avanza(); }
     centrata();
   }
   function centrata() {
+    // Sito che si apre sulla mappa: era scelta un'altra zona e qui intorno non c'è niente da vedere. Il tasto dice «Dove sono»:
+    // si passa ai posti vicini, invece di mostrare una mappa vuota.
+    if (DIRETTA && !perMappa().some((x) => x.km <= 3)) {
+      const qui = DATA.filter((x) => passaTipo(x)).reduce((a, b) => (a && a.km < b.km ? a : b), null);
+      if (qui && qui.km <= 3) { Object.assign(stato, { mondo: qui.m, livello: "", vicino: true }); aggiorna(); versoPosti(); return percorso.avanza(); }
+    }
     mappa.centra(stato.pos);
     const d = Math.min(...perMappa().map((x) => x.km));   // niente da vedere lì attorno (altra città, o un filtro): lo si dice, sennò la mappa sembra vuota
     if (d > 3) toast(d === Infinity ? "Sei qui. Con questi filtri non c’è nessun posto." : `Sei qui. Tra i posti scelti, il più vicino è a ${d < 10 ? fmtKm.format(d) : Math.round(d)} km. Per quelli intorno a te: FILTRI, «Vicino a me».`);
@@ -1439,7 +1526,9 @@
   // Il passo "posti": l'inizio dell'elenco, con la barra in cima allo schermo. La barra resta attaccata in alto
   // mentre si scorre l'elenco, quindi "scorrere fino alla barra" non basta: quando è attaccata risulta già al suo
   // posto e la pagina non si muove (succedeva con «Prossimo livello», in fondo all'elenco). Qui si calcola il punto vero.
+  const inCima = () => DIRETTA && mobile() && stato.vista === "mappa";   // sul telefono la mappa sta tutta nella prima schermata: niente da scorrere
   function versoPosti() {
+    if (inCima()) return scrollTo({ top: 0, behavior: ridotto() ? "auto" : "smooth" });
     const bar = $(".bar"), main = $("main.main");
     const sopra = parseFloat(getComputedStyle(bar).top) || 0;
     const y = main.getBoundingClientRect().top + scrollY - bar.offsetHeight - sopra;
@@ -1522,6 +1611,7 @@
   // Su telefono lista e mappa si alternano e sono alte in modo diverso: senza questo, passando alla mappa
   // dopo aver scorso la lista, la mappa restava quasi tutta fuori schermo. Porta l'inizio subito sotto la barra.
   function allinea() {
+    if (inCima()) return scrollTo(0, 0);
     const bar = $(".bar"), fermo = parseFloat(getComputedStyle(bar).top) || 0;
     scrollBy(0, Math.round($(".main").getBoundingClientRect().top - bar.getBoundingClientRect().height - fermo));
   }
@@ -1529,15 +1619,18 @@
     const cambia = stato.vista !== v;
     stato.vista = v; $(".main").dataset.view = v;
     document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === v));
+    segnaApertura();
     if (cambia && mobile() && conAllinea) allinea();
     if (v === "mappa" && (alCentro() || !ospite())) mappa.mostra();
   }
   function lampeggia(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   function mostraScheda(i) {
     if (alCentro()) {   // mappa al centro: la scheda si apre sul suo puntino (dal gettone, dalla bolla, dal profilo)
-      if (ospite() && !apertiOspite().some((x) => x.i === i)) return versoGancio();   // è tra i posti chiusi: si mostra l'invito a entrare
+      if (ospite() && !sullaMappa(i)) return versoGancio();   // è tra i posti chiusi: si mostra l'invito a entrare
       if (!ultimi.some((x) => x.i === i)) { const x = DATA[i]; Object.assign(stato, { mondo: x.m, livello: "", vicino: false, voglia: "", q: "" }); $("#q").value = ""; aggiorna({ adatta: false }); }
-      const prima = stato.vista; impostaVista("mappa", false); mappa.vai(i);
+      const prima = stato.vista; impostaVista("mappa", false);
+      if (DIRETTA) { if (prima !== stato.vista) percorso.avanza(); if (mobile()) versoPosti(); return mappa.vai(i); }   // prima il passo «mappa», poi quello della scheda
+      mappa.vai(i);
       if (prima !== stato.vista) percorso.avanza();
       return;
     }
@@ -1551,7 +1644,8 @@
     percorso.avanza({ p: i });
   }
   function mostraSuMappa(i) {
-    if (ospite() && alCentro() && !apertiOspite().some((x) => x.i === i)) return versoGancio();
+    if (ospite() && alCentro() && !sullaMappa(i)) return versoGancio();
+    if (DIRETTA) { if (mobile()) return mostraScheda(i); mappa.vai(i); const c = document.getElementById("p" + i); if (c) lampeggia(c); return; }
     if (ospite() && !alCentro()) { if (mobile()) { impostaVista("mappa"); allinea(); } else if (muroMappa) lampeggia(muroMappa); return; }   // mappa chiusa: si mostra il muro
     if (mobile()) { impostaVista("mappa"); allinea(); } mappa.vai(i); const el = document.getElementById("p" + i); if (el && !mobile()) lampeggia(el); if (mobile()) percorso.avanza({ p: i });   // sul computer la mappa è già lì: non è un passo
   }
@@ -1565,11 +1659,11 @@
     gt.usciti.clear(); gt.ovunque = false; gt.ora = true; inv.rilancio = false;
     $("#q").value = "";
     mappa.posizione(null); mappa.chiudi();
-    impostaVista("lista");
+    impostaVista(INIZIO.vista);
     aggiorna();
     $("#domanda").textContent = momento().domanda; $("#risposta").textContent = momento().no;
     scrollTo({ top: 0, behavior: ridotto() ? "auto" : "smooth" });
-    $("#m-start").focus({ preventScroll: true });
+    (DIRETTA ? $("#apri-filtri") : $("#m-start")).focus({ preventScroll: true });
     toast("Si riparte da capo.");
     percorso.avanza();   // così "Indietro" annulla anche un restart fatto per sbaglio
     invitato = false; setTimeout(() => invitaPartenza(true), 700);
@@ -1691,7 +1785,7 @@
         <div class="get-acts"><a class="btn" href="${linkVai(x)}" ${EXT}>▶ Portami lì</a>${finiti ? `<button class="btn alt" type="button" data-get="accedi">Altri gettoni: accedi</button>` : `<button class="btn alt" type="button" data-get="ancora" ${n < 2 ? "disabled" : ""}>Altro gettone</button>`}</div>
         ${contato ? `<p class="get-ospite">${finiti ? (GETTONI === 1 ? "Era il tuo gettone da ospite per questa visita." : `Era l’ultimo dei ${GETTONI} gettoni da ospite di questa visita.`) : `Da ospite ${restano === 1 ? "ti resta <b>1 gettone</b>" : `ti restano <b>${restano} gettoni</b>`} in questa visita.`} Con l’account non hanno limite.</p>` : ""}
         ${INVITI ? `<div class="get-acts"><button class="btn alt" type="button" data-get="invita">Proponilo: ${esc(inv.rilancio ? "Meglio qui?" : g.mom.qui)}</button></div>` : ""}
-        <div class="get-link">${ospite() ? `<button class="link" type="button" data-get="accedi">Sblocca mappa ed elenco completo</button>` : `<button class="link" type="button" data-get="mappa">Vedi sulla mappa</button><button class="link" type="button" data-get="scheda">Apri la scheda</button>`}${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x, "link") : ""}</div>
+        <div class="get-link">${ospite() ? `<button class="link" type="button" data-get="accedi">${testoSblocca()}</button>` : `<button class="link" type="button" data-get="mappa">Vedi sulla mappa</button><button class="link" type="button" data-get="scheda">Apri la scheda</button>`}${SNS.pulsanteComitiva ? SNS.pulsanteComitiva(x, "link") : ""}</div>
         ${DONA ? `<p class="moneta-riga">${moneta()}<small>Donazione facoltativa a Matteo, che cura il sito.</small></p>` : ""}
         <p class="get-info">${nuovoGiro ? "Li hai visti tutti: il giro ricomincia. " : ""}${n < 2 ? (g.ora ? `Qui è l’unico posto adatto all’ora (${esc(g.mom.nome)}).` : "È l’unico posto in gioco: cambia zona o tipo di posto per pescarne altri.") : `Pescato tra ${n} posti · ${esc(g.dove)}${filtro}.`} ${cambia}</p>
         <small>Gli orari non li conosciamo: prima di partire controlla su Maps che sia aperto.</small>`;
@@ -1699,7 +1793,7 @@
       segnaInCorso();
       // Mappa al centro: la mappa, dietro la finestra, va sul posto pescato con la sua scheda aperta. Chiusa la
       // finestra, è lì. Sul telefono solo se stai guardando la mappa: se hai scelto la lista, resti sulla lista.
-      if (alCentro() && (!mobile() || stato.vista === "mappa") && (!ospite() || apertiOspite().some((y) => y.i === x.i))) mappa.vai(x.i);   // da ospite solo se è tra i posti che vede
+      if (alCentro() && (!mobile() || stato.vista === "mappa") && (!ospite() || sullaMappa(x.i))) mappa.vai(x.i);   // da ospite solo se è tra i posti che vede
     };
     if (ridotto() || n < 2) return fine();
     let k = 0;
@@ -1799,7 +1893,7 @@
       ${nota(x)}
       ${via(x) ? `<div class="addr">${esc(via(x))}</div>` : ""}
       <div class="get-acts"><button class="btn" type="button" data-inv="si" autofocus>Ci sto!</button><button class="btn alt" type="button" data-inv="no">${esc(quandoDi(k).no)}</button></div>
-      <div class="get-link">${ospite() ? `<button class="link" type="button" data-inv="accedi">Sblocca mappa ed elenco completo</button>` : `<button class="link" type="button" data-inv="mappa">Vedi sulla mappa</button><button class="link" type="button" data-inv="scheda">Apri la scheda</button>`}</div>
+      <div class="get-link">${ospite() ? `${DIRETTA ? `<button class="link" type="button" data-inv="mappa">Vedi sulla mappa</button>` : ""}<button class="link" type="button" data-inv="accedi">${testoSblocca()}</button>` : `<button class="link" type="button" data-inv="mappa">Vedi sulla mappa</button><button class="link" type="button" data-inv="scheda">Apri la scheda</button>`}</div>
       <p class="get-info">Il sito non sa chi ti ha scritto né che cosa rispondi: la risposta parte dal tuo telefono.</p>`;
   }
   function schermoNo() {
@@ -1945,7 +2039,7 @@
   const percorso = (() => {
     const ok = !!(window.history && history.pushState);
     let n = 0, muto = false, soloChiusura = false, tSegna, giro = 0;
-    const BASE = { sns: 1, n: 0, mondo: INIZIO.mondo, livello: "", vicino: false, voglia: "", q: "", vista: "lista", mostrati: PAGINA, y: 0 };
+    const BASE = { sns: 1, n: 0, mondo: INIZIO.mondo, livello: "", vicino: false, voglia: "", q: "", vista: INIZIO.vista, mostrati: PAGINA, y: 0 };
     const foto = (extra) => ({ sns: 1, n, mondo: stato.mondo, livello: stato.livello, vicino: stato.vicino, voglia: stato.voglia, q: $("#q").value,
       vista: stato.vista, centro: alCentro(), mostrati: stato.mostrati, y: Math.round(scrollY), ...extra });
     const bottone = () => { $("#indietro").hidden = !(n > 0); };
@@ -1956,7 +2050,7 @@
     function segna() {
       if (!ok || muto) return;
       const s = corrente(), d = finestraDi(s);
-      scrivi("replaceState", foto(d && d.open ? { dlg: s.dlg } : {}));
+      scrivi("replaceState", foto(d && d.open ? { dlg: s.dlg } : s && s.scheda && conPasso ? { scheda: true } : {}));
     }
     // Solo l'altezza della pagina, nella voce corrente. Serve PRIMA che un tocco cambi qualcosa: quando arriva
     // "avanza" lo stato è già quello nuovo, e la voce vecchia deve restare com'era.
@@ -1972,6 +2066,19 @@
       const d = finestraDi(corrente());
       if (d && !d.open) return scrivi("replaceState", foto(extra));   // la finestra di prima è già chiusa: il passo nuovo prende il suo posto
       n++; scrivi("pushState", foto(extra));
+    }
+    // Sito che si apre sulla mappa: la scheda aperta è un passo. Senza, il tasto Indietro del telefono con una scheda aperta
+    // uscirebbe dal sito, perché prima della mappa non c'è più nessuna schermata. Passando da una scheda all'altra il passo è
+    // uno solo; se la scheda si apre dietro una finestra (gettone), il passo nasce quando la finestra si chiude.
+    let conPasso = false;
+    function scheda(si) {
+      if (!DIRETTA || !ok) return;
+      if (si) { if (!conPasso && !muto && !document.querySelector("dialog[open]")) { conPasso = true; avanza({ scheda: true }); } return; }
+      setTimeout(() => {   // un attimo dopo: se intanto se n'è aperta un'altra, il passo resta
+        if (mappa.aperta() || !conPasso) return;
+        conPasso = false;
+        const s = corrente(); if (s && s.scheda) { soloChiusura = true; history.back(); }
+      }, 0);
     }
     // Riporta il sito a come era in quel passo
     async function applica(s, soloFinestra) {
@@ -2008,6 +2115,7 @@
       s = s && s.sns ? s : BASE;   // la prima voce può non avere stato: è la pagina iniziale
       n = s.n || 0;
       bottone();
+      if (DIRETTA && !s.scheda && !s.dlg && mappa.aperta() && !soloChiusura) { conPasso = false; mappa.chiudi(); }
       if (soloChiusura) { soloChiusura = false; return; }   // era solo una finestra che si chiudeva: la pagina è già a posto
       muto = true;
       let chiuse = 0;
@@ -2032,7 +2140,9 @@
         if (d.id === "dlg-termini") return;
         const apri = d.showModal.bind(d);
         d.showModal = () => { apri(); avanza({ dlg: d.id }); };
-        d.addEventListener("close", () => { const s = corrente(); if (ok && !muto && s && s.dlg === d.id) { soloChiusura = true; history.back(); } });
+        d.addEventListener("close", () => { const s = corrente(); if (ok && !muto && s && s.dlg === d.id) {
+          if (DIRETTA && !conPasso && mappa.aperta()) { conPasso = true; return scrivi("replaceState", foto({ scheda: true })); }
+          soloChiusura = true; history.back(); } });
       });
       const s = corrente();
       const daRiprendere = s && s.sns && (s.n > 0 || s.livello || s.vicino || s.mondo !== INIZIO.mondo || s.voglia || s.q || s.y > 0);
@@ -2041,8 +2151,43 @@
       applica(s).then(() => { muto = false; if (s.dlg) scrivi("replaceState", foto()); bottone(); });
       return true;
     }
-    return { avanza, segna, avvio };
+    return { avanza, segna, scheda, avvio };
   })();
+
+  // ---------- Il sito che si apre sulla mappa: testata compatta, menu, «Altre città» ----------
+  // Si monta qui e non in index.html, così a interruttore spento la pagina resta com'è. I pulsanti sono quelli di sempre, spostati.
+  if (DIRETTA) {
+    const crea = (html) => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstElementChild; };
+    document.body.classList.add("diretta");
+    $("#motto").innerHTML = "<b>Mangiare senza velleità.</b> Trattorie, forni, enoteche e pizzerie, a Roma e in giro per l’Italia.";
+    const azioni = crea(`<div class="marchio-azioni"></div>`), tre = crea(`<button class="btn alt apri-menu" type="button" id="apri-menu" aria-haspopup="dialog" aria-label="Menu: regole, classifica, player" title="Menu"><i aria-hidden="true"></i></button>`);
+    azioni.append($("#apri-player"), tre); $(".marchio").append(azioni);
+    // La riga che invita a giocare: «Visitali tutti e registrati». Dentro ci sono come si gioca, le regole dei Coin, la classifica
+    // e il pulsante per entrare. Dopo la scelta della zona al suo posto c'è il menu in alto. Le parole cambiano con l'accesso (css).
+    const regole = crea(`<button class="apri-regole solo-conto" type="button" id="apri-regole" aria-haspopup="dialog"><span aria-hidden="true">★</span><b>VISITALI TUTTI<span class="da-ospite"> E REGISTRATI</span><small>Coin, livelli e classifica</small></b><span aria-hidden="true">▶</span></button>`);
+    $("#motto").after(regole);
+    const d = crea(`<dialog class="finestra" id="dlg-menu" aria-labelledby="menu-t"><div class="testa"><h2 id="menu-t">${CONTO ? "VISITALI TUTTI" : "MENU"}</h2><button class="btn alt mini" type="button" data-chiudi>CHIUDI</button></div><div class="corpo">
+      <div class="come-si-gioca solo-conto"><ol><li>Tocca un posto sulla mappa e vacci.</li><li>Quando sei lì fai <b>Check-in</b>: guadagni Coin.</li><li>Con i Coin sali di livello e, se vuoi, entri in classifica.</li></ol>
+      <button class="btn da-ospite" type="button" id="menu-accedi">ACCEDI O REGISTRATI</button>
+      <details id="menu-regole"><summary>TUTTE LE REGOLE DEI COIN</summary><div class="coin-regole"></div></details></div></div></dialog>`);
+    const voci = $("nav.menu"), info = crea(`<button type="button" id="m-info"><span><span class="voce">INFORMAZIONI</span><small>Posti per zona, privacy e termini</small></span></button>`);
+    $("#m-gettone").hidden = true;   // il gettone è già sulla mappa
+    voci.prepend($("#m-classifica")); voci.append($("#m-dona"), info);   // prima quello che serve per giocare, poi il caffè
+    d.querySelector(".corpo").append(voci, $("#privacy-pos"));
+    document.body.append(d);
+    const apriMenu = () => { if (SNS.regoleCoin) d.querySelector(".coin-regole").innerHTML = SNS.regoleCoin(); d.showModal(); d.scrollTop = 0; };
+    tre.addEventListener("click", apriMenu); regole.addEventListener("click", apriMenu);
+    // La voce scelta chiude il menu prima di fare la sua cosa. CLASSIFICA no: è un'altra pagina, e chiudere farebbe un passo indietro proprio mentre si parte.
+    voci.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && b.id !== "m-classifica") d.close(); }, true);
+    d.querySelector("#menu-accedi").addEventListener("click", () => { d.close(); accedi(); });
+    addEventListener("pageshow", (e) => { if (e.persisted && d.open) d.close(); });
+    info.addEventListener("click", () => scorri($("footer")));
+    const mon = $("#moneta-mappa"); mon.prepend(crea("<small>POSTO A CASO</small>"), " "); mon.setAttribute("aria-label", "Posto a caso gettone: ne pesco io uno tra questi");   // che cosa fa, scritto sopra la moneta
+    const mirino = $("#centra-mappa"); mirino.append(crea("<span>DOVE SONO</span>")); mirino.title = "Dove sono: chiede la posizione e mostra i posti qui intorno"; mirino.setAttribute("aria-label", mirino.title);
+    const citta = crea(`<button class="btn alt altre-citta" type="button" id="altre-citta" aria-haspopup="dialog"><span>ALTRE CITTÀ</span></button>`);
+    $(".bar-actions .seg").before(citta);
+    citta.addEventListener("click", () => { apriFiltri(); const t = document.querySelector('#fil-mondo [aria-pressed="true"]'); if (t) t.focus({ preventScroll: true }); });
+  }
 
   // ---------- Eventi ----------
   $("#m-start").addEventListener("click", start);
@@ -2151,7 +2296,7 @@
     document.body.classList.toggle("centro", ora);
     document.body.classList.toggle("zona-filtri", ora && ZONA_FILTRI);
     if (ora) mappa.modoCentro();
-    if (ora && !centroAcceso && stato.vista !== "mappa") impostaVista("mappa", false);
+    if (ora && !centroAcceso && $(".main").dataset.view !== "mappa") impostaVista("mappa", false);
     centroAcceso = ora;
   }
   segnaCentro();

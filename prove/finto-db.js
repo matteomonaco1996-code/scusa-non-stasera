@@ -33,6 +33,14 @@ pw.chromium.launch = async (...a) => {
     // quindi per loro vale come "prova" (solo con ?mappa=prova nell'indirizzo). centro.js la prova così com'è scrivendo
     //   global.SNS_CENTRO_VERO = true;
     const conto = !global.SNS_CONTO_VERO, centro = !global.SNS_CENTRO_VERO, gesti = !global.SNS_GESTI_VERO, zona = !global.SNS_ZONA_VERO;   // lo stesso per mappaGesti: true (dal 19 dicembre 2026): global.SNS_GESTI_VERO = true
+    // PROVE_DIRETTA=1: il sito che si apre sulla mappa acceso per tutti (diretta: true), per vedere come se la cavano le altre prove
+    if (process.env.PROVE_DIRETTA === '1') await c.route(/\/config\.js(\?|$)/, async (r) => { const x = await r.fetch(); return r.fulfill({ response: x, body: (await x.text()).replace(/^(\s*diretta:\s*)"prova"/m, '$1true') }); });
+    // …dove i due tasti d'apertura non ci sono più: le prove passano da quelli che ne hanno preso il posto
+    if (process.env.PROVE_DIRETTA === '1') { const altri = { '#m-livelli': '#altre-citta', '#m-start': '#centra-mappa' }, np = c.newPage.bind(c);
+      c.newPage = async () => { const p = await np(), clic = p.click.bind(p); p.click = async (s, ...z) => {
+        if (!altri[s] || !await p.evaluate(() => document.body.classList.contains('diretta'))) return clic(s, ...z);
+        await clic(altri[s], ...z); if (s === '#m-livelli') await clic('#fil-livello-apri');   // «Altre città» mostra le città: i quartieri si aprono con un tocco in più
+      }; return p; }; }
     if (conto || centro || gesti || zona) await c.addInitScript(([conto, centro, gesti, zona]) => {
       if (!/\/(index\.html)?$/.test(location.pathname)) return;
       let cfg;

@@ -43,6 +43,25 @@
     { c: "giro_completo", t: "Giro completo", d: "Visita 5 tipi di posto diversi", n: 5, v: (s) => s.tipi },
     { c: "re_di_roma", t: "Re di Roma", d: "Check-in in 10 quartieri di Roma", n: 10, v: (s) => s.quartieriRoma },
   ];
+  // Come si guadagnano i Coin: una copia sola, per il profilo e per il menu del sito che si apre sulla mappa (lì la legge anche chi non è entrato)
+  const regoleCoin = (dentro) => `        <h3>Check-in <small>devi essere lì, entro 100 m</small></h3>
+        <ul>
+          <li><b>+10</b><span>Posto nuovo<small>il tuo primo check-in lì</small></span></li>
+          <li><b>+20</b><span>Quartiere o località nuovi<small>in più, se lì è il tuo primo posto</small></span></li>
+          <li><b>+2</b><span>Ritorno in un altro giorno<small>fino a 5 volte per posto</small></span></li>
+        </ul>
+        <h3>Recensione <small>dopo il check-in</small></h3>
+        <ul>
+          <li><b>+5</b><span>Una recensione</span></li>
+          <li><b>+10</b><span>Se è completa<small>«com’è» e «dritta» insieme: almeno 80 caratteri</small></span></li>
+        </ul>
+        <h3>Missioni <small>${dentro ? "vedi «Missioni»" : "le vedi nel profilo, con l’account"}</small></h3>
+        <ul>
+          <li class="missione"><b aria-hidden="true">★</b><span>Da +15 a +100 per ogni missione compiuta</span></li>
+        </ul>
+        <p class="note">Tra due check-in in posti diversi devono passare almeno 10 minuti. Ogni 100 Coin sali di un livello.</p>
+        <p class="note">I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</p>`;
+  SNS.regoleCoin = regoleCoin;
   const ETICHETTE = ["aperitivo", "in piedi", "da prenotare", "niente prenotazioni", "pausa pranzo", "dopocena",
     "compleanni", "all'aperto", "per gruppi", "economico", "caro", "smart working"];
   const OGNI_TOT = 3; // dopo il primo check-in, l'invito a recensire arriva ogni 3 posti nuovi
@@ -511,25 +530,7 @@
         const ora = Math.min(m.v(st), m.n), ok = f.has(m.c);
         return `<li class="${ok ? "ok" : ""}"><div><b>${ok ? "★" : "☆"} ${esc(m.t)}</b><span class="num">${ok ? "fatta · " : ""}+${bonus(m.c)}</span></div><small>${esc(m.d)}${ok || m.n === 1 ? "" : ` · ${ora} su ${m.n}`}</small>${ok ? "" : `<div class="barra-mis"><i data-perc="${Math.round(ora / m.n * 100)}"></i></div>`}</li>`;
       }).join("")}</ul></section>
-      <section class="pl-vista" id="d-regole" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">Come si guadagnano i Coin</h3><div class="coin-regole">
-        <h3>Check-in <small>devi essere lì, entro 100 m</small></h3>
-        <ul>
-          <li><b>+10</b><span>Posto nuovo<small>il tuo primo check-in lì</small></span></li>
-          <li><b>+20</b><span>Quartiere o località nuovi<small>in più, se lì è il tuo primo posto</small></span></li>
-          <li><b>+2</b><span>Ritorno in un altro giorno<small>fino a 5 volte per posto</small></span></li>
-        </ul>
-        <h3>Recensione <small>dopo il check-in</small></h3>
-        <ul>
-          <li><b>+5</b><span>Una recensione</span></li>
-          <li><b>+10</b><span>Se è completa<small>«com’è» e «dritta» insieme: almeno 80 caratteri</small></span></li>
-        </ul>
-        <h3>Missioni <small>vedi «Missioni»</small></h3>
-        <ul>
-          <li class="missione"><b aria-hidden="true">★</b><span>Da +15 a +100 per ogni missione compiuta</span></li>
-        </ul>
-        <p class="note">Tra due check-in in posti diversi devono passare almeno 10 minuti. Ogni 100 Coin sali di un livello.</p>
-        <p class="note">I Coin sono i punti del gioco: non sono denaro, non si comprano, non si spendono e non danno premi.</p>
-      </div></section>
+      <section class="pl-vista" id="d-regole" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">Come si guadagnano i Coin</h3><div class="coin-regole">${regoleCoin(true)}</div></section>
       <section class="pl-vista" id="d-posti" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">I miei posti · ${st.posti}</h3><ul class="regole">${[...new Set(p.visite.map((v) => v.luogo))].map((id) => { const x = perId.get(id); return x ? `<li><button class="link" type="button" data-vai="${esc(id)}">${esc(x.n)}</button>${io.recensiti.has(id) ? " ✓ recensito" : ""}</li>` : ""; }).join("") || "<li>Nessun check-in, per ora.</li>"}</ul></section>
       <section class="pl-vista" id="d-impostazioni" hidden><button class="pl-indietro" type="button" data-pl="casa"><span aria-hidden="true">◀</span> Indietro</button><h3 class="pl-titolo" tabindex="-1">Impostazioni e dati</h3><div class="form pl-impostazioni">
         <h3>Classifica</h3>
