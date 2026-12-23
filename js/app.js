@@ -1875,6 +1875,9 @@
   // Un link a una comitiva: ?comitiva=<chiave>. Se ne occupa js/comitiva.js, che può arrivare un attimo dopo.
   let comitivaInArrivo = null;
   if (COMITIVE) { try { comitivaInArrivo = new URLSearchParams(location.search).get("comitiva"); } catch (e) { /* indirizzo non leggibile */ } }
+  // Dalle pagine per zona (roma/trastevere.html): ?quartiere=Trastevere apre il gioco già su quel quartiere
+  let quartiereInArrivo = null;
+  try { quartiereInArrivo = new URLSearchParams(location.search).get("quartiere"); } catch (e) { /* indirizzo non leggibile */ }
   // Che cosa mostrare per primo: l'invito, se sei arrivato da un invito; altrimenti la domanda sulla posizione
   function accogli() {
     if ($("#dlg-termini").open) return;            // prima i termini: poi si riparte da qui
@@ -1883,6 +1886,11 @@
       try { const u = new URL(location.href); u.searchParams.delete("comitiva"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch (e) { /* non indispensabile */ }
       if (SNS.arrivoComitiva) SNS.arrivoComitiva(k); else SNS.comitivaInAttesa = k;
       return;
+    }
+    if (quartiereInArrivo) {
+      const x = DATA.find((y) => y.q === quartiereInArrivo && y.l === quartiereInArrivo); quartiereInArrivo = null;
+      try { const u = new URL(location.href); u.searchParams.delete("quartiere"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } catch (e) { /* non indispensabile */ }
+      if (x) { stato.mondo = x.m; aggiorna(); return scegliLivello(x.l); }
     }
     if (!arrivato || arrivato.visto) return;   // niente finestre: la scena d'apertura e i due tasti fanno da sé
     arrivato.visto = true;

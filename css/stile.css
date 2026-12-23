@@ -1022,3 +1022,15 @@ body.zona-filtri .map-col:has(#mappa.con-scheda) .qui-vicino, body.zona-filtri .
 #mappa .maplibregl-ctrl-attrib a, .leaflet-control-attribution a { display: inline-block; padding-block: 5px; }
 .cl-nota a { display: inline-block; padding: 6px 4px; }
 footer nav a, footer nav .link { display: inline-block; padding-block: 6px; }
+
+/* ---------- Pagine per zona (roma/trastevere.html e simili, scritte da strumenti/pagine_zona.py) ---------- */
+.zp h1 { font-size: clamp(44px, 11vw, 72px); line-height: .95; }
+.zp > h2 { margin: 30px 0 10px; font-size: 32px; }
+.zp-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.zp-lista li { padding: 16px; background: var(--panel); }
+.zp-lista h3 { margin: 0; font: 400 27px/1.1 var(--f-title); letter-spacing: .02em; overflow-wrap: anywhere; }
+.zp-lista p { margin: 8px 0 0; line-height: 1.5; }
+.zp-lista .zp-dove { margin-top: 4px; font-size: 15px; color: var(--dim); }
+.zp-lista a { display: inline-block; margin-top: 6px; padding: 8px 0; }
+.zp .cl-invito { margin-top: 32px; }
+.zp .cl-invito h2, .zp .cl-invito p { margin: 0; }
