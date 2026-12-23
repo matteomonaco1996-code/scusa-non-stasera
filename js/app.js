@@ -2159,7 +2159,6 @@
   if (DIRETTA) {
     const crea = (html) => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstElementChild; };
     document.body.classList.add("diretta");
-    $("#motto").innerHTML = "<b>Mangiare senza velleità.</b><span> Trattorie, forni, enoteche e pizzerie, a Roma e in giro per l’Italia.</span>";   // sul telefono in testata resta la prima frase (la mappa ha bisogno di spazio), il resto è in «Visitali tutti»
     const azioni = crea(`<div class="marchio-azioni"></div>`), tre = crea(`<button class="btn alt apri-menu" type="button" id="apri-menu" aria-haspopup="dialog" aria-label="Menu: regole, classifica, player" title="Menu"><i aria-hidden="true"></i></button>`);
     azioni.append($("#apri-player"), tre); $(".marchio").append(azioni);
     const chi = $("#nick").parentElement; chi.classList.add("chi"); $(".marchio h1").after(chi);   // nome e livello di chi è entrato: accanto al marchio, senza una riga a parte
@@ -2170,7 +2169,7 @@
     const quanti = () => { $("#regole-sotto").textContent = (document.body.classList.contains("ospite") ? "Coin" : Number($("#punti").textContent) + " Coin") + ", livelli e classifica"; };
     new MutationObserver(quanti).observe($("#punti"), { childList: true, characterData: true, subtree: true }); new MutationObserver(quanti).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     const d = crea(`<dialog class="finestra" id="dlg-menu" aria-labelledby="menu-t"><div class="testa"><h2 id="menu-t">${CONTO ? "VISITALI TUTTI" : "MENU"}</h2><button class="btn alt mini" type="button" data-chiudi>CHIUDI</button></div><div class="corpo">
-      <p class="solo-tel">Trattorie, forni, enoteche e pizzerie, a Roma e in giro per l’Italia.</p>
+      <p>Trattorie, forni, enoteche e pizzerie, a Roma e in giro per l’Italia.</p>
       <div class="come-si-gioca solo-conto"><ol><li>Tocca un posto sulla mappa e vacci.</li><li>Quando sei lì fai <b>Check-in</b>: guadagni Coin.</li><li>Con i Coin sali di livello e, se vuoi, entri in classifica.</li></ol>
       <button class="btn da-ospite" type="button" id="menu-accedi">ACCEDI O REGISTRATI</button>
       <details id="menu-regole"><summary>TUTTE LE REGOLE DEI COIN</summary><div class="coin-regole"></div></details></div></div></dialog>`);

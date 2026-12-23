@@ -1089,7 +1089,8 @@ body.diretta.zona-filtri .centra-mappa { width: 92px; height: 62px; align-conten
   body.diretta.apertura .marchio h1 { align-self: flex-start; margin-top: 4px; }
   body.diretta.apertura .motto, body.diretta.apertura .chi { position: absolute; left: 46px; top: 29px; margin: 0; max-width: calc(100% - 150px); font-size: 14px; line-height: 1.2; white-space: nowrap; }
   body.diretta.apertura .chi { font-size: 17px; }
-  body.diretta .motto span { display: none; }
+  body.diretta.apertura .motto { font: 400 clamp(14px, 4.7vw, 19px)/1.1 var(--f-title); letter-spacing: 0; }
+  body.diretta.apertura .motto b { font-weight: 400; }
   body.diretta:not(.apertura) .chi { display: none; }
   body.diretta .apri-regole { min-height: 44px; padding-block: 2px; line-height: 1; }
   body.diretta .apri-regole small { margin-top: 0; }
@@ -1106,7 +1107,6 @@ body.diretta.zona-filtri .centra-mappa { width: 92px; height: 62px; align-conten
   body.diretta .bar { padding-block: 6px 10px; }
   body.diretta .bar .dove-sei { display: flex; align-items: baseline; gap: 12px; }
   body.diretta .bar .dove-sei .lv { display: none; }
-  .solo-tel { display: none; }
 }
 @media (min-width: 961px) { body.diretta.centro #mappa { height: calc(100dvh - var(--sotto-barra, 230px) - 52px); min-height: 440px; } }
 body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-scheda .leaflet-popup-content { max-height: min(calc(100dvh - 230px), calc(100dvh - var(--sotto-barra, 230px) - 104px)); }
