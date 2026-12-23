@@ -14,7 +14,7 @@ visita (`gettoniOspiti: 3`, dal 9 dicembre 2026), poi chiede di entrare.
 
 - **IL SITO CHE SI APRE SULLA MAPPA** (per tutti dal 23 dicembre 2026: `diretta: true` in `config.js`; `"prova"` = solo con
   `?diretta=prova` in fondo all'indirizzo, `false` = come prima. Se si spegne vanno corretti anche termini e privacy). Niente vignetta: si parte dal centro di Roma con tutti i puntini e i nomi dei quartieri. In alto
-  marchio, la frase «Le velleità ti aiutano a mangiare.», ACCEDI, la riga «Visitali tutti e registrati» (come si gioca, regole dei Coin, classifica, player, caffè), FILTRI,
+  marchio, la frase «Le velleità ti aiutano a campare.», ACCEDI, la riga «Visitali tutti e registrati» (come si gioca, regole dei Coin, classifica, player, caffè), FILTRI,
   ALTRE CITTÀ e LISTA; sulla mappa DOVE SONO (la posizione si chiede solo toccandolo) e il gettone, «posto a caso». Chi non ha
   l'account apre le schede dei primi 3 posti che tocca, per visita (`ospiti`), poi il riquadro invita a entrare; gettone,
   inviti e posti già letti nella LISTA non consumano il conto. Con una scheda aperta, Indietro la chiude. La prova è
