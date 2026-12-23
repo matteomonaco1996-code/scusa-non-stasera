@@ -1,0 +1,56 @@
+name: Controllo del sito
+
+# Ogni mezz'ora circa guarda se il sito e il database rispondono (strumenti/controllo_sito.py). Se qualcosa non va apre
+# una segnalazione (issue) assegnata a chi possiede il repository: GitHub gliela manda per email. Ne apre una sola,
+# e la chiude quando tutto torna a posto.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: Prova l'avviso (apre una segnalazione finta e la chiude subito)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: controllo
+  cancel-in-progress: false
+
+jobs:
+  controllo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PADRONE: ${{ github.repository_owner }}
+      GIRO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PROVA: ${{ inputs.prova }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guarda se il sito risponde
+        run: |
+          python3 strumenti/controllo_sito.py esito.md && echo "BENE=si" >> "$GITHUB_ENV" || echo "BENE=no" >> "$GITHUB_ENV"
+          cat esito.md
+          cat esito.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Avvisa, o chiudi l'avviso
+        run: |
+          gh label create avviso-sito --color B60205 --description "Aperta dal controllo automatico del sito" --force
+          printf '\n[Il controllo che se n’è accorto](%s)\n' "$GIRO" >> esito.md
+          if [ "$PROVA" = "true" ]; then
+            n=$(gh issue create --title "PROVA dell'avviso: il sito sta bene" --label avviso-sito --assignee "$PADRONE" \
+              --body "Se leggi questo messaggio nella posta, l'avviso funziona. Non c'è niente da fare.")
+            gh issue close "$n" --comment "Era solo una prova."
+            exit 0
+          fi
+          aperta=$(gh issue list --label avviso-sito --state open --json number --jq '.[0].number // empty')
+          if [ "$BENE" = no ] && [ -z "$aperta" ]; then
+            gh issue create --title "Ristomat: qualcosa non risponde" --label avviso-sito --assignee "$PADRONE" --body-file esito.md
+          elif [ "$BENE" = si ] && [ -n "$aperta" ]; then
+            gh issue close "$aperta" --comment "Tutto è tornato a rispondere."
+          fi

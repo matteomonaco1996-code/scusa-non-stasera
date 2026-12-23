@@ -54,12 +54,16 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   for (const f of ['index.html', 'privacy.html', 'termini.html', 'statistiche.html', 'classifica.html']) {
     const h = fs.readFileSync(R + f, 'utf8');
     const csp1 = (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
-    const inriga = (h.match(/<[^>]+\son[a-z]+\s*=/gi) || []).length + (h.match(/<[^>]+\sstyle\s*=/gi) || []).length + (h.match(/<script(?![^>]*\ssrc=)[^>]*>/gi) || []).length + (h.match(/<style/gi) || []).length + (h.match(/javascript:/gi) || []).length;
+    const inriga = (h.match(/<[^>]+\son[a-z]+\s*=/gi) || []).length + (h.match(/<[^>]+\sstyle\s*=/gi) || []).length + (h.match(/<script(?![^>]*\ssrc=)(?! type="application\/ld\+json">)[^>]*>/gi) || []).length + (h.match(/<style/gi) || []).length + (h.match(/javascript:/gi) || []).length;
     const esterni = [...h.matchAll(/<a\s[^>]*href="(https?:[^"]+)"[^>]*>/g)].filter((m) => !/rel="[^"]*noopener/.test(m[0])).map((m) => m[1]);
     const risorse = [...h.matchAll(/(?:src|href)="(https?:\/\/[^"]+)"/g)].filter((m) => /<(script|link|img|iframe)/.test(h.slice(Math.max(0, m.index - 80), m.index)) && !/rel="canonical"|property="og:/.test(h.slice(Math.max(0, m.index - 120), m.index))).map((m) => m[1]);
     dico(f + ': regola di sicurezza completa, niente codice dentro la pagina, niente file presi da altri siti', /default-src 'self'/.test(csp1) && /script-src '(self|none)'(;|$)/.test(csp1) && /object-src 'none'/.test(csp1) && /base-uri 'self'/.test(csp1) && !/unsafe-inline|unsafe-eval|\*\s|\s\*;/.test(csp1.replace(/https:\/\/\*\.[a-z.]+/g, '')) && inriga === 0 && risorse.length === 0 && /name="referrer" content="no-referrer"/.test(h), { csp1: csp1.slice(0, 200), inriga, risorse });
     dico(f + ': i link verso altri siti si aprono senza dare accesso alla pagina (' + [...h.matchAll(/<a\s[^>]*href="https?:/g)].length + ' link)', esterni.length === 0, esterni);
   }
+  // I dati strutturati per i motori di ricerca: è testo, non codice (il browser non lo esegue), ma deve essere scritto bene
+  let ds = {}; const pag = fs.readFileSync(R + 'index.html', 'utf8');
+  try { ds = JSON.parse(pag.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]); } catch (e) { ds = { errore: e.message }; }
+  dico('i dati strutturati della pagina si leggono e dicono le stesse cose della pagina', ds['@type'] === 'WebSite' && ds.url === (pag.match(/rel="canonical" href="([^"]+)"/) || [])[1] && ds.description === (pag.match(/name="description" content="([^"]+)"/) || [])[1], ds);
   // Le due pagine che parlano con il database possono collegarsi solo a QUEL database: l'indirizzo scritto in config.js
   const db = new URL((fs.readFileSync(R + 'config.js', 'utf8').match(/supabaseUrl:\s*"([^"]+)"/) || [])[1] || 'https://manca.example').host;
   for (const f of ['index.html', 'statistiche.html', 'classifica.html']) {

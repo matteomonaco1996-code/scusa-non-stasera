@@ -65,7 +65,10 @@ if (orfTipi.length) avviso(orfTipi.length + ' tipi scritti a mano per posti che 
 const orfBreve = Object.keys(breve).filter((k) => !chiave(k));
 if (orfBreve.length) avviso(orfBreve.length + ' descrizioni per posti che non sono più in lista (non danno fastidio)', orfBreve.slice(0, 8));
 dico('i posti segnati come chiusi non compaiono nel sito', Object.keys(chiusi).filter((k) => !k.startsWith('_')).every((k) => !ids.has(k) && !nomi.has(k)), Object.keys(chiusi));
-dico('per i posti senza descrizione è segnato quando sono stati cercati', niente.filter((x) => !tentate[x.id]).length === 0, niente.filter((x) => !tentate[x.id]).map((x) => x.n));
+// Prima di pubblicare è solo un avviso: il lunedì i posti nuovi arrivano prima della loro descrizione, e vanno online lo stesso
+const maiCercati = niente.filter((x) => !tentate[x.id]).map((x) => x.n);
+if (process.env.PROVE_PRIMA_DI_PUBBLICARE && maiCercati.length) avviso(maiCercati.length + ' posti nuovi ancora senza descrizione', maiCercati);
+else dico('per i posti senza descrizione è segnato quando sono stati cercati', maiCercati.length === 0, maiCercati);
 const sql = fs.readFileSync(R + 'supabase/luoghi.sql', 'utf8'), idSql = [...sql.matchAll(/^\('([^']+)',/gm)].map((m) => m[1]);
 dico('l’elenco per il database ha gli stessi ' + L.length + ' posti', idSql.length === L.length && idSql.every((i) => ids.has(i)), { sql: idSql.length });
 console.log('Link verso Maps');

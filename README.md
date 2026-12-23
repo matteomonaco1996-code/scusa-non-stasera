@@ -191,6 +191,19 @@ qualunque indirizzo, anche dentro una cartella. A tratti, proprio sugli indirizz
 GitHub rispondono «503» (la loro pagina «Unicorn») invece di «404»: non dipende dal sito e le pagine vere non ne
 risentono. La prova `prove/sito/vivo-file.js` in quel caso riprova, come chiede il server.
 
+**Prove prima di pubblicare** (`prove.yml`, dal 23 dicembre 2026): ogni pubblicazione passa prima dalle prove di base,
+dall'accessibilità e dalle prove del database, divise in gruppi che girano insieme. Se una fallisce il sito online resta
+com'era. Un posto nuovo ancora senza descrizione è solo un avviso. Le prove lente (`scimmia`, `misure`) e quelle sul sito
+pubblicato restano da lanciare a mano. Su un ramo diverso da `main` le prove girano senza pubblicare nulla.
+
+**Tornare a una versione di prima**: `git revert <commit>` e push su `main`. Anche il ritorno passa dalle prove.
+
+**Controllo del sito** (`controllo.yml` e `strumenti/controllo_sito.py`, dal 23 dicembre 2026): due volte l'ora guarda
+pagina, lista, certificato, database e accessi. Se qualcosa non risponde per tre tentativi apre una segnalazione (issue)
+con l'etichetta `avviso-sito`, assegnata al proprietario del repository, e la chiude quando torna a posto. Limiti: GitHub
+può far partire i controlli in ritardo e li spegne dopo 60 giorni senza modifiche al repository; se è giù GitHub
+stesso, sono giù insieme sito e controllo. Il repository è pubblico, quindi lo sono anche le segnalazioni.
+
 ### Descrizioni IN BREVE e posti chiusi
 
 `in_breve.json` contiene le descrizioni brevi (chiave: nome del locale oppure il suo id). Quelle con l'id vengono da

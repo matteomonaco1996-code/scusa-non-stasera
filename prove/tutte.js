@@ -5,6 +5,7 @@
 //   node prove/tutte.js --lunghe        anche quelle lente (accessibilità, misure su tante larghezze, tocchi a caso)
 //   node prove/tutte.js --vivo          le prove sul sito pubblicato (https://ristomat.click)
 //   node prove/tutte.js passi moneta    solo quelle nominate
+//   node prove/tutte.js --parte=2/4     un quarto delle prove di base, per farle girare in parallelo (prove.yml)
 //
 // Le chiamate al database vero non partono mai (vedi finto-db.js): le prove non gonfiano i contatori.
 const { spawn } = require('child_process');
@@ -122,6 +123,9 @@ function esito({ codice, testo }) {
   if (sconosciute.length) { console.error('Prove che non conosco: ' + sconosciute.join(', ') + '\nCi sono: ' + PROVE.map((p) => p.nome).join(', ')); process.exit(2); }
   const scelte = PROVE.filter((p) => nomi.length ? nomi.includes(p.nome)
     : vivo ? (p.gruppo === 'vivo' || p.url) : (!p.gruppo || (lunghe && p.gruppo === 'lunghe')));
+  const parte = (arg.find((a) => a.startsWith('--parte=')) || '').match(/^--parte=(\d+)\/(\d+)$/);
+  if (parte) scelte.splice(0, scelte.length, ...scelte.filter((p, i) => i % +parte[2] === +parte[1] - 1));
+  if (!scelte.length) { console.error('Nessuna prova da fare: controlla il comando.'); process.exit(2); }
   const foto = fs.mkdtempSync(path.join(os.tmpdir(), 'ristomat-prove-'));
   let server = null;
   if (!vivo || scelte.some((p) => !p.url && p.gruppo !== 'vivo')) { if (!(await risponde())) server = await accendi(); }

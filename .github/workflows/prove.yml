@@ -1,0 +1,71 @@
+name: Prove
+
+# Le prove automatiche del sito. Le chiama pubblica.yml prima di ogni pubblicazione: se una fallisce, il sito resta com'è.
+# Girano anche da sole su ogni ramo diverso da main, senza pubblicare nulla.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Il commit da provare
+        type: string
+        required: true
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+env:
+  # Qui un posto nuovo ancora senza descrizione è un avviso, non un errore: non deve fermare la pubblicazione
+  PROVE_PRIMA_DI_PUBBLICARE: "1"
+
+jobs:
+  sito:
+    name: Sito (${{ matrix.nome }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: "1 di 4", cosa: "--parte=1/4" }
+          - { nome: "2 di 4", cosa: "--parte=2/4" }
+          - { nome: "3 di 4", cosa: "--parte=3/4" }
+          - { nome: "4 di 4", cosa: "--parte=4/4" }
+          - { nome: "accessibilità", cosa: "accesso" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installa il browser di prova
+        working-directory: prove
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Prove
+        run: node prove/tutte.js ${{ matrix.cosa }}
+
+  database:
+    name: Regole del database
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installa il database di prova
+        working-directory: prove
+        run: npm ci
+      # Un Postgres in memoria: il database vero non viene mai toccato
+      - run: node strumenti/test_database.mjs supabase/schema.sql supabase/luoghi.sql
+      - run: node strumenti/test_moderazione.mjs supabase/schema.sql supabase/luoghi.sql supabase/statistiche.sql supabase/moderazione.sql
+      - run: node strumenti/test_statistiche.mjs supabase/schema.sql supabase/statistiche.sql supabase/livelli.sql
+      - run: node strumenti/test_accesso.mjs supabase/statistiche.sql supabase/accesso_monitoraggio.sql
+      - run: node strumenti/test_comitive.mjs supabase/schema.sql supabase/statistiche.sql supabase/comitive.sql
