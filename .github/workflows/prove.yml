@@ -24,7 +24,7 @@ jobs:
   sito:
     name: Sito (${{ matrix.nome }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -41,11 +41,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Il browser si scarica una volta e poi si riusa: il 23 dicembre 2026 uno scaricamento lentissimo (14 minuti) ha
+      # fatto scadere il tempo e fermato una pubblicazione. Se si blocca, dopo tre minuti si ricomincia
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: browser-${{ runner.os }}-${{ hashFiles('prove/package-lock.json') }}
       - name: Installa il browser di prova
         working-directory: prove
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          for k in 1 2 3; do timeout 180 npx playwright install --only-shell chromium && break; [ $k = 3 ] && exit 1; done
+          sudo timeout 300 "$(which npx)" playwright install-deps chromium
       - name: Prove
         run: node prove/tutte.js ${{ matrix.cosa }}
 
