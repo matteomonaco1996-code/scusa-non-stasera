@@ -1056,13 +1056,9 @@ body.diretta:not(.ospite) .da-ospite { display: none; }
 .apri-menu { width: 46px; display: none; place-items: center; }
 .apri-menu i { width: 20px; height: 3px; background: currentColor; box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor; }
 body.diretta .motto { margin-top: 8px; max-width: none; }
-body.diretta .hud { padding-block: 8px 0; }
-body.diretta .hud .wrap { flex-wrap: nowrap; }
-body.diretta .hud .wrap > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body.diretta .hud .wrap > span { flex: 1 1 auto; }
-body.diretta .hud .coin { flex: none; width: auto; }
-body.diretta .hud .coin .come { display: none; }
-body.diretta .hud .opz, body.diretta .hud .restart, body.diretta.ospite .hud, body.diretta.senza-conto .hud { display: none; }
+body.diretta .hud, body.diretta.ospite .chi, body.diretta.senza-conto .chi { display: none; }
+.chi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 18px/1.2 var(--f-title); letter-spacing: .03em; }
+.chi b { font-weight: 400; }
 #dlg-menu .menu { margin-top: 0; max-width: none; }
 #dlg-menu .menu button:hover, #dlg-menu .menu button:focus-visible { background: var(--pozzo); }
 #dlg-menu .privacy { margin: 0; }
@@ -1080,22 +1076,37 @@ body.diretta.zona-filtri .centra-mappa { width: 92px; height: 62px; align-conten
   body.diretta:not(.apertura) .main[data-view="mappa"] .map-col { min-height: 0; }
 }
 @media (max-width: 720px) {
-  body.diretta .bar { padding-block: 10px; }
+  body.diretta .bar { padding-block: 8px; }
   body.diretta.apertura .bar .dove-sei, body.diretta.apertura .bar .indietro, body.diretta.apertura .bar .restart, body.diretta.apertura .bar .coin-bar { display: none; }
-  body.diretta:not(.apertura) .motto, body.diretta:not(.apertura) .apri-regole, body.diretta:not(.apertura) .hud, body.diretta:not(.ospite):not(.senza-conto) .motto { display: none; }
+  body.diretta:not(.apertura) .motto, body.diretta:not(.apertura) .apri-regole, body.diretta:not(.ospite):not(.senza-conto) .motto { display: none; }
   body.diretta .marchio h1 { font-size: clamp(17px, 5.6vw, 26px); letter-spacing: .08em; }
   body.diretta:not(.apertura) .apri-menu { display: grid; }   /* prende il posto della riga «Regole e classifica», che dopo la scelta della zona non c'è più */
   body.diretta:not(.apertura) .marchio h1 { font-size: clamp(14px, 4.4vw, 26px); letter-spacing: .04em; }
   body.diretta .marchio-moneta { width: 36px; height: 36px; }
-  body.diretta .motto { font-size: clamp(14px, 4vw, 16px); }
+  /* la mappa prima di tutto: la frase (o il nome di chi è entrato) sta sotto RISTOMAT, accanto ad ACCEDI, senza una riga sua */
+  body.diretta .title { padding-top: 8px; }
+  body.diretta .title .wrap > div:first-child { position: relative; }
+  body.diretta.apertura .marchio h1 { align-self: flex-start; margin-top: 4px; }
+  body.diretta.apertura .motto, body.diretta.apertura .chi { position: absolute; left: 46px; top: 29px; margin: 0; max-width: calc(100% - 150px); font-size: 14px; line-height: 1.2; white-space: nowrap; }
+  body.diretta.apertura .chi { font-size: 17px; }
+  body.diretta .motto span { display: none; }
+  body.diretta:not(.apertura) .chi { display: none; }
+  body.diretta .apri-regole { min-height: 44px; padding-block: 2px; line-height: 1; }
+  body.diretta .apri-regole small { margin-top: 0; }
   body.diretta .bar-actions .filtri .pxi { display: none; }
   body.diretta .bar-actions .btn, body.diretta .seg button { min-height: 44px; padding-inline: 10px; }
 }
-@media (max-width: 375px) { body.diretta .motto { font-size: 14px; letter-spacing: -.01em; } body.diretta .marchio, body.diretta .marchio-azioni { gap: 7px; } body.diretta #apri-player { padding-inline: 11px; } }
-@media (min-width: 721px) {   /* al computer: frase e «Regole e classifica» sulla stessa riga, e la mappa finisce dove finisce lo schermo */
-  body.diretta .title .wrap > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; align-items: center; }
-  body.diretta .marchio { grid-column: 1 / -1; }
-  body.diretta .apri-regole { width: auto; }
+@media (max-width: 375px) { body.diretta.apertura .motto, body.diretta.apertura .chi { left: 43px; max-width: calc(100% - 128px); letter-spacing: -.01em; } body.diretta .marchio, body.diretta .marchio-azioni { gap: 7px; } body.diretta #apri-player { padding-inline: 11px; } }
+@media (min-width: 721px) {   /* al computer: tutto su tre righe basse, e la mappa finisce dove finisce lo schermo */
+  body.diretta .title .wrap > div:first-child { position: relative; }
+  body.diretta .title { padding-top: 10px; }
+  body.diretta .motto { margin-top: 2px; }
+  body.diretta .chi { margin-left: 8px; }
+  body.diretta .apri-regole { position: absolute; right: 126px; top: 0; width: auto; min-height: 48px; margin: 0; }
+  body.diretta .bar { padding-block: 6px 10px; }
+  body.diretta .bar .dove-sei { display: flex; align-items: baseline; gap: 12px; }
+  body.diretta .bar .dove-sei .lv { display: none; }
+  .solo-tel { display: none; }
 }
 @media (min-width: 961px) { body.diretta.centro #mappa { height: calc(100dvh - var(--sotto-barra, 230px) - 52px); min-height: 440px; } }
 body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-scheda .leaflet-popup-content { max-height: min(calc(100dvh - 230px), calc(100dvh - var(--sotto-barra, 230px) - 104px)); }
@@ -1106,7 +1117,7 @@ body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-sc
   body.diretta .viva-bussola:not(.girata) { display: none; }
 }
 @media (max-height: 500px) and (max-width: 960px) {   /* telefono di traverso: in alto solo l'indispensabile, il resto è mappa */
-  body.diretta .motto, body.diretta .apri-regole, body.diretta .hud, body.diretta .bar .dove-sei .lv { display: none; }
+  body.diretta .motto, body.diretta .apri-regole, body.diretta .chi, body.diretta .bar .dove-sei .lv { display: none; }
   body.diretta .apri-menu, body.diretta.apertura .apri-menu { display: grid; }
   body.diretta .title { padding-block: 6px 0; }
   body.diretta .marchio-azioni .btn { min-height: 44px; }

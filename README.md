@@ -15,7 +15,7 @@ visita (`gettoniOspiti: 3`, dal 9 dicembre 2026), poi chiede di entrare.
 - **IL SITO CHE SI APRE SULLA MAPPA** (in prova dal 23 dicembre 2026: `diretta: "prova"` in `config.js`, si vede solo con
   `?diretta=prova` in fondo all'indirizzo; `true` = per tutti, ma prima vanno aggiornati i testi legali, vedi
   LEGALE_E_SICUREZZA.md). Niente vignetta: si parte dal centro di Roma con tutti i puntini e i nomi dei quartieri. In alto
-  marchio, frase, ACCEDI, la riga «Visitali tutti e registrati» (come si gioca, regole dei Coin, classifica, player, caffè), FILTRI,
+  marchio, frase (sul telefono solo «Mangiare senza velleità.», per lasciare spazio alla mappa), ACCEDI, la riga «Visitali tutti e registrati» (come si gioca, regole dei Coin, classifica, player, caffè), FILTRI,
   ALTRE CITTÀ e LISTA; sulla mappa DOVE SONO (la posizione si chiede solo toccandolo) e il gettone, «posto a caso». Chi non ha
   l'account apre le schede dei primi 3 posti che tocca, per visita (`ospiti`), poi il riquadro invita a entrare; gettone,
   inviti e posti già letti nella LISTA non consumano il conto. Con una scheda aperta, Indietro la chiude. La prova è
