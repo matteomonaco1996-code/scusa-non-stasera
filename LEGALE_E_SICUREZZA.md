@@ -14,10 +14,10 @@
   OpenFreeMap aprendo il sito (alla prima visita solo dopo aver accettato i termini). Prima un ospite non contattava
   nessun servizio esterno. Scelta di Matteo; da far valutare nella revisione legale (base giuridica, informativa).
   Per tornare indietro: `mappaOspiti: false`.
-- Sito che si apre sulla mappa (`diretta` in `config.js`, in prova dal 23 dicembre 2026 con `?diretta=prova`): da ospite si
+- Sito che si apre sulla mappa (`diretta` in `config.js`, per tutti dal 23 dicembre 2026, termini 1.4 e privacy 1.10): da ospite si
   vedono tutti i puntini e si aprono le schede dei primi 3 posti toccati, per visita. Il conto sta in memoria, nel browser
-  non si salva niente; la posizione si chiede solo toccando «Dove sono» o «Vicino a me». **Prima di mettere `diretta: true`**
-  vanno pubblicate queste frasi (proposta, da approvare da Matteo), con versione e data nuove nei due documenti e in `config.js`:
+  non si salva niente; la posizione si chiede solo toccando «Dove sono» o «Vicino a me». Testi
+  approvati da Matteo e pubblicati lo stesso giorno:
   - `termini.html`, punto 2: «Senza account puoi usare il gettone (un posto a caso) tre volte per visita, proporre un posto a
     qualcuno, vedere sulla mappa dove sono tutti i posti, aprire le schede di tre posti per visita e leggere i primi posti di
     ogni elenco. Il gettone senza limite, tutte le schede e gli elenchi completi sono riservati a chi ha un account: è

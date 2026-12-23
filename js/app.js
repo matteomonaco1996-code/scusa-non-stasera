@@ -2193,6 +2193,8 @@
     citta.addEventListener("click", () => { apriFiltri(); const t = document.querySelector('#fil-mondo [aria-pressed="true"]'); if (t) t.focus({ preventScroll: true }); });
   }
 
+  document.documentElement.classList.remove("apre");   // la pagina è montata: si può mostrare (vedi .apre in stile.css)
+
   // ---------- Eventi ----------
   $("#m-start").addEventListener("click", start);
   if (ricaricata) setTimeout(() => { if (!document.querySelector("dialog[open]")) start(); }, 700);

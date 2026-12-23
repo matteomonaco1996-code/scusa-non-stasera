@@ -1,4 +1,4 @@
-// Il sito che si apre sulla mappa (config.js → diretta: "prova", solo con ?diretta=prova; dal 23 dicembre 2026).
+// Il sito che si apre sulla mappa (config.js → diretta: true, per tutti dal 23 dicembre 2026).
 // Da ospite e da iscritto (con un finto Supabase), su telefono piccolo, telefono normale e computer: apertura, tre schede
 // libere, invito alla quarta, gettone, «Dove sono», «Altre città», regole e classifica, link con ?posto= e ?quartiere=,
 // Indietro del telefono, RESTART, mappa di riserva; e che a interruttore spento non cambi niente.
@@ -6,7 +6,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const out = process.argv[2] || process.env.PROVE_FOTO || require('os').tmpdir(), solo = process.argv[3], VERA = process.env.SNS_MAPPA_VERA === '1';
-const BASE = 'http://localhost:8765/', URL_D = BASE + '?diretta=prova';
+const BASE = 'http://localhost:8765/', URL_D = BASE + '?diretta=prova'   /* vale sia con true sia con "prova" */;
 let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
 global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = true;   // config.js così com'è
 const cfg = fs.readFileSync(path.resolve(__dirname, '../../config.js'), 'utf8');
@@ -145,8 +145,9 @@ const PUNTI = { punti: 120, livello: 2, visite: [], recensioni: [], missioni: []
     let c; ({ ctx, p, err, chieste: c } = await apri({ termini: false })); s = await st(p); const prima = c.ofm; await foto(p, 'termini');
     dico('prima visita: i termini vanno accettati, e fino ad allora OpenFreeMap non viene chiamata', s.dialogo === 'dlg-termini' && (VERA || prima === 0), { d: s.dialogo, prima }); await p.click('#termini-ok'); await p.waitForTimeout(1200); s = await st(p); dico('…accettati, la mappa arriva', !s.dialogo && s.posti > 500 && (VERA || c.ofm > 0), s); await ctx.close();
     // Interruttore spento
-    ({ ctx, p, err } = await apri({ url: BASE })); s = await st(p);
-    if (/^\s*diretta:\s*"prova"/m.test(cfg)) dico('senza ?diretta=prova: la schermata di sempre, e niente dei pulsanti nuovi', s.scena && await p.evaluate(() => !document.body.classList.contains('diretta') && !document.querySelector('#dlg-menu, #apri-menu, #altre-citta, #apri-regole') && document.querySelector('.hud #apri-player') && document.querySelector('#centra-mappa').textContent.trim() === '') === true, s); await ctx.close();
+    if (/^\s*diretta:\s*true/m.test(cfg)) { ({ ctx, p, err } = await apri({ url: BASE })); s = await st(p); dico('per tutti: anche senza niente nell’indirizzo si apre sulla mappa, e la pagina è mostrata', s.apertura && !s.scena && s.posti > 500 && !await p.evaluate(() => document.documentElement.classList.contains('apre')), s); await ctx.close(); }
+    global.SNS_DIRETTA_SPENTA = true; ({ ctx, p, err } = await apri({ url: BASE })); global.SNS_DIRETTA_SPENTA = false; s = await st(p);
+    dico('a interruttore spento: la schermata di sempre, e niente dei pulsanti nuovi', s.scena && await p.evaluate(() => !document.body.classList.contains('diretta') && !document.querySelector('#dlg-menu, #apri-menu, #altre-citta, #apri-regole') && document.querySelector('.hud #apri-player') && document.querySelector('#centra-mappa').textContent.trim() === '') === true, s); await ctx.close();
   };
 
   const iscritto = async (nome, schermo) => {

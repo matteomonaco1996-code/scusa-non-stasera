@@ -108,7 +108,7 @@ const ROMA = { latitude: 41.8893, longitude: 12.4707 };
 
   // ===== Computer =====
   ({ ctx, p, guai } = await sessione({ viewport: { width: 1366, height: 800 } }));
-  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.4'); localStorage.setItem('sns-posizione', 'no'); } catch (e) {} });
   await p.goto(B + '?t=' + Date.now()); await p.waitForTimeout(1000);
   await p.evaluate(() => document.querySelector('button[data-livello="Testaccio"]').click()); await p.waitForTimeout(1200);
   s = await p.evaluate(() => { const l = document.querySelector('.list-col').getBoundingClientRect(), m = document.querySelector('#mappa').getBoundingClientRect(); return { fianco: m.left > l.left + 200 && m.width > 300, schede: document.querySelectorAll('.card').length, segnaposti: document.querySelectorAll('.leaflet-marker-icon').length, scorre: document.documentElement.scrollWidth > innerWidth + 1 }; });

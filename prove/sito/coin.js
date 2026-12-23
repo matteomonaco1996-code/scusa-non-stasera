@@ -100,7 +100,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const b = await chromium.launch();
   const telefono = async (opz = devices['iPhone 13']) => {
     const ctx = await b.newContext({ ...opz, reducedMotion: 'reduce', permissions: ['geolocation'], geolocation: { latitude: 41.9, longitude: 12.5 } });
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.4'); } catch (e) {} });
     await ctx.route('https://finto.supabase.co/**', finto);
     await ctx.route(/google\.com|paypal\./, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'x' }));
     const p = await ctx.newPage(); const err = [], file = [];

@@ -15,7 +15,7 @@ const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building',
     global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = vero;   // vero: config.js così com'è
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
     global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = false;
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.4'); } catch (e) {} });
     const chieste = { ofm: 0, roma: 0, maplibre: 0, carto: 0 };
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return r.abort(); });
     await ctx.route(/tiles\.openfreemap\.org/, (r) => {

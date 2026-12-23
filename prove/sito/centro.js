@@ -17,7 +17,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     global.SNS_CENTRO_VERO = centroVero;   // mappaCentro così com'è in config.js (true), non "prova"
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
     global.SNS_CONTO_VERO = false; global.SNS_CENTRO_VERO = false;
-    await ctx.addInitScript((ricordato) => { try { localStorage.setItem('sns-termini', '1.3'); if (ricordato) localStorage.setItem('sns-sfondo-mappa', 'si'); } catch (e) {} }, cartoRicordato);
+    await ctx.addInitScript((ricordato) => { try { localStorage.setItem('sns-termini', '1.4'); if (ricordato) localStorage.setItem('sns-sfondo-mappa', 'si'); } catch (e) {} }, cartoRicordato);
     const chieste = { carto: 0, roma: 0, ofm: 0, maplibre: 0, persi: 0, arrivati: 0 };
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => { chieste.carto++; return carto === 'finto' ? r.fulfill({ status: 200, contentType: 'image/png', body: PNG }) : r.abort(); });
     // la prova non esce mai verso OpenFreeMap: «giu» = non risponde; «un-buco» = risponde con tasselli vuoti, ma il primo si perde

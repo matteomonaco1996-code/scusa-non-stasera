@@ -12,7 +12,7 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   // modo: 'muta' non risponde mai · 'nega' dice no dopo 1,5 s · 'nega-poi-si' dice no finché la pagina non è ricaricata
   const apri = async (modo, url = BASE + '?mappa=prova&gesti=prova', orologio = false) => {
     const ctx = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-    await ctx.addInitScript((modo) => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {}
+    await ctx.addInitScript((modo) => { try { localStorage.setItem('sns-termini', '1.4'); } catch (e) {}
       const ricaricata = sessionStorage.getItem('prova-caricata') === '1'; sessionStorage.setItem('prova-caricata', '1');
       window.__chieste = 0;
       navigator.geolocation.getCurrentPosition = (si, no) => { window.__chieste++;
@@ -94,7 +94,7 @@ let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c 
   console.log('\n5. La posizione arriva tardi, dopo che si è scelta una città a mano');
   for (const da of ['pagina', 'filtri']) {
     const ctx5 = await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' });
-    await ctx5.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {}
+    await ctx5.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.4'); } catch (e) {}
       navigator.geolocation.getCurrentPosition = (si) => setTimeout(() => si({ coords: { latitude: 43.7696, longitude: 11.2558, accuracy: 30 } }), 5000); });   // Firenze, dopo 5 secondi
     const q = await ctx5.newPage(); const e5 = []; q.on('pageerror', (e) => e5.push(String(e).slice(0, 160)));
     await q.goto(BASE + '?mappa=prova&gesti=prova&zona=prova'); await q.waitForTimeout(1200);

@@ -9,7 +9,7 @@ require('child_process').execFileSync('python3', [R + 'strumenti/pagine_zona.py'
   const b = await chromium.launch(), err = [];
   const apri = async (opz, termini) => {
     const c = await b.newContext({ ...opz, reducedMotion: 'reduce' });
-    if (termini) await c.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    if (termini) await c.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.4'); } catch (e) {} });
     const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => { if (/Content Security Policy/.test(m.text())) err.push(m.text()); }); return p;
   };
   for (const [perc, z] of Object.entries(JSON.parse(fs.readFileSync(R + 'pagine_zona.json', 'utf8'))).filter(([k]) => !k.startsWith('_'))) {

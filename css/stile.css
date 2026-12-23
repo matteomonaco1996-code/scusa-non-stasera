@@ -1126,3 +1126,7 @@ body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-sc
   body.diretta .map-col { --sotto: 34px; }
   body.diretta .gancio-mappa { bottom: 28px; padding: 6px 12px; right: 12px; }
 }
+/* Mentre gli script arrivano (rete lenta) si vedono solo marchio e frase: altrimenti lampeggerebbe la vecchia apertura.
+   Se uno script non arrivasse mai, dopo 6 secondi compare tutto lo stesso. */
+.apre .hud, .apre .scena, .apre .partenza, .apre nav.menu, .apre .bar, .apre .main { animation: attesa 6s step-end; }
+@keyframes attesa { from { visibility: hidden; } to { visibility: visible; } }

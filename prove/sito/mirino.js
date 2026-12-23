@@ -6,13 +6,14 @@ const out = process.argv[2], BASE = (process.argv[3] || 'http://localhost:8765/'
 let ok = 0, ko = 0; const dico = (m, c, x) => { c ? ok++ : ko++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (c ? '' : ' → ' + JSON.stringify(x))); };
 const TRASTEVERE = { latitude: 41.8893, longitude: 12.4707 };
 const STRATI = ['landcover', 'park', 'landuse', 'water', 'waterway', 'building', 'transportation', 'boundary', 'water_name', 'transportation_name', 'place'];
+global.SNS_DIRETTA_SPENTA = true;   // qui si guarda l'apertura di prima; quella sulla mappa è in diretta.js
 (async () => {
   const b = await chromium.launch();
   const apri = async (url, dispositivo = devices['iPhone 13'], vero = false, prima = null) => {
     global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = vero;   // vero: config.js così com'è
     const ctx = await b.newContext({ ...dispositivo, reducedMotion: 'reduce', geolocation: TRASTEVERE, permissions: ['geolocation'] });
     global.SNS_CONTO_VERO = global.SNS_CENTRO_VERO = global.SNS_GESTI_VERO = global.SNS_ZONA_VERO = false;
-    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.3'); } catch (e) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('sns-termini', '1.4'); } catch (e) {} });
     await ctx.route(/basemaps\.cartocdn\.com/, (r) => r.abort());
     await ctx.route(/tiles\.openfreemap\.org/, (r) => {
       if (/\/planet$/.test(r.request().url())) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/prova/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14, vector_layers: STRATI.map((id) => ({ id, fields: {} })) }) });
