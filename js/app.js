@@ -2161,13 +2161,12 @@
     document.body.classList.add("diretta");
     const azioni = crea(`<div class="marchio-azioni"></div>`), tre = crea(`<button class="btn alt apri-menu" type="button" id="apri-menu" aria-haspopup="dialog" aria-label="Menu: regole, classifica, player" title="Menu"><i aria-hidden="true"></i></button>`);
     azioni.append($("#apri-player"), tre); $(".marchio").append(azioni);
-    const chi = $("#nick").parentElement; chi.classList.add("chi"); $(".marchio h1").after(chi);   // nome e livello di chi è entrato: accanto al marchio, senza una riga a parte
     // La riga che invita a giocare: «Visitali tutti e registrati». Dentro ci sono come si gioca, le regole dei Coin, la classifica
     // e il pulsante per entrare. Dopo la scelta della zona al suo posto c'è il menu in alto. Le parole cambiano con l'accesso (css).
-    const regole = crea(`<button class="apri-regole solo-conto" type="button" id="apri-regole" aria-haspopup="dialog"><span aria-hidden="true">★</span><b>VISITALI TUTTI<span class="da-ospite"> E REGISTRATI</span><small id="regole-sotto">Coin, livelli e classifica</small></b><span aria-hidden="true">▶</span></button>`);
-    $("#motto").after(regole);
-    const quanti = () => { $("#regole-sotto").textContent = (document.body.classList.contains("ospite") ? "Coin" : Number($("#punti").textContent) + " Coin") + ", livelli e classifica"; };
-    new MutationObserver(quanti).observe($("#punti"), { childList: true, characterData: true, subtree: true }); new MutationObserver(quanti).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    // Chi è entrato ci legge nome e livello, con accanto il contatore COIN di sempre (tutti e due sono quelli di prima, spostati qui).
+    const regole = crea(`<button class="apri-regole solo-conto" type="button" id="apri-regole" aria-haspopup="dialog"><span aria-hidden="true">★</span><b><span class="da-ospite">VISITALI TUTTI E REGISTRATI</span><span class="mio"><span class="sr">Visitali tutti, regole e classifica: </span></span></b><span aria-hidden="true">▶</span></button>`);
+    const riga = crea(`<div class="riga-gioco"></div>`); regole.querySelector(".mio").append($("#nick")); riga.append(regole, $("#apri-coin"));
+    $("#motto").after(riga);
     const d = crea(`<dialog class="finestra" id="dlg-menu" aria-labelledby="menu-t"><div class="testa"><h2 id="menu-t">${CONTO ? "VISITALI TUTTI" : "MENU"}</h2><button class="btn alt mini" type="button" data-chiudi>CHIUDI</button></div><div class="corpo">
       <p>Trattorie, forni, enoteche e pizzerie, a Roma e in giro per l’Italia.</p>
       <div class="come-si-gioca solo-conto"><ol><li>Tocca un posto sulla mappa e vacci.</li><li>Quando sei lì fai <b>Check-in</b>: guadagni Coin.</li><li>Con i Coin sali di livello e, se vuoi, entri in classifica.</li></ol>

@@ -1044,9 +1044,8 @@ body.diretta .marchio { gap: 10px; }
 body.diretta .marchio-azioni { margin-left: auto; display: flex; gap: 10px; align-items: stretch; }
 body.diretta .marchio-azioni .btn { padding: 8px 12px; min-height: 48px; }
 body.diretta #apri-player { font-size: 23px; padding-inline: 16px; background: var(--oro); color: #220307; box-shadow: 0 0 0 3px var(--edge), inset 0 -4px 0 #B07F17; }
-.apri-regole { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 420px; min-height: 44px; margin-top: 8px; padding: 4px 12px; border: 0; cursor: pointer; background: var(--panel); color: var(--oro); font: 400 21px/1.1 var(--f-title); letter-spacing: .03em; }
-.apri-regole b { flex: 1; text-align: left; font-weight: 400; }
-.apri-regole small { display: block; margin-top: 2px; font: 400 14px/1.15 var(--f-text); letter-spacing: 0; color: var(--dim); }
+.apri-regole { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 420px; min-height: 36px; min-width: 0; padding: 2px 12px; border: 0; cursor: pointer; background: var(--panel); color: var(--oro); font: 400 21px/1.1 var(--f-title); letter-spacing: .03em; }
+.apri-regole b { flex: 1; min-width: 0; text-align: left; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.diretta:not(.ospite) .da-ospite { display: none; }
 #menu-accedi { margin-bottom: 4px; }
 .apri-regole:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
@@ -1056,15 +1055,19 @@ body.diretta:not(.ospite) .da-ospite { display: none; }
 .apri-menu { width: 46px; display: none; place-items: center; }
 .apri-menu i { width: 20px; height: 3px; background: currentColor; box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor; }
 body.diretta .motto { margin-top: 8px; max-width: none; }
-body.diretta .hud, body.diretta.ospite .chi, body.diretta.senza-conto .chi { display: none; }
-.chi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 18px/1.2 var(--f-title); letter-spacing: .03em; }
-.chi b { font-weight: 400; }
+body.diretta .hud, body.diretta.ospite .riga-gioco .coin, body.diretta.ospite .mio { display: none; }
+.riga-gioco { display: flex; gap: 6px; max-width: 420px; margin-top: 8px; }
+.riga-gioco .coin { flex: none; cursor: pointer; border: 0; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; background: var(--pozzo, #250E10); color: var(--ink); font: 400 18px/1 var(--f-title); letter-spacing: .04em; }
+.riga-gioco .coin b { font-size: 24px; font-weight: 400; color: var(--ocra); letter-spacing: .06em; }
+.riga-gioco .coin b i { font-style: normal; opacity: .5; }
+.riga-gioco .coin .come { display: none; }
+.riga-gioco .coin:focus-visible { outline: 3px solid var(--oro); outline-offset: 3px; }
 #dlg-menu .menu { margin-top: 0; max-width: none; }
 #dlg-menu .menu button:hover, #dlg-menu .menu button:focus-visible { background: var(--pozzo); }
 #dlg-menu .privacy { margin: 0; }
 /* Il riquadro che spiega sta in basso; gettone e mirino gli stanno sopra, mai sotto (l'altezza la misura app.js) */
-body.diretta .map-col { --sotto: 40px; }
-body.diretta .map-col:has(.gancio-mappa:not([hidden])) { --sotto: calc(var(--gancio, 74px) + 50px); }
+body.diretta .map-col { --fondo: 0px; --sotto: calc(40px + var(--fondo)); }
+body.diretta .map-col:has(.gancio-mappa:not([hidden])) { --sotto: calc(var(--gancio, 74px) + 50px + var(--fondo)); }
 body.diretta.zona-filtri .map-col .moneta-mappa, body.diretta.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .moneta-mappa { top: auto; bottom: var(--sotto); }
 body.diretta.zona-filtri .map-col .centra-mappa, body.diretta.zona-filtri .map-col:has(.gancio-mappa:not([hidden])) .centra-mappa { top: auto; bottom: calc(var(--sotto) + 104px); }
 body.diretta.zona-filtri .moneta-mappa { width: 92px; height: 88px; }
@@ -1076,34 +1079,32 @@ body.diretta.zona-filtri .centra-mappa { width: 92px; height: 62px; align-conten
   body.diretta:not(.apertura) .main[data-view="mappa"] .map-col { min-height: 0; }
 }
 @media (max-width: 720px) {
-  body.diretta .bar { padding-block: 8px; }
+  body.diretta .bar { padding-block: 5px 6px; }
   body.diretta.apertura .bar .dove-sei, body.diretta.apertura .bar .indietro, body.diretta.apertura .bar .restart, body.diretta.apertura .bar .coin-bar { display: none; }
-  body.diretta:not(.apertura) .motto, body.diretta:not(.apertura) .apri-regole, body.diretta:not(.ospite):not(.senza-conto) .motto { display: none; }
+  body.diretta:not(.apertura) .motto, body.diretta:not(.apertura) .riga-gioco { display: none; }
   body.diretta .marchio h1 { font-size: clamp(17px, 5.6vw, 26px); letter-spacing: .08em; }
   body.diretta:not(.apertura) .apri-menu { display: grid; }   /* prende il posto della riga «Regole e classifica», che dopo la scelta della zona non c'è più */
   body.diretta:not(.apertura) .marchio h1 { font-size: clamp(14px, 4.4vw, 26px); letter-spacing: .04em; }
   body.diretta .marchio-moneta { width: 36px; height: 36px; }
   /* la mappa prima di tutto: la frase (o il nome di chi è entrato) sta sotto RISTOMAT, accanto ad ACCEDI, senza una riga sua */
-  body.diretta .title { padding-top: 8px; }
+  body.diretta .title { padding-top: 6px; }
+  body.diretta .marchio-azioni .btn { min-height: 44px; padding-block: 6px; }
   body.diretta .title .wrap > div:first-child { position: relative; }
   body.diretta.apertura .marchio h1 { align-self: flex-start; margin-top: 4px; }
-  body.diretta.apertura .motto, body.diretta.apertura .chi { position: absolute; left: 46px; top: 29px; margin: 0; max-width: calc(100% - 150px); font-size: 14px; line-height: 1.2; white-space: nowrap; }
-  body.diretta.apertura .chi { font-size: 17px; }
+  body.diretta.apertura .motto { position: absolute; left: 46px; top: 29px; margin: 0; max-width: calc(100% - 150px); font-size: 14px; line-height: 1.2; white-space: nowrap; }
   body.diretta.apertura .motto { font: 400 clamp(14px, 4.7vw, 19px)/1.1 var(--f-title); letter-spacing: 0; }
   body.diretta.apertura .motto b { font-weight: 400; }
-  body.diretta:not(.apertura) .chi { display: none; }
-  body.diretta .apri-regole { min-height: 44px; padding-block: 2px; line-height: 1; }
-  body.diretta .apri-regole small { margin-top: 0; }
+  .riga-gioco { margin-top: 5px; max-width: none; }
   body.diretta .bar-actions .filtri .pxi { display: none; }
-  body.diretta .bar-actions .btn, body.diretta .seg button { min-height: 44px; padding-inline: 10px; }
+  body.diretta .bar-actions .btn, body.diretta .seg button { min-height: 40px; padding-block: 4px; padding-inline: 10px; }
 }
-@media (max-width: 375px) { body.diretta.apertura .motto, body.diretta.apertura .chi { left: 43px; max-width: calc(100% - 128px); letter-spacing: -.01em; } body.diretta .marchio, body.diretta .marchio-azioni { gap: 7px; } body.diretta #apri-player { padding-inline: 11px; } }
+@media (max-width: 375px) { body.diretta.apertura .motto { left: 43px; max-width: calc(100% - 128px); letter-spacing: -.01em; } body.diretta .marchio, body.diretta .marchio-azioni { gap: 7px; } body.diretta #apri-player { padding-inline: 11px; } }
 @media (min-width: 721px) {   /* al computer: tutto su tre righe basse, e la mappa finisce dove finisce lo schermo */
   body.diretta .title .wrap > div:first-child { position: relative; }
   body.diretta .title { padding-top: 10px; }
   body.diretta .motto { margin-top: 2px; }
-  body.diretta .chi { margin-left: 8px; }
-  body.diretta .apri-regole { position: absolute; right: 126px; top: 0; width: auto; min-height: 48px; margin: 0; }
+  .riga-gioco { position: absolute; right: 126px; top: 0; min-height: 48px; margin: 0; }
+  body.diretta .coin-bar { display: none; }
   body.diretta .bar { padding-block: 6px 10px; }
   body.diretta .bar .dove-sei { display: flex; align-items: baseline; gap: 12px; }
   body.diretta .bar .dove-sei .lv { display: none; }
@@ -1117,17 +1118,25 @@ body.diretta .fumetto-scheda .maplibregl-popup-content, body.diretta .fumetto-sc
   body.diretta .viva-bussola:not(.girata) { display: none; }
 }
 @media (max-height: 500px) and (max-width: 960px) {   /* telefono di traverso: in alto solo l'indispensabile, il resto è mappa */
-  body.diretta .motto, body.diretta .apri-regole, body.diretta .chi, body.diretta .bar .dove-sei .lv { display: none; }
+  body.diretta .motto, body.diretta .riga-gioco, body.diretta .bar .dove-sei .lv { display: none; }
   body.diretta .apri-menu, body.diretta.apertura .apri-menu { display: grid; }
   body.diretta .title { padding-block: 6px 0; }
   body.diretta .marchio-azioni .btn { min-height: 44px; }
   body.diretta .bar { padding-block: 6px; }
   body.diretta.centro #mappa { min-height: 200px; }
-  body.diretta .map-col { --sotto: 34px; }
-  body.diretta .gancio-mappa { bottom: 28px; padding: 6px 12px; right: 12px; }
+  body.diretta .map-col { --sotto: calc(34px + var(--fondo)); }
+  body.diretta .gancio-mappa { bottom: calc(28px + var(--fondo)); padding: 6px 12px; right: 12px; }
 }
 /* Mentre gli script arrivano (rete lenta) si vedono solo marchio e frase: altrimenti lampeggerebbe la vecchia apertura.
    Se uno script non arrivasse mai, dopo 6 secondi compare tutto lo stesso. */
 .apre .hud, .apre .scena, .apre .partenza, .apre nav.menu, .apre .bar, .apre .main { animation: attesa 6s step-end; }
 @keyframes attesa { from { visibility: hidden; } to { visibility: visible; } }
 @media (max-width: 340px) { body.diretta.apertura .motto { font-size: 13.5px; letter-spacing: -.015em; } }
+/* Telefono: la mappa riempie anche la fascia dietro la barra del browser (iPhone); i comandi sulla mappa restano sopra quella barra */
+@supports (height: 100lvh) { @media (max-width: 960px) {
+  body.diretta .map-col { --fondo: max(0px, calc(100lvh - 100dvh)); }
+  body.diretta.centro #mappa { height: calc(100lvh - var(--sotto-barra, 120px)); }
+  body.diretta .gancio-mappa { bottom: calc(34px + var(--fondo)); }
+  body.diretta.centro #mappa .maplibregl-ctrl-bottom-left, body.diretta.centro #mappa .maplibregl-ctrl-bottom-right, body.diretta.centro #mappa .leaflet-bottom { margin-bottom: max(var(--fondo), env(safe-area-inset-bottom, 0px)); }
+} }
+@media (max-height: 500px) and (max-width: 960px) { body.diretta .gancio-mappa { bottom: calc(28px + var(--fondo)); } }
